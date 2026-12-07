@@ -13,7 +13,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
       <footer className="border-t border-zinc-200 py-4 text-center text-xs text-zinc-500">
-        ลิงก์ไปยังร้านค้าบางลิงก์เป็นลิงก์ Affiliate
+        รูปสินค้าจาก Shopee · ลิงก์ไปยังร้านค้าบางลิงก์เป็นลิงก์ Affiliate
       </footer>
     </>
   );
