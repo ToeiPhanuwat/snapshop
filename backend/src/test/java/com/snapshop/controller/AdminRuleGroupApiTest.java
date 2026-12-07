@@ -15,6 +15,7 @@ import com.snapshop.IntegrationTest;
 import com.snapshop.TestCsv;
 import java.util.Arrays;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,6 +66,24 @@ class AdminRuleGroupApiTest {
 				.andExpect(jsonPath("$[0].nameGroups[2].items[0].status").value("REVIEW"))
 				.andExpect(jsonPath("$[1].pendingCount").value(0))
 				.andExpect(jsonPath("$[1].nameGroups[*].code", contains(code("Aqua Gel 10 g"), code("Other cream"))));
+	}
+
+	/** Other test classes share the database and do not know about uploaded pictures. */
+	@AfterEach
+	void forgetUploads() {
+		jdbc.sql("TRUNCATE product_image").update();
+	}
+
+	@Test
+	void eachItemShowsTheFeedPictureElseTheUploadedOne() throws Exception {
+		jdbc.sql("INSERT INTO product_image (item_id, format, byte_size) VALUES (11, 'JPEG', 1), (15, 'PNG', 1)").update();
+		jdbc.sql("UPDATE marketplace_product SET image_url = 'https://cf/feed-15' WHERE item_id = 15").update();
+
+		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
+				.andExpect(jsonPath("$[0].nameGroups[0].items[*].itemId", contains(11, 15, 33)))
+				.andExpect(jsonPath("$[0].nameGroups[0].items[0].imageUrl").value("/product-images/11?v=1"))
+				.andExpect(jsonPath("$[0].nameGroups[0].items[1].imageUrl").value("https://cf/feed-15"))
+				.andExpect(jsonPath("$[0].nameGroups[0].items[2].imageUrl").doesNotExist());
 	}
 
 	@Test

@@ -29,6 +29,20 @@ describe("RuleGroupReviewCard", () => {
     );
   });
 
+  test("shows each item's picture, or says it has none", () => {
+    const group = ruleGroup();
+    group.nameGroups[0].items[0].imageUrl = "https://cf/feed-11";
+    render(<RuleGroupReviewCard group={group} />);
+
+    const [withPicture, without] = within(screen.getByRole("group", { name: "Aqua Gel 10 g" })).getAllByRole("listitem");
+    expect(within(withPicture).getByRole("img", { name: "Dr.PONG Aqua Gel 10 g" })).toHaveAttribute(
+      "src",
+      "https://cf/feed-11",
+    );
+    expect(within(without).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(without).getByText("ยังไม่มีรูป")).toBeInTheDocument();
+  });
+
   test("a rule group with nothing waiting shows no waiting count", () => {
     render(<RuleGroupReviewCard group={ruleGroup({ pendingCount: 0 })} />);
     expect(screen.queryByText(/รอตรวจ \d+ รายการ/)).not.toBeInTheDocument();

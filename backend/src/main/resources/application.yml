@@ -26,5 +26,8 @@ server:
 snapshop:
   import:
     inbox-dir: ${IMPORT_INBOX_DIR:./inbox}
+  product-images:
+    # ค่าเริ่มคิดจากโฟลเดอร์ backend/ (ที่รัน mvnw) = images/ ที่ root ของโปรเจกต์ ตรงกับที่ Docker ใช้
+    dir: ${PRODUCT_IMAGE_DIR:../images}
   feed:
     url: ${FEED_URL:}

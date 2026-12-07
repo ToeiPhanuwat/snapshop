@@ -10,6 +10,7 @@ import type {
   ImportResult,
   InboxFile,
   Page,
+  ProductImageTarget,
   ProductStatus,
   RuleGroupReview,
 } from "@/types/api";
@@ -113,4 +114,19 @@ export function getFeedSyncs(): Promise<FeedSyncRun[]> {
 /** 409 means no feed link is set, nothing is waiting, or a look-up is already running; the admin reads it. */
 export function retryFeedSync(): Promise<Result<void>> {
   return adminRequest("/api/admin/feed-syncs", { method: "POST" });
+}
+
+/** The items among these ids that exist, with the pictures they have now; unknown ids are left out. */
+export async function getImageTargets(itemIds: number[]): Promise<ProductImageTarget[]> {
+  if (itemIds.length === 0) {
+    return [];
+  }
+  return adminGet("/api/admin/product-images?" + itemIds.map((id) => `itemIds=${id}`).join("&"));
+}
+
+/** 404 = no such item, 400 = not a JPG/PNG/WEBP or too large; both are shown to the admin. */
+export function uploadProductImage(itemId: number, file: File): Promise<Result<ProductImageTarget>> {
+  const body = new FormData();
+  body.set("file", file);
+  return adminRequest(`/api/admin/product-images/${itemId}`, { method: "PUT", body });
 }

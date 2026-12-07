@@ -3,12 +3,13 @@
 import { useState } from "react";
 
 /**
- * Product picture in a square frame, shown whole and never cropped (the feed's picture is not ours to alter). Without a picture, or when the picture fails to load, a quiet placeholder
- * with the words "ยังไม่มีรูป" takes its place, so a card never shows a broken image.
+ * Product picture in a square frame, shown whole and never cropped (a shop's picture is not ours to alter; an uploaded one is shown the same way). Without a picture, or when the picture fails to load, a quiet placeholder
+ * with the words "ยังไม่มีรูป" takes its place, so a card never shows a broken image. A new link (a new upload) is
+ * tried again.
  */
 export function ProductImage({ src, alt }: { src: string | null; alt: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (!src || failedSrc === src) {
     return (
       <div className="flex size-full flex-col items-center justify-center gap-1 bg-zinc-100 text-zinc-400">
         <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
@@ -27,7 +28,7 @@ export function ProductImage({ src, alt }: { src: string | null; alt: string }) 
       alt={alt}
       loading="lazy"
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
       className="size-full object-contain"
     />
   );

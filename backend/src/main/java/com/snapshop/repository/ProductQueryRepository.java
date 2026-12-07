@@ -32,22 +32,28 @@ public class ProductQueryRepository {
 
 	private static final String PRODUCT_COLUMNS = """
 			item_id, name_prefix, name_core, shop_name, shop_type, price, sold_text, affiliate_url, product_url,
-			product_type_code, type_name, image_url""";
+			product_type_code, type_name, shown_image_url AS image_url""";
 
-	/** Which offer's picture stands for a type: a Mall offer first, then the cheapest. Both columns read it. */
+	/**
+	 * Which offer's picture stands for a type: a Mall offer first, then the cheapest. Both columns read it.
+	 * {@code shown_image_url} is the view's choice per offer: the feed's picture, else the one an admin uploaded.
+	 */
 	private static final String TYPE_IMAGE_ORDER = "(shop_type = 'MALL') DESC, price, item_id";
 
 	private static final String TYPE_SUMMARY = """
 			SELECT product_type_code, type_name, count(*) AS offer_count, min(price) AS min_price, max(price) AS max_price,
-			       (array_agg(image_url ORDER BY %1$s) FILTER (WHERE image_url IS NOT NULL))[1] AS image_url,
-			       (array_agg(shop_name ORDER BY %1$s) FILTER (WHERE image_url IS NOT NULL))[1] AS image_shop_name
+			       (array_agg(shown_image_url ORDER BY %1$s) FILTER (WHERE shown_image_url IS NOT NULL))[1] AS image_url,
+			       (array_agg(shop_name ORDER BY %1$s) FILTER (WHERE shown_image_url IS NOT NULL))[1] AS image_shop_name
 			FROM public_product""".formatted(TYPE_IMAGE_ORDER);
 
+	/** The picture follows the user site's rule: the feed's, else the uploaded one. */
 	private static final String ADMIN_PRODUCT = """
 			SELECT p.product_id, p.item_id, p.name_prefix, p.name_core, p.shop_name, p.shop_type, p.price, p.status,
 			       p.last_seen_at, p.affiliate_url, p.product_url, t.product_type_code, t.type_name,
+			       coalesce(p.image_url, u.url) AS image_url,
 			       EXISTS (SELECT 1 FROM public_product pp WHERE pp.product_id = p.product_id) AS on_user_site
-			FROM marketplace_product p JOIN product_type t ON t.product_type_id = p.product_type_id""";
+			FROM marketplace_product p JOIN product_type t ON t.product_type_id = p.product_type_id
+			LEFT JOIN uploaded_image u ON u.item_id = p.item_id""";
 
 	private static final String ADMIN_TYPE = """
 			SELECT t.product_type_code, t.type_name, t.kind, m.product_type_code AS merged_into_code, t.created_at,
@@ -193,7 +199,8 @@ public class ProductQueryRepository {
 				new ProductName(rs.getString("name_prefix"), rs.getString("name_core")).raw(), rs.getString("shop_name"),
 				ShopType.valueOf(rs.getString("shop_type")), rs.getBigDecimal("price"),
 				ProductStatus.valueOf(rs.getString("status")), rs.getString("product_type_code"),
-				rs.getString("type_name"), rs.getBoolean("on_user_site"), instant(rs, "last_seen_at"), link(rs));
+				rs.getString("type_name"), rs.getBoolean("on_user_site"), instant(rs, "last_seen_at"), link(rs),
+				rs.getString("image_url"));
 	}
 
 	private static AdminProductTypeResponse adminType(ResultSet rs, int i) throws SQLException {

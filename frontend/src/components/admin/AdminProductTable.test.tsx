@@ -48,6 +48,21 @@ describe("AdminProductTable", () => {
     expect(shop).toHaveAttribute("target", "_blank");
   });
 
+  test("shows each item's picture, or says it has none", () => {
+    render(
+      <AdminProductTable
+        products={[
+          adminProduct({ productId: 1, displayName: "Dr.PONG Serum", imageUrl: "/product-images/1001?v=1" }),
+          adminProduct({ productId: 2, displayName: "Dr.PONG Cream", imageUrl: null }),
+        ]}
+      />,
+    );
+    const [withPicture, without] = screen.getAllByRole("listitem");
+    expect(within(withPicture).getByRole("img", { name: "Dr.PONG Serum" })).toHaveAttribute("src", "/product-images/1001?v=1");
+    expect(within(without).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(without).getByText("ยังไม่มีรูป")).toBeInTheDocument();
+  });
+
   test("marks an item that the shoppers see", () => {
     render(<AdminProductTable products={[adminProduct({ onUserSite: true })]} />);
     expect(screen.getByText("แสดงฝั่ง user")).toBeInTheDocument();

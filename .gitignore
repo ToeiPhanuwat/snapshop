@@ -22,9 +22,13 @@ frontend/next-env.d.ts
 # files waiting for import (placed by AI, imported by admin)
 inbox/
 
+# product pictures uploaded by admin (dev copy; prod keeps them on the server's disk)
+/images/
+
 # end-to-end test stack: local values and outputs
 .env.test
 frontend/e2e/.inbox/
+frontend/e2e/.images/
 frontend/test-results/
 frontend/playwright-report/
 frontend/reports/

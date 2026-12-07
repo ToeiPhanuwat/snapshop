@@ -42,6 +42,17 @@ export interface Product {
   imageUrl: string | null;
 }
 
+/** An item an admin can upload a picture for (the picture's file name is its item id). */
+export interface ProductImageTarget {
+  itemId: number;
+  displayName: string;
+  shopName: string;
+  typeName: string;
+  /** The feed's picture; while there is one, the user site shows it instead of the uploaded one. */
+  feedImageUrl: string | null;
+  uploadedImageUrl: string | null;
+}
+
 export interface ProductTypeDetail extends ProductTypeSummary {
   offers: Product[];
 }
@@ -59,6 +70,8 @@ export interface AdminProduct {
   onUserSite: boolean;
   lastSeenAt: string;
   link: string;
+  /** The feed's picture, else the one an admin uploaded; null when there is neither. */
+  imageUrl: string | null;
 }
 
 /** NAME = กลุ่ม E (same English name); RULE = กลุ่ม R (same formula word). */
@@ -153,6 +166,8 @@ export interface RuleGroupItem {
   status: ProductStatus;
   /** Whether the item belongs to this rule group. */
   inRule: boolean;
+  /** The feed's picture, else the one an admin uploaded; null when there is neither. */
+  imageUrl: string | null;
 }
 
 export type FeedSyncOutcome = "RUNNING" | "DONE" | "INCOMPLETE" | "RATE_LIMITED" | "FAILED";

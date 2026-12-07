@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/Badge";
 import { ShopTypeBadge } from "@/components/product/ShopTypeBadge";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import type { AdminProduct } from "@/types/api";
+import { ItemThumbnail } from "./ItemThumbnail";
 import { ProductActions } from "./ProductActions";
 import { StatusBadge } from "./StatusBadge";
 
@@ -13,7 +14,8 @@ export function AdminProductTable({ products }: { products: AdminProduct[] }) {
   return (
     <ul className="divide-y divide-zinc-100 rounded-xl bg-white ring-1 ring-zinc-200">
       {products.map((p) => (
-        <li key={p.productId} className="grid gap-3 p-4 lg:grid-cols-[1fr_auto]">
+        <li key={p.productId} className="grid grid-cols-[auto_1fr] gap-3 p-4 lg:grid-cols-[auto_1fr_auto]">
+          <ItemThumbnail src={p.imageUrl} alt={p.displayName} />
           <div className="min-w-0 space-y-1">
             <p className="text-sm">{p.displayName}</p>
             <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
@@ -36,7 +38,9 @@ export function AdminProductTable({ products }: { products: AdminProduct[] }) {
               </a>
             </p>
           </div>
-          <ProductActions product={p} />
+          <div className="col-span-2 lg:col-span-1">
+            <ProductActions product={p} />
+          </div>
         </li>
       ))}
     </ul>

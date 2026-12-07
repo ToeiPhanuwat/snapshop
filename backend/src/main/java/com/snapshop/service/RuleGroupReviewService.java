@@ -12,6 +12,7 @@ import com.snapshop.model.enums.ProductStatus;
 import com.snapshop.model.enums.TypeKind;
 import com.snapshop.repository.ImportLockRepository;
 import com.snapshop.repository.MarketplaceProductRepository;
+import com.snapshop.repository.ProductImageRepository;
 import com.snapshop.repository.ProductTypeRepository;
 import com.snapshop.service.importing.ProductName;
 import java.time.Instant;
@@ -38,12 +39,14 @@ public class RuleGroupReviewService {
 	private final MarketplaceProductRepository products;
 	private final ProductTypeRepository types;
 	private final ImportLockRepository lock;
+	private final ProductImageRepository images;
 
 	public RuleGroupReviewService(MarketplaceProductRepository products, ProductTypeRepository types,
-			ImportLockRepository lock) {
+			ImportLockRepository lock, ProductImageRepository images) {
 		this.products = products;
 		this.types = types;
 		this.lock = lock;
+		this.images = images;
 	}
 
 	/**
@@ -82,16 +85,18 @@ public class RuleGroupReviewService {
 	private RuleGroupReviewResponse review(ProductType rule) {
 		List<MarketplaceProduct> members = products.findByRuleTypeIdAndActiveFlag(rule.getId(), ActiveFlag.Y);
 		Set<Long> nameTypeIds = nameTypeIds(members);
-		Map<Long, List<MarketplaceProduct>> itemsByType = products
-				.findByProductTypeIdInAndActiveFlagOrderByItemId(nameTypeIds, ActiveFlag.Y).stream()
+		List<MarketplaceProduct> items = products.findByProductTypeIdInAndActiveFlagOrderByItemId(nameTypeIds,
+				ActiveFlag.Y);
+		Map<Long, List<MarketplaceProduct>> itemsByType = items.stream()
 				.collect(Collectors.groupingBy(MarketplaceProduct::getProductTypeId));
+		Map<Long, String> uploaded = images.findUploadedUrls(items.stream().map(MarketplaceProduct::getItemId).toList());
 		List<ProductType> nameGroups = types.findAllById(nameTypeIds).stream()
 				.sorted(Comparator.comparing(ProductType::getCode)).toList();
 		Map<Long, String> codeById = codes(nameGroups);
 		int pending = (int) members.stream().filter(p -> p.getStatus() == ProductStatus.REVIEW).count();
 		return new RuleGroupReviewResponse(rule.getCode(), rule.getTypeName(), pending, nameGroups.stream()
 				.map(t -> new NameGroup(t.getCode(), t.getTypeName(), codeById.get(t.getMergedIntoTypeId()),
-						itemsByType.get(t.getId()).stream().map(p -> item(p, rule)).toList()))
+						itemsByType.get(t.getId()).stream().map(p -> item(p, rule, uploaded)).toList()))
 				.toList());
 	}
 
@@ -108,9 +113,11 @@ public class RuleGroupReviewService {
 				.collect(Collectors.toCollection(TreeSet::new));
 	}
 
-	private static Item item(MarketplaceProduct p, ProductType rule) {
+	/** The picture follows the user site's rule: the feed's, else the uploaded one. */
+	private static Item item(MarketplaceProduct p, ProductType rule, Map<Long, String> uploaded) {
+		String imageUrl = p.getImageUrl() != null ? p.getImageUrl() : uploaded.get(p.getItemId());
 		return new Item(p.getItemId(), new ProductName(p.getNamePrefix(), p.getNameCore()).raw(), p.getShopName(),
-				p.getPrice(), p.getStatus(), rule.getId().equals(p.getRuleTypeId()));
+				p.getPrice(), p.getStatus(), rule.getId().equals(p.getRuleTypeId()), imageUrl);
 	}
 
 }

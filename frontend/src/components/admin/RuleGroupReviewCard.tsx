@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/Badge";
 import { formatPrice } from "@/lib/format";
 import type { RuleGroupReview, RuleNameGroup } from "@/types/api";
 import { ActionMessage } from "./ActionMessage";
+import { ItemThumbnail } from "./ItemThumbnail";
 import { StatusBadge } from "./StatusBadge";
 
 /**
@@ -63,13 +64,16 @@ function NameGroupBlock({ ruleCode, nameGroup }: { ruleCode: string; nameGroup: 
       </label>
       <ul className="divide-y divide-zinc-100 text-sm">
         {nameGroup.items.map((item) => (
-          <li key={item.itemId} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-2">
-            <span className="text-xs text-zinc-500">{item.itemId}</span>
-            <span className={item.inRule ? "" : "text-zinc-500"}>{item.displayName}</span>
-            <span className="text-xs text-zinc-500">{item.shopName}</span>
-            <span>{formatPrice(item.price)}</span>
-            <StatusBadge status={item.status} />
-            {item.inRule ? <Badge tone="info">อยู่ในกลุ่ม R</Badge> : null}
+          <li key={item.itemId} className="flex items-center gap-3 p-2">
+            <ItemThumbnail src={item.imageUrl} alt={item.displayName} />
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-xs text-zinc-500">{item.itemId}</span>
+              <span className={item.inRule ? "" : "text-zinc-500"}>{item.displayName}</span>
+              <span className="text-xs text-zinc-500">{item.shopName}</span>
+              <span>{formatPrice(item.price)}</span>
+              <StatusBadge status={item.status} />
+              {item.inRule ? <Badge tone="info">อยู่ในกลุ่ม R</Badge> : null}
+            </div>
           </li>
         ))}
       </ul>

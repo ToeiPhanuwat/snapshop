@@ -244,3 +244,42 @@
 - ผล: `mvnw verify` 120 เทสต์ผ่าน, CRAP ไม่มีเมธอด ≥ 10; frontend lint + build ผ่าน, Vitest 165/165
 - ยังไม่ได้ดูใน browser: backend ที่พอร์ต 8080 และ next dev ที่พอร์ต 3000 เป็นของอีก session (รันโค้ดเก่า ตอบ `imageUrl`) — ไม่ได้ปิดหรือรีสตาร์ตของคนอื่น; ระหว่างนี้ next dev ตัวนั้นอ่านโค้ด frontend ใหม่จากโฟลเดอร์นี้ การ์ดจึงขึ้น "ยังไม่มีรูป" จนกว่า backend จะรีสตาร์ต
 - ไม่รวมในงานนี้: สีส้มคู่กับชื่อ Snapshop (ความเสี่ยงข้อ 2.3(ก)/8.5(ด)) — ผู้ใช้จะตัดสินแยก
+
+## 2026-12-07 — หน้าอัปโหลดรูปสินค้า (branch `feat/product-image-upload` แตกจาก `main` c3d5183)
+- เหตุ: ผู้ใช้ต้องการหน้าอัปโหลดรูป ชื่อไฟล์ = รหัสสินค้า อัปเดตรูปตามรหัส; prod เก็บเป็นไฟล์บนเซิร์ฟเวอร์ (ยังไม่มี), dev เก็บในโปรเจกต์; แบบหน้าจาก `research/template/page-upload-image.txt`
+- ถามผู้ใช้ 2 ข้อ: รหัสสินค้า = `item_id` (ไม่ใช่รหัสกลุ่ม), รูปจาก feed มาก่อน (รูปที่อัปโหลดใช้เมื่อ feed ไม่มีรูป)
+- Backend: `V7` ตาราง `product_image` + view `uploaded_image` (ลิงก์รูปกำหนดที่เดียว) + `public_product.shown_image_url`; `ProductQueryRepository` อ่าน `shown_image_url` แทน `image_url`; `ImageFormat.detect` ตรวจไบต์แรก; `ProductImageService` เขียนไฟล์ข้าง ๆ แล้ว atomic move ก่อนบันทึกแถว (crash กลางทางยังใช้รูปเดิม อัปโหลดซ้ำจบงาน); `PUT /api/admin/product-images/{itemId}`, `GET /api/admin/product-images?itemIds=`, `GET /api/product-images/{itemId}` (cache 1 ปี เพราะลิงก์มี `?v=`)
+- Config: `PRODUCT_IMAGE_DIR` (backend), `IMAGE_DIR` (host, compose mount `/app/images`), `images/` และ `frontend/e2e/.images/` ใน `.gitignore`
+- Frontend: `/admin/images` (`ImageUploader` ปรับจากแม่แบบเป็นสไตล์ admin เดิม ไม่ใช้ Font Awesome/CDN), server actions `lookupImageTargetsAction`/`uploadImageAction` (ทีละรูป, `bodySizeLimit` 6mb), route `/product-images/[itemId]` ส่งต่อรูปจาก backend
+- เทสต์: `ProductImageApiTest` 6 (เก็บตาม item_id + แสดงบนเว็บ, อัปโหลดซ้ำแทน+ลิงก์เปลี่ยน+ไม่เหลือไฟล์ค้าง, feed มาก่อน, lookup, ปฏิเสธรหัสไม่มี/ไม่ใช่รูป/เกิน 5MB, ต้องเป็น admin), `ImageFormatTest` 3; Vitest: `imageFile`, `ImageUploader` 8, route 3, actions 4, admin API 2
+- ผล: `mvnw verify` ผ่านทุกชุด, CRAP ไม่มีเมธอด ≥ 10; frontend lint + build ผ่าน, Vitest ผ่านทั้งหมด
+- ตรวจใน browser กับ stack ชั่วคราว (Postgres 5433, backend 8081, `next start` 3001, รหัส admin ทดสอบที่สร้างเอง, รูปเก็บใน scratchpad) ไม่แตะ stack dev ของผู้ใช้: นำเข้าไฟล์ fixture → อัปโหลด 3 รูป + gif → พบ 2/ไม่พบ 1/gif ถูกปฏิเสธ, อัปโหลดสำเร็จ, หน้ากลุ่มแสดงรูปที่อัปโหลดในแถวร้านนั้น; ลบ stack ชั่วคราวแล้ว
+- เจอระหว่างตรวจ: lookup ล้มแล้วทุกแถวขึ้น "ไม่พบรหัสสินค้า" ซึ่งชวนเข้าใจผิด → แก้ให้แสดง "ยังไม่รู้ว่ามีรหัสนี้หรือไม่" และกด Enter ตรวจซ้ำได้ (มีเทสต์)
+- CLAUDE.md อ้าง JDK ที่ `Eclipse Adoptium/jdk-25.0.3.9-hotspot` ซึ่งไม่มีแล้ว; `JAVA_HOME` ของเครื่องชี้ `C:\Program Files\Java\jdk-25.0.3` อยู่แล้ว จึงรัน `./mvnw verify` ได้ตรง ๆ
+- ยังไม่ได้ทำ: E2E (Playwright) ของหน้านี้, ปุ่มลบรูป, การตั้งโฟลเดอร์บนเซิร์ฟเวอร์จริง
+- รัน code review (medium) เจอ 5 ข้อ แก้ครบ:
+  - ลากรูปหลายร้อยไฟล์แล้วตรวจรหัสล้มทั้งหมด (query string เกิน 8KB ของ Tomcat / เกิน 500 รหัส) → `lookupImageTargetsAction` แบ่งถามทีละ 100 (เทสต์ 450 รหัส = 5 ครั้ง)
+  - dev เก็บรูปคนละที่ระหว่าง `mvnw` (`backend/images`) กับ Docker (`images/`) → ค่าเริ่ม `PRODUCT_IMAGE_DIR` เป็น `../images`
+  - อัปโหลดพร้อมกันคนละชนิด / crash ก่อนลบไฟล์เก่า ทิ้งไฟล์ค้าง → ล็อกต่อรายการ (striped 64) และหลังบันทึกลบไฟล์ของรายการที่เป็นชนิดอื่นทุกชนิด (เทสต์ไฟล์ค้าง)
+  - container ไม่มี `/app/images` ที่ user `app` เขียนได้ → Dockerfile สร้าง `/app/inbox`, `/app/images` และ chown; เขียน/อ่าน/ลบไม่ได้ตอบ 500 พร้อมข้อความบอกให้ตรวจโฟลเดอร์ (`ImageStorageException`, เทสต์)
+  - อ่านรูประหว่างอัปโหลดทับคนละชนิดได้ 500 → อ่านไฟล์ใต้ล็อกเดียวกัน ไฟล์หาย = 404 (เทสต์)
+  - ผล: `mvnw verify` ผ่าน (`ProductImageApiTest` 9), CRAP ไม่มี ≥ 10; Vitest 190 ผ่าน; build Docker image แล้ว `/app/images` เป็นของ `app` และเขียนได้
+
+## 2026-12-07 — รูปในหน้า admin: ภาพรวม, REVIEW กลุ่ม R, สินค้าปัจจุบันทั้งหมด (branch `feat/product-image-upload`)
+- ผู้ใช้ขอให้ 3 หน้านี้แสดงรูป: API ของ admin ยังไม่ส่งรูปมาเลย จึงเพิ่ม `imageUrl` ให้ `AdminProductResponse` และ `RuleGroupReviewResponse.Item`
+- กฎเลือกรูปเหมือนฝั่ง user: รูปจาก feed ก่อน ไม่มีจึงใช้รูปที่อัปโหลด (view `uploaded_image`)
+  - รายการสินค้า admin: `ADMIN_PRODUCT` join `uploaded_image` แล้ว `coalesce(p.image_url, u.url)`
+  - กลุ่ม R: service อ่านเป็น entity จึงถามลิงก์รูปที่อัปโหลดทีเดียวทั้งกลุ่ม (`ProductImageRepository.findUploadedUrls`) ไม่ถามทีละรายการ
+- Frontend: `ItemThumbnail` (กรอบ 64px ใช้ `ProductImage` ตัวเดียวกับฝั่ง user ไม่ครอปรูป ไม่มีรูป/โหลดไม่ได้ขึ้น "ยังไม่มีรูป")
+  วางหน้าแถวใน `AdminProductTable` (ใช้ทั้งหน้าภาพรวมและหน้าสินค้าทั้งหมด) และหน้าแต่ละรายการใน `RuleGroupReviewCard`; รูปอยู่ในแถวของร้านเจ้าของรูปเสมอ
+- เทสต์ก่อนแก้: Vitest 2 เทสต์ใหม่ล้มเพราะหา img ไม่เจอ แล้วผ่านหลังแก้; backend `ProductImageApiTest.adminListShowsThePictureTheUserSiteShows`,
+  `AdminRuleGroupApiTest.eachItemShowsTheFeedPictureElseTheUploadedOne` (ลบแถว `product_image` หลังเทสต์ เพราะใช้ DB ร่วมกัน)
+- ผล: `ProductImageApiTest` 10, `AdminRuleGroupApiTest` 15, `AdminProductApiTest` 8 ผ่าน; Vitest 192 ผ่าน; lint, tsc, `npm run build` ผ่าน
+- ยังไม่ได้ทำ: เปิดดูหน้า admin จริง (Claude ไม่ใช้รหัส admin), `mvnw verify` เต็มชุด + CRAP/PIT
+- เหตุที่ผู้ใช้เห็น "ยังไม่มีรูป" ในหน้า admin: backend ที่รันอยู่เริ่มก่อนแก้โค้ด (ยังไม่ส่ง `imageUrl`) ต้องรีสตาร์ท backend
+- เพิ่มกฎใน CLAUDE.md: pull `main` ก่อนเริ่ม session ใหม่, รัน code review medium เมื่อเสร็จ, ผ่านหมดแล้ว commit + push feature branch
+- code review (medium) เจอ 3 ข้อ:
+  - `.gitignore` บรรทัด `images/` ไม่ผูกกับ root จึงไม่รวม `frontend/src/app/admin/images/` (หน้าอัปโหลดรูป) → เปลี่ยนเป็น `/images/`
+  - `ProductImage` โหลดรูปไม่ได้แล้วจำไว้ตลอด แม้ลิงก์เปลี่ยน (อัปโหลดใหม่ได้ `?v=` ใหม่) → จำว่าลิงก์ไหนล้มแทน (เทสต์ล้มก่อนแก้)
+  - ข้ามไว้ (มีมาก่อน): ลิงก์รูป feed เสียแล้วไม่ถอยไปใช้รูปที่อัปโหลด เพราะ server เลือกให้แค่ลิงก์เดียว
+- ผล: `mvnw verify` ผ่าน 136 เทสต์, CRAP สูงสุด 5.1; Vitest 193 ผ่าน; lint, tsc, build ผ่าน
