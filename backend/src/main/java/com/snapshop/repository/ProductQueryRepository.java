@@ -10,6 +10,7 @@ import com.snapshop.dto.response.PageResponse;
 import com.snapshop.dto.response.PriceHistoryResponse;
 import com.snapshop.dto.response.ProductResponse;
 import com.snapshop.dto.response.ProductTypeSummaryResponse;
+import com.snapshop.dto.response.TypeImageResponse;
 import com.snapshop.model.enums.ProductStatus;
 import com.snapshop.model.enums.ShopType;
 import com.snapshop.model.enums.TypeKind;
@@ -33,10 +34,14 @@ public class ProductQueryRepository {
 			item_id, name_prefix, name_core, shop_name, shop_type, price, sold_text, affiliate_url, product_url,
 			product_type_code, type_name, image_url""";
 
+	/** Which offer's picture stands for a type: a Mall offer first, then the cheapest. Both columns read it. */
+	private static final String TYPE_IMAGE_ORDER = "(shop_type = 'MALL') DESC, price, item_id";
+
 	private static final String TYPE_SUMMARY = """
 			SELECT product_type_code, type_name, count(*) AS offer_count, min(price) AS min_price, max(price) AS max_price,
-			       (array_agg(image_url ORDER BY price, item_id) FILTER (WHERE image_url IS NOT NULL))[1] AS image_url
-			FROM public_product""";
+			       (array_agg(image_url ORDER BY %1$s) FILTER (WHERE image_url IS NOT NULL))[1] AS image_url,
+			       (array_agg(shop_name ORDER BY %1$s) FILTER (WHERE image_url IS NOT NULL))[1] AS image_shop_name
+			FROM public_product""".formatted(TYPE_IMAGE_ORDER);
 
 	private static final String ADMIN_PRODUCT = """
 			SELECT p.product_id, p.item_id, p.name_prefix, p.name_core, p.shop_name, p.shop_type, p.price, p.status,
@@ -166,8 +171,12 @@ public class ProductQueryRepository {
 
 	private static ProductTypeSummaryResponse typeSummary(ResultSet rs, int i) throws SQLException {
 		return new ProductTypeSummaryResponse(rs.getString("product_type_code"), rs.getString("type_name"),
-				rs.getInt("offer_count"), rs.getBigDecimal("min_price"), rs.getBigDecimal("max_price"),
-				rs.getString("image_url"));
+				rs.getInt("offer_count"), rs.getBigDecimal("min_price"), rs.getBigDecimal("max_price"), typeImage(rs));
+	}
+
+	private static TypeImageResponse typeImage(ResultSet rs) throws SQLException {
+		String url = rs.getString("image_url");
+		return url == null ? null : new TypeImageResponse(url, rs.getString("image_shop_name"));
 	}
 
 	private static ProductResponse product(ResultSet rs, int i) throws SQLException {

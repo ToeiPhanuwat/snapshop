@@ -5,8 +5,9 @@ import { PriceTable } from "./PriceTable";
 
 describe("PriceTable", () => {
   const offers = [
-    offer({ itemId: 1, shopName: "cheap shop", price: 299, shopType: "REGULAR", soldText: "1.2พัน" }),
-    offer({ itemId: 2, shopName: "mall shop", price: 399, shopType: "MALL", link: "https://shopee.co.th/product/9/2" }),
+    offer({ itemId: 1, shopName: "cheap shop", price: 299, shopType: "REGULAR", soldText: "1.2พัน", imageUrl: null }),
+    offer({ itemId: 2, shopName: "mall shop", price: 399, shopType: "MALL", link: "https://shopee.co.th/product/9/2",
+      displayName: "Dr.PONG Serum", imageUrl: "https://cf.shopee.co.th/file/mall.jpg" }),
   ];
 
   test("lists each shop's offer in the order given", () => {
@@ -33,5 +34,16 @@ describe("PriceTable", () => {
     expect(shop).toHaveAttribute("href", "https://shopee.co.th/product/9/2");
     expect(shop).toHaveAttribute("target", "_blank");
     expect(shop).toHaveAttribute("rel", "noopener noreferrer sponsored");
+  });
+
+  test("shows each shop's own picture beside its own link", () => {
+    render(<PriceTable offers={offers} />);
+    const [first, second] = screen.getAllByRole("listitem");
+    expect(within(first).queryByRole("img")).not.toBeInTheDocument();
+    expect(first).toHaveTextContent("ยังไม่มีรูป");
+    expect(within(second).getByRole("img", { name: "Dr.PONG Serum" })).toHaveAttribute(
+      "src",
+      "https://cf.shopee.co.th/file/mall.jpg",
+    );
   });
 });

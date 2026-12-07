@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 /**
- * Product picture in a square frame. Without a picture, or when the picture fails to load, a quiet placeholder
+ * Product picture in a square frame, shown whole and never cropped (the feed's picture is not ours to alter). Without a picture, or when the picture fails to load, a quiet placeholder
  * with the words "ยังไม่มีรูป" takes its place, so a card never shows a broken image.
  */
 export function ProductImage({ src, alt }: { src: string | null; alt: string }) {
@@ -28,7 +28,7 @@ export function ProductImage({ src, alt }: { src: string | null; alt: string }) 
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className="size-full object-cover"
+      className="size-full object-contain"
     />
   );
 }

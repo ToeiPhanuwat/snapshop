@@ -10,14 +10,17 @@ export function ProductTypeCard({ type }: { type: ProductTypeSummary }) {
       className="flex h-full flex-col overflow-hidden rounded-xl bg-white ring-1 ring-zinc-200 transition hover:ring-orange-300"
     >
       <div className="relative aspect-square w-full overflow-hidden bg-zinc-100">
-        <ProductImage src={type.imageUrl} alt={type.name} />
+        <ProductImage src={type.image?.url ?? null} alt={type.name} />
         <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-xs text-zinc-700 ring-1 ring-zinc-200">
           {type.offerCount} ร้าน
         </span>
       </div>
       <div className="flex flex-1 flex-col justify-between gap-2 p-3">
         <h2 className="line-clamp-2 min-h-10 text-sm font-medium text-zinc-900">{type.name}</h2>
-        <span className="text-base font-semibold text-orange-600">{formatPriceRange(type.minPrice, type.maxPrice)}</span>
+        <div className="space-y-0.5">
+          <span className="block text-base font-semibold text-orange-600">{formatPriceRange(type.minPrice, type.maxPrice)}</span>
+          {type.image ? <span className="block text-xs text-zinc-500">รูปจากร้าน {type.image.shopName}</span> : null}
+        </div>
       </div>
     </Link>
   );

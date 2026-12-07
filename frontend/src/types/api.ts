@@ -17,8 +17,14 @@ export interface ProductTypeSummary {
   offerCount: number;
   minPrice: number;
   maxPrice: number;
-  /** Image of the cheapest offer that has one; null when no offer has an image. */
-  imageUrl: string | null;
+  /** Picture of a Mall offer if one has a picture, else of the cheapest offer that has one; null when none has. */
+  image: TypeImage | null;
+}
+
+/** A shop's picture, always shown with the shop it belongs to. */
+export interface TypeImage {
+  url: string;
+  shopName: string;
 }
 
 export interface Product {

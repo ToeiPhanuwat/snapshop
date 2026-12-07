@@ -1,5 +1,6 @@
 import { formatPrice } from "@/lib/format";
 import type { Product } from "@/types/api";
+import { ProductImage } from "./ProductImage";
 import { ShopTypeBadge } from "./ShopTypeBadge";
 
 /** Every shop's offer for one product type, in the order the API sends (cheapest first). */
@@ -9,12 +10,18 @@ export function PriceTable({ offers }: { offers: Product[] }) {
     <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl bg-white ring-1 ring-zinc-200">
       {offers.map((offer) => (
         <li key={offer.itemId} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 space-y-1">
-            <p className="text-sm text-zinc-900">{offer.displayName}</p>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-              <ShopTypeBadge shopType={offer.shopType} />
-              <span>{offer.shopName}</span>
-              {offer.soldText ? <span>· ขายแล้ว {offer.soldText}</span> : null}
+          <div className="flex min-w-0 items-center gap-3">
+            {/* A shop's picture sits only beside that shop's own link. */}
+            <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-zinc-100">
+              <ProductImage src={offer.imageUrl} alt={offer.displayName} />
+            </div>
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm text-zinc-900">{offer.displayName}</p>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                <ShopTypeBadge shopType={offer.shopType} />
+                <span>{offer.shopName}</span>
+                {offer.soldText ? <span>· ขายแล้ว {offer.soldText}</span> : null}
+              </div>
             </div>
           </div>
           <div className="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
