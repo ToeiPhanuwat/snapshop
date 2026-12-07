@@ -20,10 +20,11 @@ public record RuleGroupReviewResponse(String code, String name, int pendingCount
 
 	/**
 	 * @param price  null while unknown
-	 * @param inRule whether the item belongs to this rule group
+	 * @param inRule   whether the item belongs to this rule group
+	 * @param imageUrl the feed's image, else the one an admin uploaded; null when there is neither
 	 */
 	public record Item(long itemId, String displayName, String shopName, BigDecimal price, ProductStatus status,
-			boolean inRule) {
+			boolean inRule, String imageUrl) {
 	}
 
 }

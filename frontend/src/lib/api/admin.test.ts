@@ -7,6 +7,7 @@ import {
   getAdminProducts,
   getAdminTypes,
   getFeedSyncs,
+  getImageTargets,
   getInbox,
   getRecentImports,
   getRuleGroups,
@@ -17,6 +18,7 @@ import {
   previewInbox,
   resolveReview,
   retryFeedSync,
+  uploadProductImage,
 } from "./admin";
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
@@ -115,6 +117,27 @@ describe("writes", () => {
     expect(call).toMatchObject({ url: "http://backend:8080/api/admin/imports", method: "POST" });
     expect(((call.body as FormData).get("file") as File).name).toBe("drpong.csv");
     expect(call.headers.get("Authorization")).toBe(adminLogin);
+  });
+
+  test("uploadProductImage puts the picture under the item id as form data", async () => {
+    fetch.mockResolvedValue(json(200, { itemId: 42 }));
+    const picture = new File([new Uint8Array([0xff, 0xd8, 0xff])], "42.jpg", { type: "image/jpeg" });
+
+    expect(await uploadProductImage(42, picture)).toEqual({ ok: true, data: { itemId: 42 } });
+    const call = backendCall();
+    expect(call).toMatchObject({ url: "http://backend:8080/api/admin/product-images/42", method: "PUT" });
+    expect(((call.body as FormData).get("file") as File).name).toBe("42.jpg");
+    expect(call.headers.get("Authorization")).toBe(adminLogin);
+  });
+
+  test("getImageTargets asks for every id, and asks nothing for none", async () => {
+    fetch.mockResolvedValue(json(200, [{ itemId: 1 }]));
+    expect(await getImageTargets([1, 2])).toEqual([{ itemId: 1 }]);
+    expect(backendCall().url).toBe("http://backend:8080/api/admin/product-images?itemIds=1&itemIds=2");
+
+    fetch.mockClear();
+    expect(await getImageTargets([])).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   test("confirmRuleGroup sends the ticked name groups as JSON", async () => {

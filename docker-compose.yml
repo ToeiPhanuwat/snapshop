@@ -24,9 +24,12 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:?set ADMIN_USERNAME in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       IMPORT_INBOX_DIR: /app/inbox
+      PRODUCT_IMAGE_DIR: /app/images
       FEED_URL: ${FEED_URL:-}
     volumes:
       - ${INBOX_DIR:-./inbox}:/app/inbox
+      # dev: โฟลเดอร์ images/ ในโปรเจกต์; prod: ตั้ง IMAGE_DIR ใน .env เป็นโฟลเดอร์บนดิสก์ของเซิร์ฟเวอร์
+      - ${IMAGE_DIR:-./images}:/app/images
     ports:
       - "8080:8080"
     depends_on:

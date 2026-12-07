@@ -10,7 +10,7 @@ RUN ./mvnw -B -q -DskipTests package && cp target/backend-*.jar app.jar
 # Run
 FROM eclipse-temurin:25-jre
 WORKDIR /app
-RUN useradd --system --uid 1001 app
+RUN useradd --system --uid 1001 app  && mkdir -p /app/inbox /app/images  && chown app /app/inbox /app/images
 USER app
 COPY --from=build /app/app.jar app.jar
 EXPOSE 8080

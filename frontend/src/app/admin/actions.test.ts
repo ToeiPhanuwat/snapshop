@@ -5,35 +5,41 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   confirmRuleGroup,
   discardInbox,
+  getImageTargets,
   importFile,
   importInbox,
   markDiscontinued,
   moveProduct,
   resolveReview,
   retryFeedSync,
+  uploadProductImage,
 } from "@/lib/api/admin";
 import type { Result } from "@/lib/api/http";
-import { importResult } from "@/test/fixtures";
+import { importResult, imageTarget } from "@/test/fixtures";
 import {
   confirmRuleGroupAction,
   deactivateAction,
   discardInboxAction,
   importAction,
   importInboxAction,
+  lookupImageTargetsAction,
   moveAction,
   resolveAction,
   retryFeedAction,
+  uploadImageAction,
 } from "./actions";
 
 vi.mock("@/lib/api/admin", () => ({
   confirmRuleGroup: vi.fn(),
   discardInbox: vi.fn(),
+  getImageTargets: vi.fn(),
   importFile: vi.fn(),
   importInbox: vi.fn(),
   markDiscontinued: vi.fn(),
   moveProduct: vi.fn(),
   resolveReview: vi.fn(),
   retryFeedSync: vi.fn(),
+  uploadProductImage: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 // Like the real one, redirect ends the action by throwing.
@@ -266,5 +272,61 @@ describe("confirmRuleGroupAction", () => {
   test("a form without the rule group code is a bug", async () => {
     await expect(confirmRuleGroupAction(null, form({}))).rejects.toThrow("ไม่มีรหัสกลุ่ม R");
     expect(confirmRuleGroup).not.toHaveBeenCalled();
+  });
+});
+
+describe("image actions", () => {
+  const picture = new File([new Uint8Array([0xff, 0xd8, 0xff])], "23456789012.jpg", { type: "image/jpeg" });
+
+  test("looks up each real item id once and drops what is not an item id", async () => {
+    vi.mocked(getImageTargets).mockResolvedValue([imageTarget()]);
+
+    expect(await lookupImageTargetsAction([7, 7, 0, -1, 1.5, Number.MAX_VALUE, 8])).toEqual([imageTarget()]);
+    expect(getImageTargets).toHaveBeenCalledWith([7, 8]);
+  });
+
+  test("asks the backend in batches of 100 so a large drop still fits in one request each", async () => {
+    vi.mocked(getImageTargets).mockImplementation(async (ids) => ids.map((itemId) => imageTarget({ itemId })));
+    const ids = Array.from({ length: 450 }, (_, i) => i + 1);
+
+    const targets = await lookupImageTargetsAction(ids);
+
+    expect(vi.mocked(getImageTargets).mock.calls.map(([batch]) => batch.length)).toEqual([100, 100, 100, 100, 50]);
+    expect(targets.map((t) => t.itemId)).toEqual(ids);
+  });
+
+  test("asks nothing when no id is left", async () => {
+    expect(await lookupImageTargetsAction([0, -3])).toEqual([]);
+    expect(getImageTargets).not.toHaveBeenCalled();
+  });
+
+  test("uploads the picture for the item, reloads the page data and returns the item's pictures", async () => {
+    const target = imageTarget({ uploadedImageUrl: "/product-images/23456789012?v=2" });
+    vi.mocked(uploadProductImage).mockResolvedValue(okResult(target));
+
+    expect(await uploadImageAction(form({ itemId: "23456789012", file: picture }))).toEqual({ ok: true, target });
+    expect(vi.mocked(uploadProductImage).mock.calls[0][0]).toBe(23456789012);
+    expect(vi.mocked(uploadProductImage).mock.calls[0][1].name).toBe("23456789012.jpg");
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  test("passes on why the backend refused the picture", async () => {
+    vi.mocked(uploadProductImage).mockResolvedValue(failed(404, { detail: "ไม่พบรหัสสินค้า 1 ในระบบ" }));
+    expect(await uploadImageAction(form({ itemId: "1", file: picture }))).toEqual({
+      ok: false,
+      message: "ไม่พบรหัสสินค้า 1 ในระบบ",
+    });
+    vi.mocked(uploadProductImage).mockResolvedValue(failed(500));
+    expect(await uploadImageAction(form({ itemId: "1", file: picture }))).toEqual({
+      ok: false,
+      message: "อัปโหลดไม่สำเร็จ (500)",
+    });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  test("sends nothing without a picture or with an item id that is not one", async () => {
+    expect(await uploadImageAction(form({ itemId: "1" }))).toEqual({ ok: false, message: "ไม่มีไฟล์รูป" });
+    await expect(uploadImageAction(form({ itemId: "abc", file: picture }))).rejects.toThrow("itemId ไม่ถูกต้อง");
+    expect(uploadProductImage).not.toHaveBeenCalled();
   });
 });

@@ -32,3 +32,5 @@
 | feed | ไฟล์สินค้าของ Shopee (CSV ~4 GB) ที่ระบบอ่านจาก `FEED_URL` เพื่อเติมราคาขาย ประเภทร้าน รูป stock rating | `FeedClient`, `FeedReader` |
 | ดึง feed | การค้นรายการที่ต้องการใน feed หลังนำเข้า บันทึกผลทุกรอบ (เสร็จ / ไม่ครบ / ถูกจำกัด 429 / ล้มเหลว) | `FeedSyncService`, `feed_sync_run` |
 | ไฟล์นำเข้า | ไฟล์ F1 ที่แยก namePrefix และกลุ่ม E/R แล้ว (14 คอลัมน์) ที่วางใน inbox หรืออัปโหลด | `CsvImportParser`, `Columns` |
+| รูปที่อัปโหลด | รูปที่ admin อัปโหลดเองที่ `/admin/images` 1 รูปต่อรายการ ชื่อไฟล์ = รหัสสินค้า เว็บใช้เมื่อ feed ไม่มีรูป | `product_image`, `ProductImageService`, `PRODUCT_IMAGE_DIR` |
+| รูปที่แสดง | รูปจาก feed ถ้ามี ไม่เช่นนั้นรูปที่อัปโหลด | `public_product.shown_image_url` |

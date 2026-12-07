@@ -5,15 +5,17 @@ import { redirect } from "next/navigation";
 import {
   confirmRuleGroup,
   discardInbox,
+  getImageTargets,
   importFile,
   importInbox,
   markDiscontinued,
   moveProduct,
   resolveReview,
   retryFeedSync,
+  uploadProductImage,
 } from "@/lib/api/admin";
 import type { Result } from "@/lib/api/http";
-import type { ImportResult } from "@/types/api";
+import type { ImportResult, ProductImageTarget } from "@/types/api";
 
 /** What an admin form shows after its action ran. */
 export type ActionState = {
@@ -133,4 +135,35 @@ export async function retryFeedAction(): Promise<ActionState> {
   }
   refresh();
   return { ok: true, message: "เริ่มดึงจากฟีดแล้ว ผลจะขึ้นในรายการด้านล่างเมื่อเสร็จ" };
+}
+
+/** Ids per backend call: keeps the query string far below the server's header limit and the backend's own cap. */
+const LOOKUP_CHUNK = 100;
+
+/** Looks up the item ids read from picture file names; ids that are not item ids are dropped here. */
+export async function lookupImageTargetsAction(itemIds: number[]): Promise<ProductImageTarget[]> {
+  const ids = [...new Set(itemIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
+  const chunks: number[][] = [];
+  for (let start = 0; start < ids.length; start += LOOKUP_CHUNK) {
+    chunks.push(ids.slice(start, start + LOOKUP_CHUNK));
+  }
+  return (await Promise.all(chunks.map((chunk) => getImageTargets(chunk)))).flat();
+}
+
+export type ImageUploadState =
+  | { ok: true; target: ProductImageTarget }
+  | { ok: false; message: string };
+
+/** Uploads one picture for one item; a second upload for the same item replaces the first. */
+export async function uploadImageAction(formData: FormData): Promise<ImageUploadState> {
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, message: "ไม่มีไฟล์รูป" };
+  }
+  const result = await uploadProductImage(itemIdOf(formData), file);
+  if (!result.ok) {
+    return { ok: false, message: result.problem.detail ?? `อัปโหลดไม่สำเร็จ (${result.status})` };
+  }
+  refresh();
+  return { ok: true, target: result.data };
 }

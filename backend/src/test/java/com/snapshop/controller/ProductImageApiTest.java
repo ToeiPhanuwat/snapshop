@@ -1,0 +1,221 @@
+package com.snapshop.controller;
+
+import static com.snapshop.TestCsv.csv;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.endsWith;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.snapshop.IntegrationTest;
+import com.snapshop.TestImages;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+@IntegrationTest
+class ProductImageApiTest {
+
+	static final RequestPostProcessor ADMIN = httpBasic("test-admin", "test-admin-password");
+
+	@TempDir
+	static Path imageDir;
+
+	@DynamicPropertySource
+	static void imageDir(DynamicPropertyRegistry registry) {
+		registry.add("snapshop.product-images.dir", () -> imageDir.toString());
+	}
+
+	@Autowired
+	MockMvc mvc;
+
+	@Autowired
+	JdbcClient jdbc;
+
+	/** Serum sold by two shops (both on the user site); neither has a feed picture. */
+	@BeforeEach
+	void catalogWithoutPictures() throws Exception {
+		jdbc.sql("TRUNCATE marketplace_product, product_type, import_batch, product_image RESTART IDENTITY CASCADE").update();
+		try (Stream<Path> files = Files.walk(imageDir)) {
+			files.sorted(Comparator.reverseOrder()).filter(p -> !p.equals(imageDir)).forEach(p -> p.toFile().delete());
+		}
+		mvc.perform(multipart("/api/admin/imports").with(ADMIN).file(csv()
+						.item(1, "Dr.PONG Serum 15ml", "100", "Shop A", "E001", "Dr.PONG Serum")
+						.item(2, "Dr.PONG Serum 16ml", "120", "Shop B", "E001", "Dr.PONG Serum")
+						.file()))
+				.andExpect(status().isOk());
+	}
+
+	/** Other test classes share the database and do not know about uploaded pictures. */
+	@AfterEach
+	void forgetUploads() {
+		jdbc.sql("TRUNCATE product_image").update();
+	}
+
+	@Test
+	void uploadIsStoredUnderTheItemIdAndShownOnTheUserSite() throws Exception {
+		upload(1, TestImages.JPEG)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.itemId").value(1))
+				.andExpect(jsonPath("$.shopName").value("Shop A"))
+				.andExpect(jsonPath("$.uploadedImageUrl").value("/product-images/1?v=1"))
+				.andExpect(jsonPath("$.feedImageUrl").isEmpty());
+
+		assertThat(imageDir.resolve("1.jpg")).hasBinaryContent(TestImages.JPEG);
+		mvc.perform(get("/api/product-images/{itemId}", 1))
+				.andExpect(status().isOk())
+				.andExpect(header().string("Content-Type", "image/jpeg"))
+				.andExpect(content().bytes(TestImages.JPEG));
+		mvc.perform(get("/api/product-types"))
+				.andExpect(jsonPath("$.items[0].image.url").value("/product-images/1?v=1"))
+				.andExpect(jsonPath("$.items[0].image.shopName").value("Shop A"));
+		mvc.perform(get("/api/products/{itemId}", 1))
+				.andExpect(jsonPath("$.product.imageUrl").value("/product-images/1?v=1"));
+	}
+
+	@Test
+	void uploadingAgainReplacesThePictureAndChangesItsLink() throws Exception {
+		upload(1, TestImages.JPEG).andExpect(status().isOk());
+
+		upload(1, TestImages.PNG)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.uploadedImageUrl").value("/product-images/1?v=2"));
+
+		assertThat(imageDir.resolve("1.png")).hasBinaryContent(TestImages.PNG);
+		assertThat(imageDir.resolve("1.jpg")).doesNotExist();
+		try (Stream<Path> files = Files.list(imageDir)) {
+			assertThat(files).as("no half-written files left behind").containsExactly(imageDir.resolve("1.png"));
+		}
+		mvc.perform(get("/api/product-images/{itemId}", 1))
+				.andExpect(header().string("Content-Type", "image/png"))
+				.andExpect(content().bytes(TestImages.PNG));
+	}
+
+	@Test
+	void uploadClearsFilesOfOtherFormatsLeftBehindByAnEarlierCrash() throws Exception {
+		Files.write(imageDir.resolve("1.png"), TestImages.PNG);
+		Files.write(imageDir.resolve("1.webp"), TestImages.WEBP);
+		Files.write(imageDir.resolve("2.png"), TestImages.PNG);
+
+		upload(1, TestImages.JPEG).andExpect(status().isOk());
+
+		try (Stream<Path> files = Files.list(imageDir)) {
+			assertThat(files).as("only item 1's own format is kept; other items are untouched")
+					.containsExactlyInAnyOrder(imageDir.resolve("1.jpg"), imageDir.resolve("2.png"));
+		}
+	}
+
+	@Test
+	void aFolderThatCannotBeWrittenIsReportedInWordsAndRecordsNothing() throws Exception {
+		Files.createDirectories(imageDir.resolve("1.jpg").resolve("blocker"));
+
+		upload(1, TestImages.JPEG)
+				.andExpect(status().isInternalServerError())
+				.andExpect(jsonPath("$.detail", org.hamcrest.Matchers.startsWith("บันทึกรูปไม่สำเร็จ")));
+
+		assertThat(jdbc.sql("SELECT count(*) FROM product_image").query(Long.class).single()).isZero();
+	}
+
+	@Test
+	void aRecordedPictureWhoseFileIsGoneIsNotFound() throws Exception {
+		upload(1, TestImages.JPEG).andExpect(status().isOk());
+		Files.delete(imageDir.resolve("1.jpg"));
+
+		mvc.perform(get("/api/product-images/{itemId}", 1)).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void feedPictureComesBeforeTheUploadedOne() throws Exception {
+		upload(1, TestImages.JPEG).andExpect(status().isOk());
+		jdbc.sql("UPDATE marketplace_product SET image_url = 'https://cf/feed-1' WHERE item_id = 1").update();
+
+		mvc.perform(get("/api/products/{itemId}", 1))
+				.andExpect(jsonPath("$.product.imageUrl").value("https://cf/feed-1"));
+		mvc.perform(get("/api/admin/product-images").param("itemIds", "1").with(ADMIN))
+				.andExpect(jsonPath("$[0].feedImageUrl").value("https://cf/feed-1"))
+				.andExpect(jsonPath("$[0].uploadedImageUrl").value("/product-images/1?v=1"));
+	}
+
+	@Test
+	void adminListShowsThePictureTheUserSiteShows() throws Exception {
+		upload(1, TestImages.JPEG).andExpect(status().isOk());
+		upload(2, TestImages.PNG).andExpect(status().isOk());
+		jdbc.sql("UPDATE marketplace_product SET image_url = 'https://cf/feed-1' WHERE item_id = 1").update();
+
+		mvc.perform(get("/api/admin/products").with(ADMIN))
+				.andExpect(jsonPath("$.items[*].itemId", contains(1, 2)))
+				.andExpect(jsonPath("$.items[*].imageUrl", contains("https://cf/feed-1", "/product-images/2?v=1")));
+	}
+
+	@Test
+	void lookupListsOnlyItemsInTheSystem() throws Exception {
+		upload(2, TestImages.WEBP).andExpect(status().isOk());
+
+		mvc.perform(get("/api/admin/product-images").param("itemIds", "2", "999", "1").with(ADMIN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[*].itemId", contains(1, 2)))
+				.andExpect(jsonPath("$[0].displayName").value("Dr.PONG Serum 15ml"))
+				.andExpect(jsonPath("$[0].typeName").value("Dr.PONG Serum"))
+				.andExpect(jsonPath("$[0].uploadedImageUrl").isEmpty())
+				.andExpect(jsonPath("$[1].uploadedImageUrl", endsWith("?v=1")));
+		mvc.perform(get("/api/admin/product-images").with(ADMIN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(0));
+	}
+
+	@Test
+	void refusesUnknownItemsAndFilesThatAreNotPictures() throws Exception {
+		upload(999, TestImages.JPEG)
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.detail").value("ไม่พบรหัสสินค้า 999 ในระบบ"));
+		upload(1, "GIF89a".getBytes())
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value("รองรับเฉพาะไฟล์รูป JPG, PNG, WEBP"));
+		upload(1, new byte[5 * 1024 * 1024 + 1])
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value("ไฟล์ใหญ่เกิน 5MB"));
+
+		assertThat(jdbc.sql("SELECT count(*) FROM product_image").query(Long.class).single()).isZero();
+		try (Stream<Path> files = Files.list(imageDir)) {
+			assertThat(files).isEmpty();
+		}
+		mvc.perform(get("/api/product-images/{itemId}", 1)).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void uploadNeedsTheAdminButViewingDoesNot() throws Exception {
+		mvc.perform(multipart(HttpMethod.PUT, "/api/admin/product-images/{itemId}", 1).file(file(TestImages.JPEG)))
+				.andExpect(status().isUnauthorized());
+		upload(1, TestImages.JPEG).andExpect(status().isOk());
+		mvc.perform(get("/api/product-images/{itemId}", 1)).andExpect(status().isOk());
+	}
+
+	private ResultActions upload(long itemId, byte[] bytes) throws Exception {
+		return mvc.perform(multipart(HttpMethod.PUT, "/api/admin/product-images/{itemId}", itemId)
+				.file(file(bytes)).with(ADMIN));
+	}
+
+	private static MockMultipartFile file(byte[] bytes) {
+		return new MockMultipartFile("file", "picture", "application/octet-stream", bytes);
+	}
+
+}

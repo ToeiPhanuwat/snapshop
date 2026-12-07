@@ -5,6 +5,7 @@ import type {
   ImportPreview,
   ImportResult,
   Product,
+  ProductImageTarget,
   RuleGroupReview,
 } from "@/types/api";
 
@@ -52,6 +53,7 @@ export function adminProduct(fields: Partial<AdminProduct> = {}): AdminProduct {
     onUserSite: true,
     lastSeenAt: "2026-11-17T03:00:00Z",
     link: "https://shopee.co.th/product/1/1001",
+    imageUrl: null,
     ...fields,
   };
 }
@@ -107,8 +109,8 @@ export function ruleGroup(fields: Partial<RuleGroupReview> = {}): RuleGroupRevie
         name: "Aqua Gel 10 g",
         mergedIntoCode: null,
         items: [
-          { itemId: 11, displayName: "Dr.PONG Aqua Gel 10 g", shopName: "Shop A", price: 100, status: "REVIEW", inRule: true },
-          { itemId: 15, displayName: "Dr.PONG Aqua Gel 10 g", shopName: "Shop B", price: 110, status: "OK", inRule: false },
+          { itemId: 11, displayName: "Dr.PONG Aqua Gel 10 g", shopName: "Shop A", price: 100, status: "REVIEW", inRule: true, imageUrl: null },
+          { itemId: 15, displayName: "Dr.PONG Aqua Gel 10 g", shopName: "Shop B", price: 110, status: "OK", inRule: false, imageUrl: null },
         ],
       },
       {
@@ -116,7 +118,7 @@ export function ruleGroup(fields: Partial<RuleGroupReview> = {}): RuleGroupRevie
         name: "Aqua Gel x6",
         mergedIntoCode: null,
         items: [
-          { itemId: 13, displayName: "(x6) Dr.PONG Aqua Gel", shopName: "Shop C", price: null, status: "REVIEW", inRule: true },
+          { itemId: 13, displayName: "(x6) Dr.PONG Aqua Gel", shopName: "Shop C", price: null, status: "REVIEW", inRule: true, imageUrl: null },
         ],
       },
     ],
@@ -131,4 +133,16 @@ export function deferred<T>() {
     resolve = r;
   });
   return { promise, resolve };
+}
+
+export function imageTarget(fields: Partial<ProductImageTarget> = {}): ProductImageTarget {
+  return {
+    itemId: 23456789012,
+    displayName: "Dr.PONG Serum 15ml",
+    shopName: "Shop A",
+    typeName: "Dr.PONG Serum",
+    feedImageUrl: null,
+    uploadedImageUrl: null,
+    ...fields,
+  };
 }
