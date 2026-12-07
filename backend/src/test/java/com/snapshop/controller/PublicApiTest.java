@@ -71,20 +71,43 @@ class PublicApiTest {
 	}
 
 	@Test
-	void groupImageIsTheCheapestOffersImageThatHasOne() throws Exception {
+	void groupImageComesFromAMallOfferBeforeACheaperShop() throws Exception {
+		jdbc.sql("UPDATE marketplace_product SET shop_type = 'REGULAR', image_url = 'https://cf/one' WHERE item_id = 1").update();
+		jdbc.sql("UPDATE marketplace_product SET shop_type = 'MALL', image_url = 'https://cf/two' WHERE item_id = 2").update();
+
+		mvc.perform(get("/api/product-types"))
+				.andExpect(jsonPath("$.items[0].image.url").value("https://cf/two"))
+				.andExpect(jsonPath("$.items[0].image.shopName").value("Shop B"));
+		mvc.perform(get("/api/product-types/{code}", serumCode()))
+				.andExpect(jsonPath("$.image.url").value("https://cf/two"))
+				.andExpect(jsonPath("$.image.shopName").value("Shop B"));
+	}
+
+	@Test
+	void groupImageFallsBackToTheCheapestOfferThatHasOne() throws Exception {
 		jdbc.sql("UPDATE marketplace_product SET image_url = 'https://cf/two' WHERE item_id = 2").update();
 
 		mvc.perform(get("/api/product-types"))
-				.andExpect(jsonPath("$.items[0].imageUrl").value("https://cf/two"));
+				.andExpect(jsonPath("$.items[0].image.url").value("https://cf/two"))
+				.andExpect(jsonPath("$.items[0].image.shopName").value("Shop B"));
 		mvc.perform(get("/api/product-types/{code}", serumCode()))
-				.andExpect(jsonPath("$.imageUrl").value("https://cf/two"))
 				.andExpect(jsonPath("$.offers[0].imageUrl").doesNotExist())
 				.andExpect(jsonPath("$.offers[1].imageUrl").value("https://cf/two"));
 	}
 
 	@Test
-	void groupWithoutAnyImageHasNoImageUrl() throws Exception {
-		mvc.perform(get("/api/product-types")).andExpect(jsonPath("$.items[0].imageUrl").doesNotExist());
+	void withoutAMallImageTheCheapestOffersImageWins() throws Exception {
+		jdbc.sql("UPDATE marketplace_product SET shop_type = 'REGULAR', image_url = 'https://cf/one' WHERE item_id = 1").update();
+		jdbc.sql("UPDATE marketplace_product SET image_url = 'https://cf/two' WHERE item_id = 2").update();
+
+		mvc.perform(get("/api/product-types"))
+				.andExpect(jsonPath("$.items[0].image.url").value("https://cf/one"))
+				.andExpect(jsonPath("$.items[0].image.shopName").value("Shop A"));
+	}
+
+	@Test
+	void groupWithoutAnyImageHasNoImage() throws Exception {
+		mvc.perform(get("/api/product-types")).andExpect(jsonPath("$.items[0].image").doesNotExist());
 	}
 
 	@Test
