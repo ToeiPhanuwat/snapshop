@@ -1,13 +1,22 @@
 import { Suspense } from "react";
 import { ProductTypeCard } from "@/components/product/ProductTypeCard";
 import { SearchForm } from "@/components/product/SearchForm";
+import { Brand } from "@/components/ui/Brand";
 import { Pagination } from "@/components/ui/Pagination";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { getProductTypes } from "@/lib/api/public";
 import { pageIndex } from "@/lib/paging";
 
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
-    <div className="space-y-6">
+    <>
+      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur-md light:border-slate-200 light:bg-white/90">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+          <Brand />
+          <ThemeToggle />
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <div className="space-y-3">
         <h1 className="text-xl font-semibold">สินค้าที่มีหลายร้านขาย</h1>
         <Suspense fallback={<SearchForm action="/" placeholder="ค้นหาชื่อสินค้า" />}>
@@ -19,7 +28,8 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
       <Suspense fallback={<p className="text-sm text-zinc-500">กำลังโหลด…</p>}>
         <TypeGrid searchParams={searchParams} />
       </Suspense>
-    </div>
+      </main>
+    </>
   );
 }
 
