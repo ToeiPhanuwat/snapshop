@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { adminLogin, NIGHT_CREAM, sampleFile, SERUM } from "./support";
+import { adminLogin, card, NIGHT_CREAM, sampleFile, SERUM } from "./support";
 
 test.use({ httpCredentials: adminLogin() });
 
@@ -39,4 +39,12 @@ test("the item whose price is abbreviated waits for the feed price", async ({ pa
   await expect(pending.getByText(`${SERUM} ขวดใหญ่`)).toBeVisible();
   await expect(pending.getByText("รอราคาจากฟีด", { exact: true }).first()).toBeVisible();
   await expect(pending.getByText(NIGHT_CREAM)).toHaveCount(0);
+});
+
+// Checked here, on the freshly imported data: a later test moves this item into another group.
+test("a product with one offer leads straight to the shop", async ({ page }) => {
+  await page.goto("/");
+  const single = card(page, NIGHT_CREAM);
+  await expect(single.getByRole("link", { name: "ไปที่ร้าน", exact: true })).toHaveAttribute("href", /e2e7|900000000007/);
+  await expect(single).not.toContainText("พร้อมเปรียบเทียบ");
 });

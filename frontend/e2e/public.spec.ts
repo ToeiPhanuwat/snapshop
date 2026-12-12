@@ -1,15 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { card, compareLink, NIGHT_CREAM, SERUM, SUNSCREEN } from "./support";
 
-test("the home page lists every product, and compares only those with two or more offers", async ({ page }) => {
+test("the home page offers a comparison for products with several offers", async ({ page }) => {
   await page.goto("/");
   await expect(compareLink(page, SUNSCREEN)).toBeVisible();
   await expect(compareLink(page, SERUM)).toBeVisible();
-
-  // One offer only: straight to the shop, nothing to compare.
-  const single = card(page, NIGHT_CREAM);
-  await expect(single.getByRole("link", { name: "ไปที่ร้าน", exact: true })).toHaveAttribute("href", /e2e7|900000000007/);
-  await expect(single).not.toContainText("พร้อมเปรียบเทียบ");
 });
 
 test("the search and the filters narrow the list, and the reset brings it back", async ({ page }) => {
