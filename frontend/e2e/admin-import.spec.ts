@@ -47,4 +47,9 @@ test("a product with one offer leads straight to the shop", async ({ page }) => 
   const single = card(page, NIGHT_CREAM);
   await expect(single.getByRole("link", { name: "ไปที่ร้าน", exact: true })).toHaveAttribute("href", /e2e7|900000000007/);
   await expect(single).not.toContainText("พร้อมเปรียบเทียบ");
+
+  await page.getByRole("combobox", { name: "กรองตามจำนวนข้อเสนอ" }).selectOption("2");
+  await expect(page).toHaveURL(/\?offers=2$/);
+  await expect(card(page, NIGHT_CREAM)).toHaveCount(0);
+  await expect(card(page, SERUM)).toBeVisible();
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { card, compareLink, NIGHT_CREAM, SERUM, SUNSCREEN } from "./support";
+import { card, compareLink, SERUM, SUNSCREEN } from "./support";
 
 test("the home page offers a comparison for products with several offers", async ({ page }) => {
   await page.goto("/");
@@ -28,7 +28,6 @@ test("the search and the filters narrow the list, and the reset brings it back",
 
   await page.getByRole("combobox", { name: "กรองตามจำนวนข้อเสนอ" }).selectOption("2");
   await expect(page).toHaveURL(/\?offers=2$/);
-  await expect(card(page, NIGHT_CREAM)).toHaveCount(0);
   await expect(card(page, SERUM)).toBeVisible();
 });
 
