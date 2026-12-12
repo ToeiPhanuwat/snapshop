@@ -1,8 +1,8 @@
 // The home page's filters. They live in the address (?q=&category=&offers=&sort=&page=), so a filtered list can be
-// bookmarked and the back button works. This is the one place that reads, writes and translates them.
+// bookmarked. Dropdowns, categories and reset add to the browser history (Back undoes them); typing does not. This is the one place that reads, writes and translates them.
 
 import type { TypeSort } from "@/types/api";
-import { MOCK_CATEGORIES, PRODUCT_CATEGORY } from "./mockCategories";
+import { MOCK_CATEGORIES, PRODUCT_CATEGORY, PRODUCT_CATEGORY_NAMES } from "./mockCategories";
 import { pageIndex } from "./paging";
 
 export interface HomeFilters {
@@ -19,6 +19,9 @@ export interface HomeFilters {
 export const NO_FILTERS: HomeFilters = { q: "", category: "", minOffers: 0, sort: "RECOMMENDED", page: 0 };
 
 export const OFFER_CHOICES = [1, 2, 3];
+
+/** The longest search the backend accepts (PublicTypeSearchRequest). */
+export const MAX_SEARCH = 100;
 
 /** The sort orders as the address (and the dropdown) writes them. */
 export const SORT_CHOICES: { value: string; sort: TypeSort; label: string }[] = [
@@ -40,7 +43,7 @@ export function parseFilters(params: Record<string, string | string[] | undefine
   const category = text("category");
   const offers = Number(text("offers"));
   return {
-    q: text("q"),
+    q: text("q").slice(0, MAX_SEARCH),
     category: (MOCK_CATEGORIES as readonly string[]).includes(category) ? category : "",
     minOffers: OFFER_CHOICES.includes(offers) ? offers : 0,
     sort: sortFrom(text("sort")),
@@ -70,7 +73,7 @@ export function filtersHref(filters: HomeFilters): string {
 
 /**
  * What to ask the backend, or null when nothing can match. The backend knows no categories yet (they are mock
- * data): every product is in {@link PRODUCT_CATEGORY}, and searching for that category's name finds them all.
+ * data): every product is in {@link PRODUCT_CATEGORY}, and searching for that category's whole name finds them all.
  */
 export function backendSearch(filters: HomeFilters): Omit<HomeFilters, "category"> | null {
   const { category, ...search } = filters;
@@ -78,6 +81,5 @@ export function backendSearch(filters: HomeFilters): Omit<HomeFilters, "category
     return null;
   }
   const q = search.q.trim();
-  const namesCategory = q !== "" && PRODUCT_CATEGORY.includes(q);
-  return { ...search, q: namesCategory ? "" : q };
+  return { ...search, q: PRODUCT_CATEGORY_NAMES.includes(q) ? "" : q };
 }

@@ -15,7 +15,7 @@ test.use({ httpCredentials: adminLogin() });
 
 test.describe.configure({ mode: "serial" });
 
-test("rule items wait off the site only when their name group cannot show on its own", async ({ page }) => {
+test("rule items wait off the site only when their name group has a single row", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: COQ10 })).toBeVisible();
   await expect(page.getByRole("heading", { name: TONER_SMALL })).toBeVisible();

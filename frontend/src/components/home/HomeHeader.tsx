@@ -4,7 +4,8 @@ import { ArrowUpDown, Layers, Search } from "lucide-react";
 import { useEffect, useRef, type FormEvent } from "react";
 import { Brand } from "@/components/ui/Brand";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import { OFFER_CHOICES, SORT_CHOICES, sortChoice, sortFrom, type HomeFilters } from "@/lib/homeFilters";
+import { onFiltersReset } from "@/lib/filterReset";
+import { filtersHref, MAX_SEARCH, OFFER_CHOICES, SORT_CHOICES, sortChoice, sortFrom, type HomeFilters } from "@/lib/homeFilters";
 import { MOCK_CATEGORIES } from "@/lib/mockCategories";
 import { useFilterNavigation } from "./useFilterNavigation";
 
@@ -30,6 +31,15 @@ export function HomeHeader({ filters, total }: { filters: HomeFilters; total: nu
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  useEffect(
+    () =>
+      onFiltersReset(() => {
+        clearTimeout(timer.current);
+        if (input.current) input.current.value = "";
+      }),
+    [],
+  );
+
   // A search that came from elsewhere (back button, reset) is put in the box, but never over someone typing.
   useEffect(() => {
     if (input.current && document.activeElement !== input.current) {
@@ -38,19 +48,21 @@ export function HomeHeader({ filters, total }: { filters: HomeFilters; total: nu
   }, [filters.q]);
 
   /** Every change takes the box's current text along and drops a search still waiting to run. */
-  function go(change: Partial<HomeFilters>) {
+  function go(change: Partial<HomeFilters>, remember = true) {
     clearTimeout(timer.current);
-    show({ ...shown, q: input.current?.value ?? shown.q, ...change, page: 0 });
+    const next = { ...shown, q: input.current?.value ?? shown.q, ...change, page: 0 };
+    // Choosing what is already chosen must not leave an entry that Back would seem to ignore.
+    show(next, { remember: remember && filtersHref(next) !== filtersHref(filters) });
   }
 
   function typed() {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => go({}), TYPING_PAUSE_MS);
+    timer.current = setTimeout(() => go({}, false), TYPING_PAUSE_MS);
   }
 
   function submitted(event: FormEvent) {
     event.preventDefault();
-    go({});
+    go({}, false);
   }
 
   return (
@@ -75,6 +87,7 @@ export function HomeHeader({ filters, total }: { filters: HomeFilters; total: nu
               type="search"
               name="q"
               defaultValue={filters.q}
+              maxLength={MAX_SEARCH}
               onChange={typed}
               aria-label="ค้นหาชื่อสินค้าหรือหมวดหมู่"
               placeholder="ค้นหาชื่อสินค้า หรือ หมวดหมู่ (เช่น สกินแคร์, ไอที, ของใช้)..."

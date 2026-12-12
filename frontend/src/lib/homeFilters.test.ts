@@ -20,6 +20,10 @@ describe("parseFilters", () => {
     expect(parseFilters({ sort: "price-asc" }).sort).toBe("PRICE_ASC");
   });
 
+  test("cuts a search text the backend would refuse", () => {
+    expect(parseFilters({ q: "a".repeat(101) }).q).toBe("a".repeat(100));
+  });
+
   test("ignores values it does not offer", () => {
     expect(parseFilters({ q: ["a", "b"], category: "ของเล่น", offers: "9", sort: "toString" })).toEqual(NO_FILTERS);
   });
@@ -47,8 +51,12 @@ describe("backendSearch", () => {
     });
   });
 
-  test("a search for the category's name finds everything in it", () => {
-    expect(backendSearch({ ...NO_FILTERS, q: "สกินแคร์" })?.q).toBe("");
+  test.each([PRODUCT_CATEGORY, "สกินแคร์", " ความงาม "])("a search for the category's name (%s) finds everything in it", (q) => {
+    expect(backendSearch({ ...NO_FILTERS, q })?.q).toBe("");
+  });
+
+  test.each(["ความ", "ม", "สกิน", "และ"])("part of the category's name (%s) is an ordinary search", (q) => {
+    expect(backendSearch({ ...NO_FILTERS, q })?.q).toBe(q);
   });
 
   test("a mock category has no products, so there is nothing to ask", () => {

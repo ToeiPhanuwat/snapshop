@@ -20,14 +20,14 @@ import java.util.TreeSet;
  * <li>A new item joins the rule group with the same normalized name, or a new one. Joining a stored rule group
  * reopens it for the admin.</li>
  * <li>A new item in a rule group passes automatically when its name group holds at least
- * {@value #SHOWS_ON_ITS_OWN} rows in the file, since that name group shows on the site on its own; otherwise it waits
- * for the admin to merge it.</li>
+ * {@value #ROWS_THAT_CONFIRM_A_NAME_GROUP} rows in the file, since rows that share a name confirm what the product is;
+ * a name seen only once waits for the admin to merge it.</li>
  * </ul>
  */
 final class RulePlanner {
 
-	/** Rows a name group needs to show on the site by itself, as in the view {@code public_product}. */
-	static final int SHOWS_ON_ITS_OWN = 2;
+	/** Rows a name group needs for its rule items to skip review. A review rule only: it does not decide what shows. */
+	static final int ROWS_THAT_CONFIRM_A_NAME_GROUP = 2;
 
 	private final CurrentState state;
 	private final Map<String, Long> rowsByNameGroup;
@@ -63,7 +63,7 @@ final class RulePlanner {
 		if (known || row.ruleGroup() == null) {
 			return false;
 		}
-		if (rowsByNameGroup.get(row.fileGroupLabel()) >= SHOWS_ON_ITS_OWN) {
+		if (rowsByNameGroup.get(row.fileGroupLabel()) >= ROWS_THAT_CONFIRM_A_NAME_GROUP) {
 			autoPassed.add(row.itemId());
 			return false;
 		}
