@@ -56,7 +56,7 @@ export function HomeHeader({ filters, total }: { filters: HomeFilters; total: nu
   return (
     <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur-md light:border-slate-200 light:bg-white/90">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6 sm:py-4 lg:px-8">
-        <div className="order-1">
+        <div className="order-1 min-w-0 flex-1 lg:flex-none">
           <Brand />
         </div>
         <div className="order-2 ml-auto lg:order-3 lg:ml-0">
@@ -120,7 +120,7 @@ export function HomeHeader({ filters, total }: { filters: HomeFilters; total: nu
             </div>
           </div>
         </form>
-        <div className="order-4 flex basis-full items-center justify-between gap-4 border-t border-slate-800/80 pt-3 light:border-slate-200">
+        <div className="order-4 flex min-w-0 basis-full items-center justify-between gap-4 border-t border-slate-800/80 pt-3 light:border-slate-200">
           <div className="flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
             {["", ...MOCK_CATEGORIES].map((category) => (
               <button
