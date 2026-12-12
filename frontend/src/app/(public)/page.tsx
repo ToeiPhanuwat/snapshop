@@ -3,6 +3,7 @@ import { ProductTypeCard } from "@/components/product/ProductTypeCard";
 import { SearchForm } from "@/components/product/SearchForm";
 import { Pagination } from "@/components/ui/Pagination";
 import { getProductTypes } from "@/lib/api/public";
+import { pageIndex } from "@/lib/paging";
 
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
@@ -25,8 +26,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 async function TypeGrid({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { q, page } = await searchParams;
   const text = typeof q === "string" ? q : undefined;
-  const pageNumber = Math.max(0, Number(typeof page === "string" ? page : 0) || 0);
-  const types = await getProductTypes({ q: text, page: pageNumber });
+  const types = await getProductTypes({ q: text, page: pageIndex(page) });
 
   if (types.items.length === 0) {
     return <p className="text-sm text-zinc-500">{text ? `ไม่พบสินค้าที่ตรงกับ “${text}”` : "ยังไม่มีสินค้า"}</p>;
