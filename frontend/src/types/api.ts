@@ -3,6 +3,7 @@
 export type ShopType = "MALL" | "PREFERRED" | "REGULAR";
 export type ProductStatus = "OK" | "NOT_IN_LATEST" | "TEST" | "OUT_OF_STOCK" | "REVIEW" | "PRICE_PENDING";
 export type ProductSort = "PRICE_ASC" | "PRICE_DESC" | "NAME";
+export type TypeSort = "RECOMMENDED" | "PRICE_ASC" | "PRICE_DESC";
 
 export interface Page<T> {
   items: T[];

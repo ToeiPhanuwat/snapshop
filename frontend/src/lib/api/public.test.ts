@@ -25,6 +25,12 @@ describe("getProductTypes", () => {
     expect(fetch.mock.calls[0][0]).toBe("http://backend:8080/api/product-types?q=sun&page=1&size=24");
   });
 
+  test("passes on the offer filter and the order", async () => {
+    fetch.mockResolvedValue(json(200, { items: [], page: 0, size: 24, total: 0 }));
+    await getProductTypes({ q: "", page: 0, minOffers: 2, sort: "PRICE_ASC" });
+    expect(fetch.mock.calls[0][0]).toBe("http://backend:8080/api/product-types?page=0&size=24&minOffers=2&sort=PRICE_ASC");
+  });
+
   test("a missing list is an outage, not an empty shop", async () => {
     fetch.mockResolvedValue(json(404, {}));
     await expect(getProductTypes({})).rejects.toThrow("Backend returned 404 for /api/product-types");
