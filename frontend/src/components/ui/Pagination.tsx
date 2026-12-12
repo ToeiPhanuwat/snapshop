@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pageParam } from "@/lib/paging";
 
 /** Previous / next links that keep the other query parameters of the page. */
 export function Pagination({
@@ -20,7 +21,7 @@ export function Pagination({
   }
   const href = (p: number) => {
     const search = new URLSearchParams();
-    for (const [key, value] of Object.entries({ ...params, page: p > 0 ? String(p) : undefined })) {
+    for (const [key, value] of Object.entries({ ...params, page: pageParam(p) })) {
       if (value) search.set(key, value);
     }
     const text = search.toString();

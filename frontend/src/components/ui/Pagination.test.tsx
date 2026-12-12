@@ -18,10 +18,10 @@ describe("Pagination", () => {
     const next = new URL(link("ถัดไป")!.getAttribute("href")!, "http://x");
     expect(next.pathname).toBe("/");
     expect(next.searchParams.get("q")).toBe("ครีม");
-    expect(next.searchParams.get("page")).toBe("1");
+    expect(next.searchParams.get("page")).toBe("2");
   });
 
-  test("the last page links only back, and page 0 is left out of the address", () => {
+  test("the last page links only back, and page 1 is left out of the address", () => {
     render(<Pagination path="/admin/types" params={{ q: undefined }} page={1} size={24} total={48} />);
     expect(nav()).toHaveTextContent("หน้า 2 / 2");
     expect(link("ก่อนหน้า")).toHaveAttribute("href", "/admin/types");
@@ -30,7 +30,7 @@ describe("Pagination", () => {
 
   test("a middle page links both ways and keeps the other filters", () => {
     render(<Pagination path="/admin/products" params={{ status: "REVIEW" }} page={2} size={10} total={50} />);
-    expect(link("ก่อนหน้า")).toHaveAttribute("href", "/admin/products?status=REVIEW&page=1");
-    expect(link("ถัดไป")).toHaveAttribute("href", "/admin/products?status=REVIEW&page=3");
+    expect(link("ก่อนหน้า")).toHaveAttribute("href", "/admin/products?status=REVIEW&page=2");
+    expect(link("ถัดไป")).toHaveAttribute("href", "/admin/products?status=REVIEW&page=4");
   });
 });

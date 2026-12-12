@@ -4,6 +4,7 @@ import { SearchForm } from "@/components/product/SearchForm";
 import { Badge } from "@/components/ui/Badge";
 import { Pagination } from "@/components/ui/Pagination";
 import { getAdminTypes } from "@/lib/api/admin";
+import { pageIndex } from "@/lib/paging";
 
 export default function AdminTypesPage({ searchParams }: PageProps<"/admin/types">) {
   return (
@@ -22,7 +23,7 @@ export default function AdminTypesPage({ searchParams }: PageProps<"/admin/types
 async function Results({ searchParams }: Pick<PageProps<"/admin/types">, "searchParams">) {
   const { q, page } = await searchParams;
   const text = typeof q === "string" && q ? q : undefined;
-  const types = await getAdminTypes({ q: text, page: Math.max(0, Number(page ?? 0) || 0) });
+  const types = await getAdminTypes({ q: text, page: pageIndex(page) });
   return (
     <>
       <SearchForm action="/admin/types" defaultValue={text} placeholder="ค้นหาชื่อกลุ่มหรือรหัส" />
