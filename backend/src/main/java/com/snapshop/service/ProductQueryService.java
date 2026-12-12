@@ -1,7 +1,7 @@
 package com.snapshop.service;
 
 import com.snapshop.dto.request.ProductSearchRequest;
-import com.snapshop.dto.request.TypeSearchRequest;
+import com.snapshop.dto.request.PublicTypeSearchRequest;
 import com.snapshop.dto.response.PageResponse;
 import com.snapshop.dto.response.ProductDetailResponse;
 import com.snapshop.dto.response.ProductResponse;
@@ -14,7 +14,7 @@ import com.snapshop.repository.ProductTypeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** What the user site can read: only visible items in types with at least two of them. */
+/** What the user site can read: only visible items, grouped by product type. */
 @Service
 @Transactional(readOnly = true)
 public class ProductQueryService {
@@ -27,7 +27,7 @@ public class ProductQueryService {
 		this.types = types;
 	}
 
-	public PageResponse<ProductTypeSummaryResponse> types(TypeSearchRequest request) {
+	public PageResponse<ProductTypeSummaryResponse> types(PublicTypeSearchRequest request) {
 		return queries.findPublicTypes(request);
 	}
 

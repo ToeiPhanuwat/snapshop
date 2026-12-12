@@ -5,7 +5,7 @@ test.describe("the admin pages need the admin login", () => {
     test(`${path} without a login asks for one`, async ({ request }) => {
       const response = await request.get(path);
       expect(response.status()).toBe(401);
-      expect(response.headers()["www-authenticate"]).toContain('Basic realm="snapshop admin"');
+      expect(response.headers()["www-authenticate"]).toContain('Basic realm="Curated Picks admin"');
     });
   }
 

@@ -7,11 +7,20 @@ import { useState } from "react";
  * with the words "ยังไม่มีรูป" takes its place, so a card never shows a broken image. A new link (a new upload) is
  * tried again.
  */
-export function ProductImage({ src, alt }: { src: string | null; alt: string }) {
+export function ProductImage({
+  src,
+  alt,
+  placeholderClassName = "bg-zinc-100 text-zinc-400",
+}: {
+  src: string | null;
+  alt: string;
+  /** Colours of the placeholder, for a page with its own theme. */
+  placeholderClassName?: string;
+}) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (!src || failedSrc === src) {
     return (
-      <div className="flex size-full flex-col items-center justify-center gap-1 bg-zinc-100 text-zinc-400">
+      <div className={`flex size-full flex-col items-center justify-center gap-1 ${placeholderClassName}`}>
         <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
           <rect x="3" y="4" width="18" height="16" rx="2" />
           <circle cx="9" cy="10" r="1.5" />

@@ -13,7 +13,7 @@ import java.util.Objects;
  * @param seenAgain         current versions that stay, with their status for this round
  * @param notInLatest       current versions not in this file, to be hidden
  * @param feedItemIds       items to look up in the feed afterwards, ascending
- * @param autoPassedItemIds new items in a rule group that skip review because their name group shows on its own, ascending
+ * @param autoPassedItemIds new items in a rule group that skip review because their name group has two or more rows, ascending
  * @param reopenedRuleTypeIds stored rule groups a new item joins, to show to the admin again, ascending
  */
 public record ImportPlan(

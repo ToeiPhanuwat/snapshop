@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* The home page is dark unless the visitor chose light (see lib/theme.ts). */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
 @theme {
   --font-sans: system-ui, "Noto Sans Thai", "Leelawadee UI", "Thonburi", sans-serif;
 }

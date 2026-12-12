@@ -8,7 +8,7 @@ export function proxy(request: NextRequest) {
   }
   return new NextResponse("ต้องเข้าสู่ระบบผู้ดูแล", {
     status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="snapshop admin", charset="UTF-8"' },
+    headers: { "WWW-Authenticate": 'Basic realm="Curated Picks admin", charset="UTF-8"' },
   });
 }
 

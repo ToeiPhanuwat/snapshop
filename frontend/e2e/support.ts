@@ -1,5 +1,6 @@
 import { copyFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
+import type { Page } from "@playwright/test";
 
 /**
  * The sample file every run imports: eight name groups, one price written as "1.0พัน", one item without a pair,
@@ -21,6 +22,16 @@ export const COQ10 = "Dr.PONG E2E CoQ10 30 mg";
 export const TONER = "E2E Toner";
 export const TONER_SMALL = "Dr.PONG E2E Toner 100 ml";
 export const TONER_BIG = "Dr.PONG E2E Toner 200 ml";
+
+/** A product type's card on the home page. */
+export function card(page: Page, name: string) {
+  return page.getByRole("article").filter({ has: page.getByRole("heading", { name, exact: true }) });
+}
+
+/** The link on a card to the comparison of its offers (only cards with two or more have it). */
+export function compareLink(page: Page, name: string) {
+  return card(page, name).getByRole("link", { name: /^เช็ค \d+ ข้อเสนอ$/ });
+}
 
 /** The test stack's admin login from .env.test, for `test.use({ httpCredentials: adminLogin() })`. */
 export function adminLogin(): { username: string; password: string } {

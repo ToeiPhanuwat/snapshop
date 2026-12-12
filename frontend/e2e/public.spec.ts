@@ -1,33 +1,52 @@
 import { expect, test } from "@playwright/test";
-import { NIGHT_CREAM, SERUM, SUNSCREEN } from "./support";
+import { card, compareLink, SERUM, SUNSCREEN } from "./support";
 
-test("the home page lists only the products that at least two shops sell", async ({ page }) => {
+test("the home page offers a comparison for products with several offers", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: SUNSCREEN })).toBeVisible();
-  await expect(page.getByRole("heading", { name: SERUM })).toBeVisible();
-  // One shop only, so it is not a price comparison.
-  await expect(page.getByRole("heading", { name: NIGHT_CREAM })).toHaveCount(0);
+  await expect(compareLink(page, SUNSCREEN)).toBeVisible();
+  await expect(compareLink(page, SERUM)).toBeVisible();
 });
 
-test("the search narrows the list and says when nothing matches", async ({ page }) => {
+test("the search and the filters narrow the list, and the reset brings it back", async ({ page }) => {
   await page.goto("/");
-  // The search box of the static shell is swapped for the streamed one; typing before that would be lost.
-  await expect(page.getByRole("heading", { name: SERUM })).toBeVisible();
-  const search = page.getByRole("search");
-  await search.getByRole("searchbox").fill("Vitamin C");
-  await search.getByRole("button", { name: "ค้นหา" }).click();
+  await expect(card(page, SERUM)).toBeVisible();
+  const search = page.getByRole("searchbox");
+  // Text typed before the page is interactive is not noticed, so type again until it is.
+  await expect(async () => {
+    await search.fill("");
+    await search.fill("Vitamin C");
+    await expect(page).toHaveURL(/\?q=Vitamin\+C/, { timeout: 2000 });
+  }).toPass();
+  await expect(card(page, SERUM)).toBeVisible();
+  await expect(card(page, SUNSCREEN)).toHaveCount(0);
 
-  await expect(page).toHaveURL(/\?q=Vitamin\+C/);
-  await expect(page.getByRole("heading", { name: SERUM })).toBeVisible();
-  await expect(page.getByRole("heading", { name: SUNSCREEN })).toHaveCount(0);
+  await search.fill("ไม่มีสินค้านี้แน่นอน");
+  await expect(page.getByRole("heading", { name: "ไม่พบสินค้าที่ตรงกับเงื่อนไข" })).toBeVisible();
+  await page.getByRole("button", { name: "รีเซ็ตตัวกรองทั้งหมด" }).click();
+  await expect(card(page, SUNSCREEN)).toBeVisible();
+  await expect(search).toHaveValue("");
 
-  await page.goto("/?q=ไม่มีสินค้านี้แน่นอน");
-  await expect(page.getByText("ไม่พบสินค้าที่ตรงกับ “ไม่มีสินค้านี้แน่นอน”")).toBeVisible();
+  await page.getByRole("combobox", { name: "กรองตามจำนวนข้อเสนอ" }).selectOption("2");
+  await expect(page).toHaveURL(/\?offers=2$/);
+  await expect(card(page, SERUM)).toBeVisible();
+});
+
+test("the light theme is remembered after a reload", async ({ page }) => {
+  await page.goto("/");
+  await expect(card(page, SERUM)).toBeVisible();
+  const toggle = page.getByRole("button", { name: "เปลี่ยนธีมมืด/สว่าง" });
+  await expect(async () => {
+    await toggle.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light", { timeout: 1000 });
+  }).toPass();
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
 test("a product page compares the shops' prices, cheapest first", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: new RegExp(SERUM) }).click();
+  await compareLink(page, SERUM).click();
 
   await expect(page).toHaveURL(/\/types\/PT\d{6}$/);
   await expect(page.getByRole("heading", { level: 1, name: SERUM })).toBeVisible();

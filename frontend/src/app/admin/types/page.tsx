@@ -4,13 +4,14 @@ import { SearchForm } from "@/components/product/SearchForm";
 import { Badge } from "@/components/ui/Badge";
 import { Pagination } from "@/components/ui/Pagination";
 import { getAdminTypes } from "@/lib/api/admin";
+import { pageIndex } from "@/lib/paging";
 
 export default function AdminTypesPage({ searchParams }: PageProps<"/admin/types">) {
   return (
     <>
       <h1 className="text-lg font-semibold">กลุ่มสินค้าทั้งหมด</h1>
       <p className="text-sm text-zinc-500">
-        กลุ่มที่มีรายการแสดงได้น้อยกว่า 2 รายการจะไม่แสดงฝั่ง user ย้ายรายการเข้ากลุ่มด้วยรหัสกลุ่มในหน้าสินค้า
+        กลุ่มที่ไม่มีรายการแสดงได้จะไม่แสดงฝั่ง user ย้ายรายการเข้ากลุ่มด้วยรหัสกลุ่มในหน้าสินค้า
       </p>
       <Suspense fallback={<p className="text-sm text-zinc-500">กำลังโหลด…</p>}>
         <Results searchParams={searchParams} />
@@ -22,7 +23,7 @@ export default function AdminTypesPage({ searchParams }: PageProps<"/admin/types
 async function Results({ searchParams }: Pick<PageProps<"/admin/types">, "searchParams">) {
   const { q, page } = await searchParams;
   const text = typeof q === "string" && q ? q : undefined;
-  const types = await getAdminTypes({ q: text, page: Math.max(0, Number(page ?? 0) || 0) });
+  const types = await getAdminTypes({ q: text, page: pageIndex(page) });
   return (
     <>
       <SearchForm action="/admin/types" defaultValue={text} placeholder="ค้นหาชื่อกลุ่มหรือรหัส" />

@@ -1,36 +1,63 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
+import type { ProductTypeSummary } from "@/types/api";
 import { ProductTypeCard } from "./ProductTypeCard";
 
+const type: ProductTypeSummary = {
+  code: "PT000003",
+  name: "Sunscreen 30ml",
+  offerCount: 4,
+  minPrice: 299,
+  maxPrice: 399,
+  image: { url: "https://cf.shopee.co.th/file/a.jpg", shopName: "drpong official" },
+  link: "https://s.shopee.co.th/abc",
+};
+
+const link = (name: string | RegExp) => screen.getByRole("link", { name });
+const pictureLink = () => link("ไปที่ร้านค้า: Sunscreen 30ml");
+
+function expectShopLink(element: HTMLElement) {
+  expect(element).toHaveAttribute("href", "https://s.shopee.co.th/abc");
+  expect(element).toHaveAttribute("target", "_blank");
+  expect(element).toHaveAttribute("rel", "noopener noreferrer sponsored");
+}
+
 describe("ProductTypeCard", () => {
-  test("links to the product type with its name, shop count and price range", () => {
-    render(
-      <ProductTypeCard
-        type={{ code: "PT000003", name: "Sunscreen 30ml", offerCount: 4, minPrice: 299, maxPrice: 399, image: null }}
-      />,
-    );
-    const card = screen.getByRole("link");
-    expect(card).toHaveAttribute("href", "/types/PT000003");
+  test("shows the name, category, starting price and the shop its picture comes from", () => {
+    const { container } = render(<ProductTypeCard type={type} category="สกินแคร์และความงาม" />);
     expect(screen.getByRole("heading", { name: "Sunscreen 30ml" })).toBeInTheDocument();
-    expect(card).toHaveTextContent("4 ร้าน");
-    expect(card).toHaveTextContent("฿299.00 – ฿399.00");
-    expect(card).not.toHaveTextContent("รูปจากร้าน");
+    expect(screen.getByRole("img", { name: "Sunscreen 30ml" })).toHaveAttribute("src", "https://cf.shopee.co.th/file/a.jpg");
+    expect(container).toHaveTextContent("สกินแคร์และความงาม");
+    expect(container).toHaveTextContent("drpong official");
+    expect(container).toHaveTextContent("ราคาเริ่มต้น฿299");
+    expect(container).not.toHaveTextContent("399");
   });
 
-  test("names the shop its picture comes from", () => {
-    render(
-      <ProductTypeCard
-        type={{
-          code: "PT000003",
-          name: "Sunscreen 30ml",
-          offerCount: 4,
-          minPrice: 299,
-          maxPrice: 399,
-          image: { url: "https://cf.shopee.co.th/file/a.jpg", shopName: "drpong official" },
-        }}
-      />,
-    );
-    expect(screen.getByRole("img", { name: "Sunscreen 30ml" })).toHaveAttribute("src", "https://cf.shopee.co.th/file/a.jpg");
-    expect(screen.getByRole("link")).toHaveTextContent("รูปจากร้าน drpong official");
+  test("goes to the shop when the picture is clicked", () => {
+    render(<ProductTypeCard type={type} category="c" />);
+    expectShopLink(pictureLink());
+  });
+
+  test("with several offers, both the badge and the button open the comparison", () => {
+    const { container } = render(<ProductTypeCard type={type} category="c" />);
+    expect(link("4 ข้อเสนอ")).toHaveAttribute("href", "/types/PT000003");
+    expect(link("เช็ค 4 ข้อเสนอ")).toHaveAttribute("href", "/types/PT000003");
+    expect(container).toHaveTextContent("พร้อมเปรียบเทียบ");
+    expect(screen.queryByRole("link", { name: "ไปที่ร้าน" })).not.toBeInTheDocument();
+  });
+
+  test("with one offer there is nothing to compare: the badge and the button go to the shop", () => {
+    const { container } = render(<ProductTypeCard type={{ ...type, offerCount: 1 }} category="c" />);
+    expectShopLink(link("1 ข้อเสนอ"));
+    expectShopLink(link("ไปที่ร้าน"));
+    expect(container).not.toHaveTextContent("พร้อมเปรียบเทียบ");
+    expect(container).not.toHaveTextContent("เช็ค");
+  });
+
+  test("without a picture it names no shop but can still be clicked", () => {
+    const { container } = render(<ProductTypeCard type={{ ...type, image: null }} category="c" />);
+    expect(screen.getByText("ยังไม่มีรูป")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("drpong official");
+    expectShopLink(pictureLink());
   });
 });

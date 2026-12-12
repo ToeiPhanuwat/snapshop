@@ -3,6 +3,7 @@ import { AdminProductTable } from "@/components/admin/AdminProductTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { getAdminProducts } from "@/lib/api/admin";
 import { STATUS_LABEL } from "@/lib/format";
+import { pageIndex } from "@/lib/paging";
 import type { ProductStatus } from "@/types/api";
 
 const STATUSES = Object.keys(STATUS_LABEL) as ProductStatus[];
@@ -16,7 +17,7 @@ function filtersFrom(params: Record<string, string | string[] | undefined>): Fil
     status: STATUSES.includes(status as ProductStatus) ? (status as ProductStatus) : undefined,
     typeCode: text("typeCode"),
     q: text("q"),
-    page: Math.max(0, Number(text("page") ?? 0) || 0),
+    page: pageIndex(params.page),
   };
 }
 

@@ -10,7 +10,7 @@
 | กลุ่ม | รายการสินค้าชนิดเดียวกันจากหลายร้าน ใช้เปรียบเทียบราคา มี 2 ชนิด: กลุ่ม E และกลุ่ม R | `product_type` |
 | กลุ่ม E | กลุ่มตามชื่ออังกฤษตรงกัน ทุกรายการมีหนึ่งกลุ่ม | `product_type.kind = NAME`, `marketplace_product.product_type_id` |
 | กลุ่ม R | กลุ่มตามกฎคำระบุสูตร บางรายการมี; รายการใหม่ในกลุ่ม R ที่กลุ่ม E มีรายการเดียวต้องผ่าน REVIEW ก่อนขึ้นเว็บ | `product_type.kind = RULE`, `marketplace_product.rule_type_id` |
-| ผ่านอัตโนมัติ | รายการใหม่ในกลุ่ม R ที่กลุ่ม E ของมันในไฟล์มี ≥ 2 แถว (ขึ้นเว็บเองได้) จึงไม่ต้อง REVIEW | `RulePlanner`, `ImportPlan.autoPassedItemIds` |
+| ผ่านอัตโนมัติ | รายการใหม่ในกลุ่ม R ที่กลุ่ม E ของมันในไฟล์มี ≥ 2 แถว (หลายแถวใช้ชื่อเดียวกัน จึงยืนยันชนิดสินค้าได้เอง) จึงไม่ต้อง REVIEW | `RulePlanner`, `ImportPlan.autoPassedItemIds` |
 | รวมกลุ่ม | admin ยืนยันกลุ่ม R แล้วกลุ่ม E ที่ติ๊กเข้าไปอยู่ใต้กลุ่ม R ทั้งกลุ่ม | `product_type.merged_into_type_id`, `RuleGroupReviewService` |
 | ยุบรวมได้ | กลุ่ม R ที่ยังไม่ยืนยัน ไม่มีรายการรอ แต่สมาชิกอยู่ในกลุ่ม E ≥ 2 กลุ่ม admin รวมกลุ่ม E เข้าไปได้ | `RuleGroupReviewService.pending`, `RuleGroupSections` |
 | ยืนยันแล้ว (กลุ่ม R) | admin กดยืนยันกลุ่ม R แล้ว หายจากหน้า REVIEW จนกว่ามีรายการใหม่เข้ากลุ่ม | `product_type.merge_reviewed_at` |
@@ -23,7 +23,7 @@
 | ชื่อส่วนหน้า / ชื่อหลัก | ข้อความก่อน "Dr." / ตั้งแต่ "Dr." ไป มาจากคอลัมน์ `namePrefix` / `ชื่อสินค้า` ของไฟล์; ชื่อเต็มที่แสดง = ส่วนหน้า + ช่องว่าง + ชื่อหลัก | `name_prefix`, `name_core`, `ProductName.raw()` |
 | ประเภทร้าน | Mall / ร้านแนะนำ / ทั่วไป — มาจาก feed: Official shop = Mall, ไม่ใช่แต่ Preferred shop = ร้านแนะนำ, นอกนั้นทั่วไป | `ShopType` = `MALL`, `PREFERRED`, `REGULAR` |
 | สถานะ | `OK` แสดงได้, `NOT_IN_LATEST` ไม่อยู่ในรอบล่าสุด, `TEST` สินค้าทดสอบ, `OUT_OF_STOCK` สินค้าหมด, `REVIEW` รอ admin ตัดสิน, `PRICE_PENDING` ราคาใน F1 เป็นตัวย่อ รอ `sale_price` จาก feed (ซ่อนจาก user) | `ProductStatus` |
-| แสดงฝั่ง user | แถวปัจจุบัน + สถานะ `OK` + กลุ่มที่แสดงมีรายการแบบนี้ ≥ 2 รายการ | view `public_product` |
+| แสดงฝั่ง user | แถวปัจจุบัน + สถานะ `OK` + (กลุ่มที่มีรายการเดียวก็แสดง) | view `public_product` |
 | ลิงก์หลัก | `affiliate_url` ถ้าว่างใช้ `product_url` | `ProductLink` |
 | inbox | โฟลเดอร์ที่วางไฟล์ CSV ที่เตรียมแล้ว รอ admin ตัดสิน; นำเข้าแล้วย้ายไป `imported/`, ทิ้งแล้วย้ายไป `rejected/` | `InboxService`, `IMPORT_INBOX_DIR` |
 | พรีวิว | ผลที่การนำเข้าไฟล์จะทำ คำนวณด้วยโค้ดเดียวกับนำเข้าจริงแต่ไม่บันทึก | `ImportService.preview`, `ImportPreviewResponse` |

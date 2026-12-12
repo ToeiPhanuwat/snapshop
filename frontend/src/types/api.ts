@@ -3,6 +3,7 @@
 export type ShopType = "MALL" | "PREFERRED" | "REGULAR";
 export type ProductStatus = "OK" | "NOT_IN_LATEST" | "TEST" | "OUT_OF_STOCK" | "REVIEW" | "PRICE_PENDING";
 export type ProductSort = "PRICE_ASC" | "PRICE_DESC" | "NAME";
+export type TypeSort = "RECOMMENDED" | "PRICE_ASC" | "PRICE_DESC";
 
 export interface Page<T> {
   items: T[];
@@ -19,6 +20,8 @@ export interface ProductTypeSummary {
   maxPrice: number;
   /** Picture of a Mall offer if one has a picture, else of the cheapest offer that has one; null when none has. */
   image: TypeImage | null;
+  /** Where to buy the offer the picture comes from; the cheapest offer when there is no picture. */
+  link: string;
 }
 
 /** A shop's picture, always shown with the shop it belongs to. */

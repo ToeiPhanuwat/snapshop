@@ -1,6 +1,8 @@
 package com.snapshop.controller;
 
 import static com.snapshop.TestCsv.csv;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -47,12 +49,12 @@ class AdminProductApiTest {
 	}
 
 	@Test
-	void adminSeesSingleItemGroupsMarkedOffSite() throws Exception {
+	void adminSeesSingleItemGroupsMarkedOnSite() throws Exception {
 		mvc.perform(get("/api/admin/product-types").param("q", "cream").with(ADMIN))
 				.andExpect(jsonPath("$.items[0].name").value("Cream"))
 				.andExpect(jsonPath("$.items[0].activeCount").value(1))
 				.andExpect(jsonPath("$.items[0].visibleCount").value(1))
-				.andExpect(jsonPath("$.items[0].onUserSite").value(false));
+				.andExpect(jsonPath("$.items[0].onUserSite").value(true));
 	}
 
 	@Test
@@ -104,7 +106,8 @@ class AdminProductApiTest {
 		mvc.perform(post("/api/admin/products/{itemId}/deactivate", 2).with(ADMIN)).andExpect(status().isNoContent());
 
 		mvc.perform(get("/api/products/{itemId}", 2)).andExpect(status().isNotFound());
-		mvc.perform(get("/api/product-types")).andExpect(jsonPath("$.total").value(0));
+		mvc.perform(get("/api/product-types")).andExpect(jsonPath("$.total").value(3))
+				.andExpect(jsonPath("$.items[*].offerCount", everyItem(is(1))));
 		mvc.perform(get("/api/admin/products").with(ADMIN)).andExpect(jsonPath("$.total").value(4));
 		mvc.perform(post("/api/admin/products/{itemId}/deactivate", 2).with(ADMIN)).andExpect(status().isNotFound());
 	}
