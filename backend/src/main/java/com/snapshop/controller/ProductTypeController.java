@@ -1,6 +1,6 @@
 package com.snapshop.controller;
 
-import com.snapshop.dto.request.TypeSearchRequest;
+import com.snapshop.dto.request.PublicTypeSearchRequest;
 import com.snapshop.dto.response.PageResponse;
 import com.snapshop.dto.response.ProductTypeDetailResponse;
 import com.snapshop.dto.response.ProductTypeSummaryResponse;
@@ -23,7 +23,7 @@ public class ProductTypeController {
 	}
 
 	@GetMapping
-	public PageResponse<ProductTypeSummaryResponse> search(@Valid @ModelAttribute TypeSearchRequest request) {
+	public PageResponse<ProductTypeSummaryResponse> search(@Valid @ModelAttribute PublicTypeSearchRequest request) {
 		return service.types(request);
 	}
 

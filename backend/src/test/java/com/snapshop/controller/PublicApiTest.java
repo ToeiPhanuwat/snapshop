@@ -34,7 +34,7 @@ class PublicApiTest {
 		jdbc.sql("UPDATE marketplace_product SET shop_type = 'PREFERRED' WHERE item_id = 2").update();
 	}
 
-	/** Serum: 2 shops; Cream: 1 shop; Toner: 1 shop OK + 1 shop waiting for its price from the feed. */
+	/** Serum: 2 offers (100, 120); Cream: 1 (50); Toner: 1 OK (80) + 1 waiting for its price from the feed. */
 	static TestCsv baseCatalog() {
 		return csv()
 				.item(1, "promo Dr.PONG Serum 15ml", "100", "Shop A", "E001", "Dr.PONG Serum")
@@ -45,15 +45,49 @@ class PublicApiTest {
 	}
 
 	@Test
-	void listsOnlyGroupsWithAtLeastTwoVisibleShops() throws Exception {
+	void listsEveryGroupWithAVisibleOfferMostOffersFirst() throws Exception {
 		mvc.perform(get("/api/product-types"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.total").value(1))
-				.andExpect(jsonPath("$.items[0].name").value("Dr.PONG Serum"))
+				.andExpect(jsonPath("$.total").value(3))
+				.andExpect(jsonPath("$.items[*].name", contains("Dr.PONG Serum", "Cream", "Toner")))
 				.andExpect(jsonPath("$.items[0].code").isString())
 				.andExpect(jsonPath("$.items[0].offerCount").value(2))
 				.andExpect(jsonPath("$.items[0].minPrice").value(100))
-				.andExpect(jsonPath("$.items[0].maxPrice").value(120));
+				.andExpect(jsonPath("$.items[0].maxPrice").value(120))
+				.andExpect(jsonPath("$.items[2].offerCount").value(1));
+	}
+
+	@Test
+	void groupsCanBeSortedByTheirStartingPrice() throws Exception {
+		mvc.perform(get("/api/product-types").param("sort", "PRICE_ASC"))
+				.andExpect(jsonPath("$.items[*].name", contains("Cream", "Toner", "Dr.PONG Serum")));
+		mvc.perform(get("/api/product-types").param("sort", "PRICE_DESC"))
+				.andExpect(jsonPath("$.items[*].name", contains("Dr.PONG Serum", "Toner", "Cream")));
+	}
+
+	@Test
+	void groupsCanBeFilteredByHowManyOffersTheyHave() throws Exception {
+		mvc.perform(get("/api/product-types").param("minOffers", "2"))
+				.andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.items[*].name", contains("Dr.PONG Serum")));
+		mvc.perform(get("/api/product-types").param("minOffers", "1").param("q", "cre"))
+				.andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.items[*].name", contains("Cream")));
+		mvc.perform(get("/api/product-types").param("minOffers", "3")).andExpect(jsonPath("$.total").value(0));
+	}
+
+	@Test
+	void rejectsUnknownGroupSortAndNegativeOfferCount() throws Exception {
+		mvc.perform(get("/api/product-types").param("sort", "NAME; DROP")).andExpect(status().isBadRequest());
+		mvc.perform(get("/api/product-types").param("minOffers", "-1")).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void groupWithoutAPictureLinksToItsCheapestOffer() throws Exception {
+		mvc.perform(get("/api/product-types"))
+				.andExpect(jsonPath("$.items[0].link").value("https://s.shopee.co.th/a1"));
+		mvc.perform(get("/api/product-types/{code}", serumCode()))
+				.andExpect(jsonPath("$.link").value("https://s.shopee.co.th/a1"));
 	}
 
 	@Test
@@ -71,16 +105,14 @@ class PublicApiTest {
 	}
 
 	@Test
-	void groupImageComesFromAMallOfferBeforeACheaperShop() throws Exception {
+	void groupImageAndLinkComeFromTheCheapestOfferEvenWhenAMallOfferHasAPictureToo() throws Exception {
 		jdbc.sql("UPDATE marketplace_product SET shop_type = 'REGULAR', image_url = 'https://cf/one' WHERE item_id = 1").update();
 		jdbc.sql("UPDATE marketplace_product SET shop_type = 'MALL', image_url = 'https://cf/two' WHERE item_id = 2").update();
 
 		mvc.perform(get("/api/product-types"))
-				.andExpect(jsonPath("$.items[0].image.url").value("https://cf/two"))
-				.andExpect(jsonPath("$.items[0].image.shopName").value("Shop B"));
-		mvc.perform(get("/api/product-types/{code}", serumCode()))
-				.andExpect(jsonPath("$.image.url").value("https://cf/two"))
-				.andExpect(jsonPath("$.image.shopName").value("Shop B"));
+				.andExpect(jsonPath("$.items[0].image.url").value("https://cf/one"))
+				.andExpect(jsonPath("$.items[0].image.shopName").value("Shop A"))
+				.andExpect(jsonPath("$.items[0].link").value("https://s.shopee.co.th/a1"));
 	}
 
 	@Test
@@ -89,20 +121,11 @@ class PublicApiTest {
 
 		mvc.perform(get("/api/product-types"))
 				.andExpect(jsonPath("$.items[0].image.url").value("https://cf/two"))
-				.andExpect(jsonPath("$.items[0].image.shopName").value("Shop B"));
+				.andExpect(jsonPath("$.items[0].image.shopName").value("Shop B"))
+				.andExpect(jsonPath("$.items[0].link").value("https://s.shopee.co.th/a2"));
 		mvc.perform(get("/api/product-types/{code}", serumCode()))
 				.andExpect(jsonPath("$.offers[0].imageUrl").doesNotExist())
 				.andExpect(jsonPath("$.offers[1].imageUrl").value("https://cf/two"));
-	}
-
-	@Test
-	void withoutAMallImageTheCheapestOffersImageWins() throws Exception {
-		jdbc.sql("UPDATE marketplace_product SET shop_type = 'REGULAR', image_url = 'https://cf/one' WHERE item_id = 1").update();
-		jdbc.sql("UPDATE marketplace_product SET image_url = 'https://cf/two' WHERE item_id = 2").update();
-
-		mvc.perform(get("/api/product-types"))
-				.andExpect(jsonPath("$.items[0].image.url").value("https://cf/one"))
-				.andExpect(jsonPath("$.items[0].image.shopName").value("Shop A"));
 	}
 
 	@Test
@@ -111,7 +134,8 @@ class PublicApiTest {
 	}
 
 	@Test
-	void hiddenGroupIsNotFound() throws Exception {
+	void groupWithoutAVisibleOfferIsNotFound() throws Exception {
+		jdbc.sql("UPDATE marketplace_product SET status = 'OUT_OF_STOCK' WHERE item_id = 3").update();
 		String creamCode = jdbc.sql("SELECT product_type_code FROM product_type WHERE type_name = 'Cream'")
 				.query(String.class).single();
 
@@ -120,9 +144,9 @@ class PublicApiTest {
 
 	@Test
 	void productsCanBeFilteredAndSorted() throws Exception {
-		mvc.perform(get("/api/products")).andExpect(jsonPath("$.items[*].itemId", contains(1, 2)));
+		mvc.perform(get("/api/products")).andExpect(jsonPath("$.items[*].itemId", contains(3, 4, 1, 2)));
 		mvc.perform(get("/api/products").param("sort", "PRICE_DESC"))
-				.andExpect(jsonPath("$.items[*].itemId", contains(2, 1)));
+				.andExpect(jsonPath("$.items[*].itemId", contains(2, 1, 4, 3)));
 		mvc.perform(get("/api/products").param("shopType", "PREFERRED"))
 				.andExpect(jsonPath("$.items[*].itemId", contains(2)));
 		mvc.perform(get("/api/products").param("q", "15ML"))
@@ -161,7 +185,7 @@ class PublicApiTest {
 
 	@Test
 	void hiddenProductIsNotFound() throws Exception {
-		mvc.perform(get("/api/products/{itemId}", 3)).andExpect(status().isNotFound());
+		mvc.perform(get("/api/products/{itemId}", 5)).andExpect(status().isNotFound());
 		mvc.perform(get("/api/products/{itemId}", 999)).andExpect(status().isNotFound());
 	}
 

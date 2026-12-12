@@ -3,7 +3,9 @@ package com.snapshop.repository;
 import com.snapshop.dto.request.AdminProductSearchRequest;
 import com.snapshop.dto.request.ProductSearchRequest;
 import com.snapshop.dto.request.ProductSort;
+import com.snapshop.dto.request.PublicTypeSearchRequest;
 import com.snapshop.dto.request.TypeSearchRequest;
+import com.snapshop.dto.request.TypeSort;
 import com.snapshop.dto.response.AdminProductResponse;
 import com.snapshop.dto.response.AdminProductTypeResponse;
 import com.snapshop.dto.response.PageResponse;
@@ -35,16 +37,19 @@ public class ProductQueryRepository {
 			product_type_code, type_name, shown_image_url AS image_url""";
 
 	/**
-	 * Which offer's picture stands for a type: a Mall offer first, then the cheapest. Both columns read it.
+	 * Which offer stands for a type: the cheapest one with a picture, else the cheapest. Picture, shop name and link
+	 * all come from it, so a click on the picture goes to the shop the picture belongs to.
 	 * {@code shown_image_url} is the view's choice per offer: the feed's picture, else the one an admin uploaded.
 	 */
-	private static final String TYPE_IMAGE_ORDER = "(shop_type = 'MALL') DESC, price, item_id";
+	private static final String TYPE_OFFER_ORDER = "(shown_image_url IS NULL), price, item_id";
 
 	private static final String TYPE_SUMMARY = """
 			SELECT product_type_code, type_name, count(*) AS offer_count, min(price) AS min_price, max(price) AS max_price,
-			       (array_agg(shown_image_url ORDER BY %1$s) FILTER (WHERE shown_image_url IS NOT NULL))[1] AS image_url,
-			       (array_agg(shop_name ORDER BY %1$s) FILTER (WHERE shown_image_url IS NOT NULL))[1] AS image_shop_name
-			FROM public_product""".formatted(TYPE_IMAGE_ORDER);
+			       (array_agg(shown_image_url ORDER BY %1$s))[1] AS image_url,
+			       (array_agg(shop_name ORDER BY %1$s))[1] AS image_shop_name,
+			       (array_agg(affiliate_url ORDER BY %1$s))[1] AS affiliate_url,
+			       (array_agg(product_url ORDER BY %1$s))[1] AS product_url
+			FROM public_product""".formatted(TYPE_OFFER_ORDER);
 
 	/** The picture follows the user site's rule: the feed's, else the uploaded one. */
 	private static final String ADMIN_PRODUCT = """
@@ -73,13 +78,14 @@ public class ProductQueryRepository {
 
 	// ---- user site ----
 
-	public PageResponse<ProductTypeSummaryResponse> findPublicTypes(TypeSearchRequest r) {
+	public PageResponse<ProductTypeSummaryResponse> findPublicTypes(PublicTypeSearchRequest r) {
 		SqlWhere where = new SqlWhere().containsText(r.q(), "type_name");
-		List<ProductTypeSummaryResponse> items = jdbc.sql(TYPE_SUMMARY + where.sql()
-				+ " GROUP BY product_type_code, type_name ORDER BY type_name, product_type_code"
+		// minOffers is a validated number, so it goes into the SQL the same way the page size does
+		String grouped = where.sql() + " GROUP BY product_type_code, type_name HAVING count(*) >= " + r.minOffers();
+		List<ProductTypeSummaryResponse> items = jdbc.sql(TYPE_SUMMARY + grouped + orderBy(r.sort())
 				+ page(r.page(), r.size()))
 				.params(where.params()).query(ProductQueryRepository::typeSummary).list();
-		long total = count("SELECT count(DISTINCT product_type_code) FROM public_product" + where.sql(), where);
+		long total = count("SELECT count(*) FROM (SELECT 1 FROM public_product" + grouped + ") types", where);
 		return new PageResponse<>(items, r.page(), r.size(), total);
 	}
 
@@ -161,6 +167,14 @@ public class ProductQueryRepository {
 		return " LIMIT " + size + " OFFSET " + (long) page * size;
 	}
 
+	private static String orderBy(TypeSort sort) {
+		return switch (sort) {
+			case RECOMMENDED -> " ORDER BY offer_count DESC, type_name, product_type_code";
+			case PRICE_ASC -> " ORDER BY min_price, type_name, product_type_code";
+			case PRICE_DESC -> " ORDER BY min_price DESC, type_name, product_type_code";
+		};
+	}
+
 	private static String orderBy(ProductSort sort) {
 		return switch (sort) {
 			case PRICE_ASC -> " ORDER BY price, item_id";
@@ -177,7 +191,8 @@ public class ProductQueryRepository {
 
 	private static ProductTypeSummaryResponse typeSummary(ResultSet rs, int i) throws SQLException {
 		return new ProductTypeSummaryResponse(rs.getString("product_type_code"), rs.getString("type_name"),
-				rs.getInt("offer_count"), rs.getBigDecimal("min_price"), rs.getBigDecimal("max_price"), typeImage(rs));
+				rs.getInt("offer_count"), rs.getBigDecimal("min_price"), rs.getBigDecimal("max_price"), typeImage(rs),
+				link(rs));
 	}
 
 	private static TypeImageResponse typeImage(ResultSet rs) throws SQLException {

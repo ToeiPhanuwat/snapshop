@@ -11,7 +11,7 @@ export default function AdminTypesPage({ searchParams }: PageProps<"/admin/types
     <>
       <h1 className="text-lg font-semibold">กลุ่มสินค้าทั้งหมด</h1>
       <p className="text-sm text-zinc-500">
-        กลุ่มที่มีรายการแสดงได้น้อยกว่า 2 รายการจะไม่แสดงฝั่ง user ย้ายรายการเข้ากลุ่มด้วยรหัสกลุ่มในหน้าสินค้า
+        กลุ่มที่ไม่มีรายการแสดงได้จะไม่แสดงฝั่ง user ย้ายรายการเข้ากลุ่มด้วยรหัสกลุ่มในหน้าสินค้า
       </p>
       <Suspense fallback={<p className="text-sm text-zinc-500">กำลังโหลด…</p>}>
         <Results searchParams={searchParams} />
