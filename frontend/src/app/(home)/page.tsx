@@ -5,6 +5,7 @@ import { Brand } from "@/components/ui/Brand";
 import { Pagination } from "@/components/ui/Pagination";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { getProductTypes } from "@/lib/api/public";
+import { PRODUCT_CATEGORY } from "@/lib/mockCategories";
 import { pageIndex } from "@/lib/paging";
 
 export default function HomePage({ searchParams }: PageProps<"/">) {
@@ -44,10 +45,10 @@ async function TypeGrid({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   return (
     <>
       <p className="text-sm text-zinc-500">{types.total} ชนิดสินค้า</p>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {types.items.map((type) => (
           <li key={type.code}>
-            <ProductTypeCard type={type} />
+            <ProductTypeCard type={type} category={PRODUCT_CATEGORY} />
           </li>
         ))}
       </ul>

@@ -19,6 +19,8 @@ export interface ProductTypeSummary {
   maxPrice: number;
   /** Picture of a Mall offer if one has a picture, else of the cheapest offer that has one; null when none has. */
   image: TypeImage | null;
+  /** Where to buy the offer the picture comes from; the cheapest offer when there is no picture. */
+  link: string;
 }
 
 /** A shop's picture, always shown with the shop it belongs to. */
