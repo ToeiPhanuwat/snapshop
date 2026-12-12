@@ -4,6 +4,7 @@ import {
   AQUA_GEL,
   AQUA_GEL_BOX,
   AQUA_GEL_SMALL,
+  compareLink,
   COQ10,
   TONER,
   TONER_BIG,
@@ -55,14 +56,14 @@ test("the admin merges the name groups into the rule group, and shoppers compare
   await expect(waiting.getByText("ไม่มีกลุ่ม R ที่รอตรวจ")).toBeVisible();
 
   await page.goto("/");
-  await page.getByRole("link", { name: new RegExp(AQUA_GEL) }).click();
+  await compareLink(page, AQUA_GEL).click();
   await expect(page.getByRole("heading", { level: 1, name: AQUA_GEL })).toBeVisible();
   await expect(page.getByText("2 ร้าน · ฿250.00 – ฿1,200.00")).toBeVisible();
 });
 
 test("a rule group with nothing waiting can still be merged, and the old link leads to it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: new RegExp(TONER_SMALL) }).click();
+  await compareLink(page, TONER_SMALL).click();
   await expect(page.getByRole("heading", { level: 1, name: TONER_SMALL })).toBeVisible();
   const oldLink = page.url();
 

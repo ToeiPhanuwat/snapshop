@@ -1,12 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
-import { adminLogin, NIGHT_CREAM, SUNSCREEN } from "./support";
+import { adminLogin, compareLink, NIGHT_CREAM, SUNSCREEN } from "./support";
 
 test.use({ httpCredentials: adminLogin() });
 
 /** The group code (PT000000) the shop page gives a product type. */
 async function groupCodeOf(page: Page, typeName: string): Promise<string> {
   await page.goto("/");
-  const href = await page.getByRole("link", { name: new RegExp(typeName) }).getAttribute("href");
+  const href = await compareLink(page, typeName).getAttribute("href");
   const code = href?.match(/PT\d{6}/)?.[0];
   if (!code) {
     throw new Error(`No group code in the link of ${typeName}: ${href}`);
