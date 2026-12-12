@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { SITE_NAME } from "@/components/ui/Brand";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Snapshop เปรียบเทียบราคา", template: "%s · Snapshop" },
+  title: { default: `${SITE_NAME} เปรียบเทียบราคา`, template: `%s · ${SITE_NAME}` },
   description: "เปรียบเทียบราคาสินค้าชนิดเดียวกันจากหลายร้านบน Shopee",
 };
 

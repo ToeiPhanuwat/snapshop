@@ -24,7 +24,7 @@ describe("proxy", () => {
   test("asks the browser for the admin login when there is none", async () => {
     const response = proxy(requestTo("/admin"));
     expect(response.status).toBe(401);
-    expect(response.headers.get("WWW-Authenticate")).toBe('Basic realm="snapshop admin", charset="UTF-8"');
+    expect(response.headers.get("WWW-Authenticate")).toBe('Basic realm="Curated Picks admin", charset="UTF-8"');
     expect(await response.text()).toBe("ต้องเข้าสู่ระบบผู้ดูแล");
   });
 

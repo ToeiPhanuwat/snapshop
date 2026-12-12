@@ -15,7 +15,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
     <>
       <header className="border-b border-zinc-200 bg-zinc-900 text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <span className="font-semibold">Snapshop admin</span>
+          <span className="font-semibold">Curated Picks admin</span>
           <nav className="flex flex-wrap gap-4 text-sm text-zinc-300">
             {LINKS.map((link) => (
               <Link key={link.href} href={link.href} className="hover:text-white">
