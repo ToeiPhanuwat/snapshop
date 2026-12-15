@@ -42,7 +42,10 @@ export function ProductTypeCard({ type, category }: { type: ProductTypeSummary; 
               placeholderClassName="bg-slate-800 text-slate-400 light:bg-slate-100"
             />
           </span>
-          <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-transparent light:from-white" />
+          <span
+            data-testid="picture-shade"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent via-30% to-transparent light:from-white/80"
+          />
         </ShopLink>
         <span className="pointer-events-none absolute left-3 top-3 rounded-lg border border-slate-700/80 bg-slate-950/80 px-2.5 py-1 text-[11px] text-slate-200 backdrop-blur-md light:border-slate-200 light:bg-white/90 light:text-slate-700">
           {category}

@@ -33,6 +33,14 @@ describe("ProductTypeCard", () => {
     expect(container).not.toHaveTextContent("399");
   });
 
+  test("shades only the bottom 30% of the picture, softer in the light theme", () => {
+    render(<ProductTypeCard type={type} category="c" />);
+    const shade = screen.getByTestId("picture-shade");
+    expect(shade).toHaveClass("via-transparent", "via-30%", "from-slate-900");
+    expect(shade).toHaveClass("light:from-white/80");
+    expect(shade).not.toHaveClass("light:from-white");
+  });
+
   test("goes to the shop when the picture is clicked", () => {
     render(<ProductTypeCard type={type} category="c" />);
     expectShopLink(pictureLink());
