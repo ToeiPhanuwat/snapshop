@@ -6,6 +6,7 @@ import {
   AQUA_GEL_SMALL,
   compareLink,
   COQ10,
+  offerCards,
   TONER,
   TONER_BIG,
   TONER_SMALL,
@@ -57,15 +58,18 @@ test("the admin merges the name groups into the rule group, and shoppers compare
 
   await page.goto("/");
   await compareLink(page, AQUA_GEL).click();
-  await expect(page.getByRole("heading", { level: 1, name: AQUA_GEL })).toBeVisible();
-  await expect(page.getByText("พบ 2 ข้อเสนอ")).toBeVisible();
-  await expect(page.getByText("฿250 – ฿1,200")).toBeVisible();
+  const merged = offerCards(page);
+  await expect(merged).toHaveCount(2);
+  await expect(merged.nth(0)).toContainText(AQUA_GEL_SMALL);
+  await expect(merged.nth(0)).toContainText("฿250");
+  await expect(merged.nth(1)).toContainText(AQUA_GEL_BOX);
+  await expect(merged.nth(1)).toContainText("฿1,200");
 });
 
 test("a rule group with nothing waiting can still be merged, and the old link leads to it", async ({ page }) => {
   await page.goto("/");
   await compareLink(page, TONER_SMALL).click();
-  await expect(page.getByRole("heading", { level: 1, name: TONER_SMALL })).toBeVisible();
+  await expect(offerCards(page).first()).toContainText(TONER_SMALL);
   const oldLink = page.url();
 
   await page.goto("/admin/rule-groups");
@@ -77,10 +81,11 @@ test("a rule group with nothing waiting can still be merged, and the old link le
   await expect(mergeable.getByText("ไม่มีกลุ่ม R ที่ยุบรวมได้")).toBeVisible();
 
   await page.goto(oldLink);
-  await expect(page.getByRole("heading", { level: 1, name: TONER })).toBeVisible();
   await expect(page).not.toHaveURL(oldLink);
-  await expect(page.getByText("พบ 4 ข้อเสนอ")).toBeVisible();
-  await expect(page.getByText("฿190 – ฿350")).toBeVisible();
+  const all = offerCards(page);
+  await expect(all).toHaveCount(4);
+  await expect(all.first()).toContainText("฿190");
+  await expect(all.last()).toContainText("฿350");
 });
 
 test("the group list shows the merge", async ({ page }) => {

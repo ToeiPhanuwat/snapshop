@@ -24,7 +24,3 @@ export function markOffers(offers: Product[]): OfferMark[] {
 export function discountPercent(price: number, listPrice: number | null): number {
   return listPrice !== null && listPrice > price ? Math.round(((listPrice - price) / listPrice) * 100) : 0;
 }
-
-export function maxDiscountPercent(offers: Product[]): number {
-  return Math.max(0, ...offers.map((o) => discountPercent(o.price, o.listPrice)));
-}

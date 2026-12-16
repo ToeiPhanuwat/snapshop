@@ -33,6 +33,11 @@ export function compareLink(page: Page, name: string) {
   return card(page, name).getByRole("link", { name: /^เช็ค \d+ ข้อเสนอ$/ });
 }
 
+/** The offer cards of a comparison page. Only they have a button with exactly this name, so none match elsewhere. */
+export function offerCards(page: Page) {
+  return page.getByRole("article").filter({ has: page.getByRole("link", { name: "ไปที่ร้านค้า", exact: true }) });
+}
+
 /** The test stack's admin login from .env.test, for `test.use({ httpCredentials: adminLogin() })`. */
 export function adminLogin(): { username: string; password: string } {
   const username = process.env.ADMIN_USERNAME;

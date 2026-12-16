@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { offer } from "@/test/fixtures";
-import { discountPercent, markOffers, maxDiscountPercent } from "./offers";
+import { discountPercent, markOffers } from "./offers";
 
 const marks = (...fields: Parameters<typeof offer>[0][]) =>
   markOffers(fields.map((f, i) => offer({ itemId: i + 1, ...f })));
@@ -43,10 +43,5 @@ describe("discounts", () => {
     expect(discountPercent(306, 0)).toBe(0);
     expect(discountPercent(306, 306)).toBe(0);
     expect(discountPercent(306, 200)).toBe(0);
-  });
-
-  test("the group's is the largest of its offers", () => {
-    expect(maxDiscountPercent([offer({ price: 90, listPrice: 100 }), offer({ price: 50, listPrice: 100 })])).toBe(50);
-    expect(maxDiscountPercent([offer({ listPrice: null })])).toBe(0);
   });
 });

@@ -1,6 +1,5 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { GroupSummary } from "@/components/product/GroupSummary";
 import { OfferHeader } from "@/components/product/OfferHeader";
 import { OfferList } from "@/components/product/OfferList";
 import { getProductType } from "@/lib/api/public";
@@ -38,10 +37,7 @@ async function TypeOffers({ params }: Pick<PageProps<"/types/[code]">, "params">
     <>
       <OfferHeader comparable={type.offers.length > 1} />
       <main className={main}>
-        <GroupSummary type={type} />
-        <div className="mt-8">
-          <OfferList offers={type.offers} />
-        </div>
+        <OfferList offers={type.offers} />
       </main>
     </>
   );

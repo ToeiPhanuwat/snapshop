@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { adminLogin, compareLink, NIGHT_CREAM, SUNSCREEN } from "./support";
+import { adminLogin, compareLink, NIGHT_CREAM, offerCards, SUNSCREEN } from "./support";
 
 test.use({ httpCredentials: adminLogin() });
 
@@ -54,7 +54,7 @@ test("the admin marks an item discontinued after confirming, and shoppers no lon
   await expect(row).toHaveCount(0);
 
   await page.goto(`/types/${sunscreen}`);
-  await expect(page.getByRole("heading", { level: 1, name: SUNSCREEN })).toBeVisible();
+  await expect(offerCards(page).first()).toContainText(SUNSCREEN);
   await expect(page.getByText("E2E Shop Gamma")).toHaveCount(0);
 });
 

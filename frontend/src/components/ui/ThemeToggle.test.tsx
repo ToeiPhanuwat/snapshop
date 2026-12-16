@@ -41,6 +41,7 @@ describe("ThemeToggle", () => {
       throw new Error("blocked");
     });
     render(<ThemeToggle />);
+    expect(theme()).toBe("dark");
     await userEvent.click(button());
     expect(theme()).toBe("light");
   });

@@ -54,6 +54,11 @@ describe("ProductTypeCard", () => {
     expect(screen.queryByRole("link", { name: "ไปที่ร้าน" })).not.toBeInTheDocument();
   });
 
+  test("two offers are already enough to compare", () => {
+    render(<ProductTypeCard type={{ ...type, offerCount: 2 }} category="c" />);
+    expect(link("เช็ค 2 ข้อเสนอ")).toHaveAttribute("href", "/types/PT000003");
+  });
+
   test("with one offer there is nothing to compare: the badge and the button go to the shop", () => {
     const { container } = render(<ProductTypeCard type={{ ...type, offerCount: 1 }} category="c" />);
     expectShopLink(link("1 ข้อเสนอ"));
