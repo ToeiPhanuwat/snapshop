@@ -72,6 +72,11 @@ export function offer(fields: Partial<Product> = {}): Product {
     productTypeCode: "PT000001",
     typeName: "Sunscreen 30ml",
     imageUrl: null,
+    soldCount: null,
+    listPrice: null,
+    stock: null,
+    itemRating: null,
+    shopRating: null,
     ...fields,
   };
 }

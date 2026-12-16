@@ -28,11 +28,11 @@ describe("formatStartingPrice", () => {
 
 describe("formatPriceRange", () => {
   test("one price when every shop asks the same", () => {
-    expect(formatPriceRange(199, 199)).toBe("฿199.00");
+    expect(formatPriceRange(199, 199)).toBe("฿199");
   });
 
-  test("lowest to highest when the shops differ", () => {
-    expect(formatPriceRange(199, 250)).toBe("฿199.00 – ฿250.00");
+  test("lowest to highest when the shops differ, with satang only where there are some", () => {
+    expect(formatPriceRange(199, 1250.5)).toBe("฿199 – ฿1,250.50");
   });
 });
 
