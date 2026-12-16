@@ -3,7 +3,7 @@ import { Inter, Prompt } from "next/font/google";
 const prompt = Prompt({ subsets: ["thai", "latin"], weight: ["300", "400", "500", "600", "700"], variable: "--font-prompt" });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
-export default function HomeLayout({ children }: LayoutProps<"/">) {
+export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
     <div
       className={`${prompt.variable} ${inter.variable} flex min-h-screen flex-1 flex-col bg-slate-950 font-[family-name:var(--font-prompt),var(--font-inter),sans-serif] text-slate-100 [color-scheme:dark] light:bg-slate-50 light:text-slate-900 light:[color-scheme:light]`}
