@@ -17,6 +17,7 @@ import com.snapshop.model.enums.ProductStatus;
 import com.snapshop.model.enums.ShopType;
 import com.snapshop.model.enums.TypeKind;
 import com.snapshop.service.importing.ProductName;
+import com.snapshop.service.importing.SoldCount;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -34,7 +35,7 @@ public class ProductQueryRepository {
 
 	private static final String PRODUCT_COLUMNS = """
 			item_id, name_prefix, name_core, shop_name, shop_type, price, sold_text, affiliate_url, product_url,
-			product_type_code, type_name, shown_image_url AS image_url""";
+			product_type_code, type_name, shown_image_url AS image_url, list_price, stock, item_rating, shop_rating""";
 
 	/**
 	 * Which offer stands for a type: the cheapest one with a picture, else the cheapest. Picture, shop name and link
@@ -203,10 +204,13 @@ public class ProductQueryRepository {
 	private static ProductResponse product(ResultSet rs, int i) throws SQLException {
 		String prefix = rs.getString("name_prefix");
 		String core = rs.getString("name_core");
+		String soldText = rs.getString("sold_text");
 		return new ProductResponse(rs.getLong("item_id"), new ProductName(prefix, core).raw(), prefix, core,
 				rs.getString("shop_name"),
-				ShopType.valueOf(rs.getString("shop_type")), rs.getBigDecimal("price"), rs.getString("sold_text"),
-				link(rs), rs.getString("product_type_code"), rs.getString("type_name"), rs.getString("image_url"));
+				ShopType.valueOf(rs.getString("shop_type")), rs.getBigDecimal("price"), soldText,
+				link(rs), rs.getString("product_type_code"), rs.getString("type_name"), rs.getString("image_url"),
+				SoldCount.of(soldText), rs.getBigDecimal("list_price"), rs.getObject("stock", Integer.class),
+				rs.getBigDecimal("item_rating"), rs.getBigDecimal("shop_rating"));
 	}
 
 	private static AdminProductResponse adminProduct(ResultSet rs, int i) throws SQLException {

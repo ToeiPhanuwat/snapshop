@@ -7,11 +7,7 @@ export function formatPrice(price: number | null): string {
   return price === null ? "ไม่ทราบราคา" : baht.format(price);
 }
 
-export function formatPriceRange(min: number, max: number): string {
-  return min === max ? formatPrice(min) : `${formatPrice(min)} – ${formatPrice(max)}`;
-}
-
-/** The big "from" price on a card: whole baht without the ".00". */
+/** A price on the shop-facing pages: whole baht without the ".00". */
 export function formatStartingPrice(price: number): string {
   return Number.isInteger(price) ? `฿${price.toLocaleString("th-TH")}` : formatPrice(price);
 }

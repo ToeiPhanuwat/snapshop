@@ -33,6 +33,14 @@ describe("ProductTypeCard", () => {
     expect(container).not.toHaveTextContent("399");
   });
 
+  test("shades only the bottom 30% of the picture, softer in the light theme", () => {
+    render(<ProductTypeCard type={type} category="c" />);
+    const shade = screen.getByTestId("picture-shade");
+    expect(shade).toHaveClass("via-transparent", "via-30%", "from-slate-900");
+    expect(shade).toHaveClass("light:from-white/80");
+    expect(shade).not.toHaveClass("light:from-white");
+  });
+
   test("goes to the shop when the picture is clicked", () => {
     render(<ProductTypeCard type={type} category="c" />);
     expectShopLink(pictureLink());
@@ -44,6 +52,11 @@ describe("ProductTypeCard", () => {
     expect(link("เช็ค 4 ข้อเสนอ")).toHaveAttribute("href", "/types/PT000003");
     expect(container).toHaveTextContent("พร้อมเปรียบเทียบ");
     expect(screen.queryByRole("link", { name: "ไปที่ร้าน" })).not.toBeInTheDocument();
+  });
+
+  test("two offers are already enough to compare", () => {
+    render(<ProductTypeCard type={{ ...type, offerCount: 2 }} category="c" />);
+    expect(link("เช็ค 2 ข้อเสนอ")).toHaveAttribute("href", "/types/PT000003");
   });
 
   test("with one offer there is nothing to compare: the badge and the button go to the shop", () => {

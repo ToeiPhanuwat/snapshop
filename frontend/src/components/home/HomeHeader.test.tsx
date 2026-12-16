@@ -90,6 +90,35 @@ describe("HomeHeader", () => {
     expect(replace).toHaveBeenCalledWith("/", { scroll: false });
   });
 
+  test("shows the choices the address already holds", () => {
+    render(
+      <HomeHeader filters={{ ...NO_FILTERS, category: MOCK_CATEGORIES[1], minOffers: 2, sort: "PRICE_ASC" }} total={1} />,
+    );
+    const pressed = screen.getAllByRole("button", { pressed: true });
+    expect(pressed.map((button) => button.textContent)).toEqual([MOCK_CATEGORIES[1]]);
+    expect(screen.getByRole("combobox", { name: "กรองตามจำนวนข้อเสนอ" })).toHaveValue("2");
+    expect(screen.getByRole("combobox", { name: "เรียงลำดับตามราคา" })).toHaveValue("price-asc");
+  });
+
+  test("Enter searches without loading the page again, without waiting", async () => {
+    render(<HomeHeader filters={NO_FILTERS} total={7} />);
+    type("sun");
+    let submittedByBrowser = true;
+    await act(async () => {
+      submittedByBrowser = fireEvent.submit(screen.getByRole("search"));
+    });
+    expect(submittedByBrowser).toBe(false);
+    expect(replace).toHaveBeenCalledWith("/?q=sun", { scroll: false });
+  });
+
+  test("leaving the page drops a search still waiting to run", async () => {
+    const { unmount } = render(<HomeHeader filters={NO_FILTERS} total={7} />);
+    type("sun");
+    unmount();
+    await wait(1000);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   test("the search box takes at most what the backend accepts", () => {
     render(<HomeHeader filters={NO_FILTERS} total={7} />);
     expect(search()).toHaveAttribute("maxlength", "100");

@@ -3,6 +3,7 @@ package com.snapshop.controller;
 import static com.snapshop.TestCsv.csv;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -102,6 +103,29 @@ class PublicApiTest {
 				.andExpect(jsonPath("$.offers[0].shopType").value("MALL"))
 				.andExpect(jsonPath("$.offers[0].link").value("https://s.shopee.co.th/a1"))
 				.andExpect(jsonPath("$.offers[1].shopType").value("PREFERRED"));
+	}
+
+	@Test
+	void offersCarryWhatTheFeedKnowsButNeverTheCommission() throws Exception {
+		jdbc.sql("""
+				UPDATE marketplace_product SET sold_text = '100พัน+', list_price = 250, stock = 0, item_rating = 4.9,
+				       shop_rating = 4.5 WHERE item_id = 1""").update();
+		jdbc.sql("UPDATE marketplace_product SET sold_text = NULL WHERE item_id = 2").update();
+
+		mvc.perform(get("/api/product-types/{code}", serumCode()))
+				.andExpect(jsonPath("$.offers[0].soldText").value("100พัน+"))
+				.andExpect(jsonPath("$.offers[0].soldCount").value(100000))
+				.andExpect(jsonPath("$.offers[0].listPrice").value(250.0))
+				.andExpect(jsonPath("$.offers[0].stock").value(0))
+				.andExpect(jsonPath("$.offers[0].itemRating").value(4.9))
+				.andExpect(jsonPath("$.offers[0].shopRating").value(4.5))
+				.andExpect(jsonPath("$.offers[1].soldCount").value(nullValue()))
+				.andExpect(jsonPath("$.offers[1].listPrice").value(nullValue()))
+				.andExpect(jsonPath("$.offers[1].stock").value(nullValue()))
+				.andExpect(jsonPath("$.offers[1].itemRating").value(nullValue()))
+				.andExpect(jsonPath("$.offers[1].shopRating").value(nullValue()))
+				.andExpect(jsonPath("$.offers[0].commissionRate").doesNotExist())
+				.andExpect(jsonPath("$.offers[0].commissionAmount").doesNotExist());
 	}
 
 	@Test

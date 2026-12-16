@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { card, compareLink, SERUM, SUNSCREEN } from "./support";
+import { card, compareLink, offerCards, SERUM, SUNSCREEN } from "./support";
 
 test("the home page offers a comparison for products with several offers", async ({ page }) => {
   await page.goto("/");
@@ -49,18 +49,55 @@ test("a product page compares the shops' prices, cheapest first", async ({ page 
   await compareLink(page, SERUM).click();
 
   await expect(page).toHaveURL(/\/types\/PT\d{6}$/);
-  await expect(page.getByRole("heading", { level: 1, name: SERUM })).toBeVisible();
   // The abbreviated price ("1.0พัน") is hidden until the feed gives the real one.
-  await expect(page.getByText("2 ร้าน · ฿450.00 – ฿490.00")).toBeVisible();
-  const offers = page.getByRole("listitem");
+  const offers = offerCards(page);
   await expect(offers).toHaveCount(2);
+  // The offers are all there is: no summary of the group above them.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
+  await expect(page.getByText("ช่วงราคา")).toHaveCount(0);
   await expect(offers.nth(0)).toContainText("E2E Shop Alpha");
-  await expect(offers.nth(0)).toContainText("฿450.00");
+  await expect(offers.nth(0)).toContainText("฿450");
+  await expect(offers.nth(0)).toContainText("ราคาถูกที่สุด");
   await expect(offers.nth(1)).toContainText("E2E Shop Delta");
-  await expect(offers.nth(0).getByRole("link", { name: "ไปที่ร้าน" })).toHaveAttribute(
+  await expect(offers.nth(0).getByRole("link", { name: "ไปที่ร้านค้า", exact: true })).toHaveAttribute(
     "href",
     /e2e4|900000000004/,
   );
+});
+
+test("the way back from a comparison keeps the list as it was filtered and scrolled", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 500 });
+  await page.goto("/?offers=2");
+  const link = compareLink(page, SERUM);
+  await link.scrollIntoViewIfNeeded();
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(0);
+  await link.click();
+  await expect(offerCards(page)).toHaveCount(2);
+
+  await page.getByRole("link", { name: "กลับไปสินค้าทั้งหมด" }).click();
+  await expect(page).toHaveURL(/\/\?offers=2$/);
+  await expect(card(page, SERUM)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
+});
+
+test("the way back never leaves the site, even after going back and forth in history", async ({ page }) => {
+  await page.goto("/");
+  const address = await compareLink(page, SERUM).getAttribute("href");
+
+  // Opened directly (as from a shared link), then opened again from the list, then the browser's own Back twice.
+  await page.goto("about:blank");
+  await page.goto(address!);
+  await page.getByRole("link", { name: /^Curated Picks/ }).click();
+  await compareLink(page, SERUM).click();
+  await expect(offerCards(page)).toHaveCount(2);
+  await page.goBack();
+  await expect(card(page, SERUM)).toBeVisible();
+  await page.goBack();
+  await expect(offerCards(page)).toHaveCount(2);
+
+  await page.getByRole("link", { name: "กลับไปสินค้าทั้งหมด" }).click();
+  await expect(card(page, SERUM)).toBeVisible();
 });
 
 test("an unknown product code shows the not-found page", async ({ page }) => {

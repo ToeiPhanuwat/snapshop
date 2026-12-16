@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { formatDateTime, formatPrice, formatPriceRange, formatStartingPrice } from "./format";
+import { formatDateTime, formatPrice, formatStartingPrice } from "./format";
 
 describe("formatPrice", () => {
   test("shows baht with two decimals and thousands separators", () => {
@@ -23,16 +23,6 @@ describe("formatStartingPrice", () => {
     [35.5, "฿35.50"],
   ])("shows %s as %s", (price, text) => {
     expect(formatStartingPrice(price)).toBe(text);
-  });
-});
-
-describe("formatPriceRange", () => {
-  test("one price when every shop asks the same", () => {
-    expect(formatPriceRange(199, 199)).toBe("฿199.00");
-  });
-
-  test("lowest to highest when the shops differ", () => {
-    expect(formatPriceRange(199, 250)).toBe("฿199.00 – ฿250.00");
   });
 });
 

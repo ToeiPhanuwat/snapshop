@@ -43,6 +43,13 @@ export interface Product {
   productTypeCode: string;
   typeName: string;
   imageUrl: string | null;
+  /** `soldText` as a number; null when the shop shows nothing readable. */
+  soldCount: number | null;
+  /** The shop's own full price. This and the three below come from the feed and are often null. */
+  listPrice: number | null;
+  stock: number | null;
+  itemRating: number | null;
+  shopRating: number | null;
 }
 
 /** An item an admin can upload a picture for (the picture's file name is its item id). */
