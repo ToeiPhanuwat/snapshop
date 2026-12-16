@@ -5,12 +5,12 @@ import { BackLink } from "./BackLink";
 const legend = "flex items-center gap-1.5 rounded-full border px-2.5 py-1";
 
 /** @param comparable whether there are two or more offers, so that the labels can appear */
-export function OfferHeader({ code, comparable }: { code: string; comparable: boolean }) {
+export function OfferHeader({ comparable }: { comparable: boolean }) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur-md light:border-slate-200 light:bg-white/90">
       <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
-          <BackLink code={code} />
+          <BackLink />
           <div className="min-w-0 flex-1">
             <Brand />
           </div>

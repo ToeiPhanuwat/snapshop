@@ -65,13 +65,38 @@ test("a product page compares the shops' prices, cheapest first", async ({ page 
   );
 });
 
-test("the way back from a comparison keeps the list as it was filtered", async ({ page }) => {
+test("the way back from a comparison keeps the list as it was filtered and scrolled", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 500 });
   await page.goto("/?offers=2");
-  await compareLink(page, SERUM).click();
+  const link = compareLink(page, SERUM);
+  await link.scrollIntoViewIfNeeded();
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(0);
+  await link.click();
   await expect(page.getByRole("heading", { level: 1, name: SERUM })).toBeVisible();
 
   await page.getByRole("link", { name: "กลับไปสินค้าทั้งหมด" }).click();
   await expect(page).toHaveURL(/\/\?offers=2$/);
+  await expect(card(page, SERUM)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
+});
+
+test("the way back never leaves the site, even after going back and forth in history", async ({ page }) => {
+  await page.goto("/");
+  const address = await compareLink(page, SERUM).getAttribute("href");
+
+  // Opened directly (as from a shared link), then opened again from the list, then the browser's own Back twice.
+  await page.goto("about:blank");
+  await page.goto(address!);
+  await page.getByRole("link", { name: /^Curated Picks/ }).click();
+  await compareLink(page, SERUM).click();
+  await expect(page.getByRole("heading", { level: 1, name: SERUM })).toBeVisible();
+  await page.goBack();
+  await expect(card(page, SERUM)).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: SERUM })).toBeVisible();
+
+  await page.getByRole("link", { name: "กลับไปสินค้าทั้งหมด" }).click();
   await expect(card(page, SERUM)).toBeVisible();
 });
 

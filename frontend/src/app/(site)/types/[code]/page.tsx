@@ -12,7 +12,7 @@ export default function ProductTypePage({ params }: PageProps<"/types/[code]">) 
     <Suspense
       fallback={
         <>
-          <OfferHeader code="" comparable={false} />
+          <OfferHeader comparable={false} />
           <main className={main}>
             <p className="text-sm text-slate-400">กำลังโหลด…</p>
           </main>
@@ -36,7 +36,7 @@ async function TypeOffers({ params }: Pick<PageProps<"/types/[code]">, "params">
   }
   return (
     <>
-      <OfferHeader code={type.code} comparable={type.offers.length > 1} />
+      <OfferHeader comparable={type.offers.length > 1} />
       <main className={main}>
         <GroupSummary type={type} />
         <div className="mt-8">

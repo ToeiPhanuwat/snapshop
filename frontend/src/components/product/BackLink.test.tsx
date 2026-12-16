@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { rememberList } from "@/lib/listReturn";
 import { BackLink } from "./BackLink";
 import { CompareLink } from "./CompareLink";
 
@@ -11,43 +12,73 @@ const backLink = () => screen.getByRole("link", { name: "กลับไปส�
 /** fireEvent returns false when the click's own navigation was called off. */
 const followed = (options?: object) => fireEvent.click(backLink(), options);
 
-function openFromList(code: string) {
-  const view = render(<CompareLink code={code} className="c">เปิด</CompareLink>);
+/** The browser's history list, with the page shown now as its last entry. */
+function historyIs(...paths: string[]) {
+  vi.stubGlobal("navigation", {
+    currentEntry: { index: paths.length - 1 },
+    entries: () => paths.map((path) => ({ url: `http://localhost:3000${path}` })),
+  });
+}
+
+function openFrom(list: string) {
+  window.history.pushState(null, "", list);
+  const view = render(
+    <CompareLink code="PT000001" className="c">
+      เปิด
+    </CompareLink>,
+  );
   fireEvent.click(screen.getByRole("link", { name: "เปิด" }));
   view.unmount();
 }
 
-beforeEach(() => back.mockReset());
+beforeEach(() => {
+  back.mockReset();
+  rememberList(null);
+});
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("BackLink", () => {
-  test("goes to the home page when the page was opened directly", () => {
-    render(<BackLink code="PT000001" />);
-    expect(backLink()).toHaveAttribute("href", "/");
-    followed();
-    expect(back).not.toHaveBeenCalled();
-  });
-
-  test("steps back, keeping the filters, when the page was opened from the list", () => {
-    openFromList("PT000002");
-    render(<BackLink code="PT000002" />);
+  test("steps back, keeping the filters and the position, when the entry before this one is the list", () => {
+    historyIs("/?offers=2", "/types/PT000001");
+    render(<BackLink />);
     expect(followed()).toBe(false);
     expect(back).toHaveBeenCalledOnce();
   });
 
-  test("leaves a click that asks for a new tab alone", () => {
-    openFromList("PT000003");
-    render(<BackLink code="PT000003" />);
-    followed({ ctrlKey: true });
-    followed({ metaKey: true });
-    followed({ shiftKey: true });
+  test.each([
+    ["this is the first entry", ["/types/PT000001"]],
+    ["the entry before is another page", ["/", "/types/PT000002", "/types/PT000001"]],
+  ])("never steps back when %s, even after a card was clicked", (_, paths) => {
+    openFrom("/?offers=2");
+    historyIs(...paths);
+    render(<BackLink />);
+    followed();
+    expect(back).not.toHaveBeenCalled();
+    expect(backLink()).toHaveAttribute("href", "/?offers=2");
+  });
+
+  test("goes to the home page when opened directly", () => {
+    historyIs("/types/PT000001");
+    render(<BackLink />);
+    expect(backLink()).toHaveAttribute("href", "/");
+  });
+
+  test("in a browser that does not show its history, links to the list as it was left", () => {
+    openFrom("/?offers=2&page=3");
+    vi.stubGlobal("navigation", undefined);
+    render(<BackLink />);
+    expect(backLink()).toHaveAttribute("href", "/?offers=2&page=3");
+    followed();
     expect(back).not.toHaveBeenCalled();
   });
 
-  test("an offer card opened in a new tab does not count as opened here", () => {
-    render(<CompareLink code="PT000004" className="c">เปิด</CompareLink>);
-    fireEvent.click(screen.getByRole("link", { name: "เปิด" }), { ctrlKey: true });
-    render(<BackLink code="PT000004" />);
-    followed();
+  test("leaves a click that asks for a new tab alone", () => {
+    historyIs("/", "/types/PT000001");
+    render(<BackLink />);
+    followed({ ctrlKey: true });
+    followed({ metaKey: true });
+    followed({ shiftKey: true });
     expect(back).not.toHaveBeenCalled();
   });
 });

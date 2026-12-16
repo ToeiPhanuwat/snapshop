@@ -1,5 +1,6 @@
 import { ExternalLink, Flame, PackageCheck, ShoppingBag, Star, Store, Tag } from "lucide-react";
 import type { ReactNode } from "react";
+import { picturePlaceholder } from "@/components/ui/styles";
 import { formatStartingPrice } from "@/lib/format";
 import { discountPercent, markOffers, type OfferMark } from "@/lib/offers";
 import type { Product, ShopType } from "@/types/api";
@@ -155,7 +156,7 @@ function OfferCard({ offer, mark }: { offer: Product; mark: OfferMark }) {
               <ProductImage
                 src={offer.imageUrl}
                 alt={offer.displayName}
-                placeholderClassName="bg-slate-800 text-slate-400 light:bg-slate-100"
+                placeholderClassName={picturePlaceholder}
               />
             </ShopLink>
             <div className="min-w-0 flex-1">
@@ -172,7 +173,9 @@ function OfferCard({ offer, mark }: { offer: Product; mark: OfferMark }) {
                   </span>
                 ) : null}
               </div>
-              <h2 className="line-clamp-2 text-sm font-medium leading-snug sm:text-base">{offer.displayName}</h2>
+              <h2 title={offer.displayName} className="line-clamp-3 text-sm font-medium leading-snug sm:line-clamp-2 sm:text-base">
+                {offer.displayName}
+              </h2>
               <Facts offer={offer} />
             </div>
           </div>

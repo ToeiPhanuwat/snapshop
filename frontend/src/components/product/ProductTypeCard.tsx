@@ -1,4 +1,5 @@
 import { ChevronRight, Layers, Store } from "lucide-react";
+import { picturePlaceholder } from "@/components/ui/styles";
 import { formatStartingPrice } from "@/lib/format";
 import type { ProductTypeSummary } from "@/types/api";
 import { CompareLink } from "./CompareLink";
@@ -29,7 +30,7 @@ export function ProductTypeCard({ type, category }: { type: ProductTypeSummary; 
             <ProductImage
               src={type.image?.url ?? null}
               alt={type.name}
-              placeholderClassName="bg-slate-800 text-slate-400 light:bg-slate-100"
+              placeholderClassName={picturePlaceholder}
             />
           </span>
           <span

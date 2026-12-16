@@ -67,6 +67,13 @@ describe("OfferList", () => {
     expect(items()[0]).toHaveTextContent("ขายดีที่สุด");
   });
 
+  test("keeps a long name readable: three lines on a phone, all of it on hover", () => {
+    render(<OfferList offers={[cheap]} />);
+    const name = screen.getByRole("heading", { name: "Serum 15ml" });
+    expect(name).toHaveAttribute("title", "Serum 15ml");
+    expect(name).toHaveClass("line-clamp-3", "sm:line-clamp-2");
+  });
+
   test("shows a single offer without labels", () => {
     render(<OfferList offers={[cheap]} />);
     expect(mark(items()[0])).toBe("none");

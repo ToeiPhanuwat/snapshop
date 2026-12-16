@@ -1,4 +1,5 @@
 import { ArrowDownNarrowWide, Store } from "lucide-react";
+import { picturePlaceholder } from "@/components/ui/styles";
 import { formatPriceRange } from "@/lib/format";
 import { maxDiscountPercent } from "@/lib/offers";
 import type { ProductTypeDetail } from "@/types/api";
@@ -14,7 +15,7 @@ function Picture({ type }: { type: ProductTypeDetail }) {
     <ProductImage
       src={type.image?.url ?? null}
       alt={type.name}
-      placeholderClassName="bg-slate-800 text-slate-400 light:bg-slate-100"
+      placeholderClassName={picturePlaceholder}
     />
   );
   if (!type.image) return <span className={frame}>{image}</span>;

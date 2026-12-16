@@ -1,14 +1,25 @@
-// Which comparisons this tab opened from the list. For those, "back to the list" can step back in history, which
-// brings the filters and the scroll position with it. A reload or a link from elsewhere starts empty.
+// How "back to the list" finds its way. Whether the entry before this one is the list is asked of the browser's own
+// history, so it cannot send the shopper out of the site. Older browsers do not show their history; for them the
+// address of the list a card was opened from is remembered, which keeps the filters.
 
-const openedFromList = new Set<string>();
+let lastList: string | null = null;
 
-export function rememberOpenedFromList(code: string): void {
-  openedFromList.add(code);
+export function rememberList(address: string | null): void {
+  lastList = address;
 }
 
-export function wasOpenedFromList(code: string): boolean {
-  return openedFromList.has(code);
+export function rememberedList(): string | null {
+  return lastList;
+}
+
+/** True only when going back one step lands on the home page. */
+export function previousEntryIsList(): boolean {
+  // Navigation API; missing in older browsers.
+  const history = (window as { navigation?: { currentEntry: { index: number } | null; entries(): { url: string | null }[] } })
+    .navigation;
+  const index = history?.currentEntry?.index ?? 0;
+  const before = index > 0 ? history?.entries()[index - 1]?.url : null;
+  return !!before && new URL(before).pathname === "/";
 }
 
 /** A click that the browser handles itself: a new tab or window. */
