@@ -54,7 +54,7 @@ export function GroupSummary({ type }: { type: ProductTypeDetail }) {
       <div className="flex shrink-0 items-center justify-between gap-6 border-t border-slate-800 pt-4 md:justify-end md:border-t-0 md:pt-0 light:border-slate-200">
         <div>
           <span className="block text-xs text-slate-400 light:text-slate-500">ช่วงราคา</span>
-          <span className="text-2xl font-bold text-emerald-400 light:text-emerald-600">
+          <span className="whitespace-nowrap text-xl font-bold text-emerald-400 sm:text-2xl light:text-emerald-600">
             {formatPriceRange(type.minPrice, type.maxPrice)}
           </span>
         </div>
