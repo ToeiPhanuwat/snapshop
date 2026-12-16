@@ -58,7 +58,8 @@ test("the admin merges the name groups into the rule group, and shoppers compare
   await page.goto("/");
   await compareLink(page, AQUA_GEL).click();
   await expect(page.getByRole("heading", { level: 1, name: AQUA_GEL })).toBeVisible();
-  await expect(page.getByText("2 ร้าน · ฿250.00 – ฿1,200.00")).toBeVisible();
+  await expect(page.getByText("พบ 2 ข้อเสนอ")).toBeVisible();
+  await expect(page.getByText("฿250 – ฿1,200")).toBeVisible();
 });
 
 test("a rule group with nothing waiting can still be merged, and the old link leads to it", async ({ page }) => {
@@ -78,7 +79,8 @@ test("a rule group with nothing waiting can still be merged, and the old link le
   await page.goto(oldLink);
   await expect(page.getByRole("heading", { level: 1, name: TONER })).toBeVisible();
   await expect(page).not.toHaveURL(oldLink);
-  await expect(page.getByText("4 ร้าน · ฿190.00 – ฿350.00")).toBeVisible();
+  await expect(page.getByText("พบ 4 ข้อเสนอ")).toBeVisible();
+  await expect(page.getByText("฿190 – ฿350")).toBeVisible();
 });
 
 test("the group list shows the merge", async ({ page }) => {
