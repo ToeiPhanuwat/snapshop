@@ -54,12 +54,16 @@ public interface MarketplaceProductRepository extends JpaRepository<MarketplaceP
 	List<MarketplaceProduct> findByProductTypeIdInAndActiveFlagOrderByItemId(Collection<Long> productTypeIds,
 			ActiveFlag activeFlag);
 
-	/** Current items the feed still has to supply: waiting for a price, or never looked up. */
+	@Query("select count(p) from MarketplaceProduct p where p.activeFlag = :flag and p.feedNeed is not null")
+	long countWaitingForFeed(@Param("flag") ActiveFlag flag);
+
+	/** Current items that wait for the feed and were not yet searched for in this file. */
 	@Query("""
 			select p.itemId from MarketplaceProduct p
-			where p.activeFlag = :flag and (p.status = :pending or p.feedSyncedAt is null)
+			where p.activeFlag = :flag and p.feedNeed is not null
+			and (p.feedMissedFileId is null or p.feedMissedFileId <> :fileId)
 			order by p.itemId""")
-	List<Long> findItemIdsToLookUp(@Param("flag") ActiveFlag flag, @Param("pending") ProductStatus pending);
+	List<Long> findItemIdsToCheck(@Param("flag") ActiveFlag flag, @Param("fileId") long fileId);
 
 	Optional<MarketplaceProduct> findByItemIdAndActiveFlag(long itemId, ActiveFlag activeFlag);
 

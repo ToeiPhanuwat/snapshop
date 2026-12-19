@@ -175,12 +175,18 @@
 						<param>com.snapshop.service.feed.FeedPlanner</param>
 						<param>com.snapshop.service.feed.FeedReader</param>
 						<param>com.snapshop.service.feed.FeedClient</param>
+						<param>com.snapshop.service.feed.FeedFolder</param>
+						<param>com.snapshop.service.feed.RetryAfter</param>
+						<param>com.snapshop.service.feed.FeedState</param>
 					</targetClasses>
 					<targetTests>
 						<param>com.snapshop.service.importing.*Test</param>
 						<param>com.snapshop.service.feed.FeedPlannerTest</param>
 						<param>com.snapshop.service.feed.FeedReaderTest</param>
 						<param>com.snapshop.service.feed.FeedClientTest</param>
+						<param>com.snapshop.service.feed.FeedFolderTest</param>
+						<param>com.snapshop.service.feed.RetryAfterTest</param>
+						<param>com.snapshop.service.feed.FeedStateTest</param>
 					</targetTests>
 					<outputFormats>
 						<param>HTML</param>

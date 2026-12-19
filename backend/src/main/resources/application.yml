@@ -24,10 +24,11 @@ server:
   port: ${PORT:8080}
 
 snapshop:
-  import:
-    inbox-dir: ${IMPORT_INBOX_DIR:./inbox}
   product-images:
     # ค่าเริ่มคิดจากโฟลเดอร์ backend/ (ที่รัน mvnw) = images/ ที่ root ของโปรเจกต์ ตรงกับที่ Docker ใช้
     dir: ${PRODUCT_IMAGE_DIR:../images}
   feed:
     url: ${FEED_URL:}
+    # ไฟล์ feed ที่โหลดมา (ราว 4 GB) ค่าเริ่มคิดจากโฟลเดอร์ backend/ = feed-cache/ ที่ root ของโปรเจกต์
+    dir: ${FEED_FILE_DIR:../feed-cache}
+    keep-for: ${FEED_KEEP_FOR:6h}
