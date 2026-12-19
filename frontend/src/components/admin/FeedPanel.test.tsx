@@ -38,6 +38,13 @@ describe("FeedPanel", () => {
     expect(loadButton()).not.toHaveAccessibleDescription();
   });
 
+  test("names what each button does while nothing runs", () => {
+    render(<FeedPanel state={feedState()} />);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "โหลดไฟล์ feed", "เช็คข้อมูลจาก feed", "ลบไฟล์ feed",
+    ]);
+  });
+
   test("shows the stored file, when it expires and how many items wait", () => {
     render(<FeedPanel state={feedState({ file, loadRefusal: "ยังไม่หมดอายุ", waitingCount: 12, checkableCount: 4 })} />);
     expect(loadButton()).toBeDisabled();

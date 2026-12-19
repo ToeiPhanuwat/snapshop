@@ -31,6 +31,7 @@ describe("ImportForm", () => {
   test("asks for a file first and cannot import without a preview", () => {
     render(<ImportForm />);
     expect(previewButton()).toBeDisabled();
+    expect(previewButton()).toHaveTextContent(/^ดูพรีวิว$/);
     expect(screen.queryByRole("button", { name: /นำเข้า/ })).not.toBeInTheDocument();
     expect(screen.getByText(/รหัสกลุ่มตามกฎ, ชื่อกลุ่มตามกฎ/)).not.toHaveTextContent("วิธีจัดกลุ่ม");
   });
@@ -88,6 +89,7 @@ describe("ImportForm", () => {
   test("choosing another file drops the preview of the first", async () => {
     await previewFile();
     expect(importButton()).toBeEnabled();
+    expect(importButton()).toHaveTextContent(/^นำเข้าไฟล์นี้$/);
     await userEvent.upload(input(), new File(["x"], "other.csv", { type: "text/csv" }));
     expect(screen.queryByText("192")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /นำเข้า/ })).not.toBeInTheDocument();
@@ -115,6 +117,20 @@ describe("ImportForm", () => {
     preview.mockRejectedValue(new TypeError("Failed to fetch"));
     await previewFile();
     expect(await screen.findByText(/ส่งไฟล์ไม่ได้/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveClass("text-rose-700");
     expect(previewButton()).toBeEnabled();
+  });
+
+  test("the last message goes away as soon as the file is sent again", async () => {
+    preview.mockResolvedValueOnce({ ok: false, message: "ไฟล์นำเข้าไม่ถูกต้อง" });
+    await previewFile();
+    expect(await screen.findByText("ไฟล์นำเข้าไม่ถูกต้อง")).toBeInTheDocument();
+
+    const answer = deferred<ActionState>();
+    preview.mockReturnValue(answer.promise);
+    await userEvent.click(previewButton());
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    answer.resolve({ ok: true, message: "", preview: importPreview() });
+    expect(await screen.findByRole("button", { name: "นำเข้าไฟล์นี้" })).toBeEnabled();
   });
 });

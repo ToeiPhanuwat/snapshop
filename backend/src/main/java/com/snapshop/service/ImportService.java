@@ -175,6 +175,9 @@ public class ImportService {
 			MarketplaceProduct product = new MarketplaceProduct(listing(v.row()), id(v.type(), createdTypeIds),
 					v.ruleType() == null ? null : id(v.ruleType(), createdRuleTypeIds), v.status(), batchId, now);
 			product.needFeed(feedNeeds.get(v.row().itemId()));
+			if (v.replacesProductId() != null) {
+				product.keepLookOf(activeById.get(v.replacesProductId()));
+			}
 			products.save(product);
 		}
 

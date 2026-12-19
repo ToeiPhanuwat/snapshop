@@ -187,6 +187,15 @@ public class MarketplaceProduct {
 		}
 	}
 
+	/**
+	 * Takes the picture and shop type of the version this one replaces, so shoppers keep seeing them until the next
+	 * feed look-up. The feed's numbers (full price, stock, ratings) are left out: they would be shown as current.
+	 */
+	public void keepLookOf(MarketplaceProduct replaced) {
+		this.imageUrl = replaced.imageUrl;
+		this.shopType = replaced.shopType;
+	}
+
 	/** The latest import file leaves this for the feed to supply. */
 	public void needFeed(FeedNeed need) {
 		this.feedNeed = need;

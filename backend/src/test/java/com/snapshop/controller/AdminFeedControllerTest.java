@@ -212,6 +212,21 @@ class AdminFeedControllerTest {
 	}
 
 	@Test
+	void aPriceChangeKeepsThePictureAndShopTypeUntilTheNextCheck() throws Exception {
+		importFile(csv().item(1, "100", "E001", "Serum"));
+		loadFeed(line(1, "90"));
+		checkAndWait();
+
+		importFile(csv().item(1, "95", "E001", "Serum"));
+
+		assertThat(jdbc.sql("""
+				SELECT price || ':' || shop_type || ':' || image_url || ':' || coalesce(list_price::text, '-') || ':'
+				       || coalesce(stock::text, '-') || ':' || coalesce(item_rating::text, '-') || ':' || feed_need
+				FROM marketplace_product WHERE active_flag = 'Y'""").query(String.class).single())
+				.isEqualTo("95.00:MALL:https://cf/1:-:-:-:EXTRAS");
+	}
+
+	@Test
 	void a429BlocksLoadingUntilTheGivenTime() throws Exception {
 		when(client.download(any())).thenReturn(FeedDownload.rateLimited(Instant.now().plusSeconds(1800)));
 
