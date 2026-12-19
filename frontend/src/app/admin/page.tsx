@@ -1,18 +1,15 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { AdminProductTable } from "@/components/admin/AdminProductTable";
-import { FeedSyncPanel } from "@/components/admin/FeedSyncPanel";
+import { FeedPanel } from "@/components/admin/FeedPanel";
 import { ImportHistory } from "@/components/admin/ImportHistory";
-import { getAdminProducts, getFeedSyncs, getInbox, getRecentImports } from "@/lib/api/admin";
+import { getAdminProducts, getFeedState, getRecentImports } from "@/lib/api/admin";
 
 const loading = <p className="text-sm text-zinc-500">กำลังโหลด…</p>;
 
 export default function AdminHome() {
   return (
     <>
-      <Suspense fallback={null}>
-        <InboxCount />
-      </Suspense>
       <section className="space-y-3">
         <h1 className="text-lg font-semibold">รอตรวจ (REVIEW)</h1>
         <p className="text-sm text-zinc-500">
@@ -22,16 +19,22 @@ export default function AdminHome() {
           <Products status="REVIEW" />
         </Suspense>
       </section>
+      <section id="feed" className="space-y-3">
+        <h2 className="text-lg font-semibold">ข้อมูลจาก feed</h2>
+        <p className="text-sm text-zinc-500">
+          โหลดไฟล์ feed จาก Shopee มาเก็บไว้ก่อน แล้วเช็คข้อมูล (ราคาที่ขาด รูป ประเภทร้าน stock คะแนน) ให้รายการที่รอ
+        </p>
+        <Suspense fallback={loading}>
+          <Feed />
+        </Suspense>
+      </section>
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">รอราคาจากฟีด</h2>
         <p className="text-sm text-zinc-500">
-          ราคาในไฟล์เป็นตัวย่อ (เช่น &quot;1.0พัน&quot;) ระบบดึงราคาขายจากฟีดให้เองหลังนำเข้า ซ่อนจากเว็บ user จนกว่าจะได้ราคา
+          ราคาในไฟล์เป็นตัวย่อ (เช่น &quot;1.0พัน&quot;) ซ่อนจากเว็บ user จนกว่าจะเช็คข้อมูลจาก feed แล้วได้ราคา
         </p>
         <Suspense fallback={loading}>
           <Products status="PRICE_PENDING" />
-        </Suspense>
-        <Suspense fallback={loading}>
-          <FeedSyncs />
         </Suspense>
       </section>
       <section className="space-y-3">
@@ -60,20 +63,8 @@ async function Products({ status }: { status: "REVIEW" | "NOT_IN_LATEST" | "PRIC
   return <AdminProductTable products={page.items} />;
 }
 
-async function InboxCount() {
-  const count = (await getInbox()).length;
-  if (count === 0) {
-    return null;
-  }
-  return (
-    <Link href="/admin/inbox" className="block rounded-xl bg-orange-50 p-4 text-sm text-orange-800 ring-1 ring-orange-200">
-      มีไฟล์รอนำเข้า {count} ไฟล์ — ดูพรีวิวและนำเข้า →
-    </Link>
-  );
-}
-
-async function FeedSyncs() {
-  return <FeedSyncPanel runs={await getFeedSyncs()} />;
+async function Feed() {
+  return <FeedPanel state={await getFeedState()} />;
 }
 
 async function RecentImports() {

@@ -1,4 +1,3 @@
-import { copyFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 
@@ -46,14 +45,4 @@ export function adminLogin(): { username: string; password: string } {
     throw new Error("ADMIN_USERNAME and ADMIN_PASSWORD must be set in .env.test");
   }
   return { username, password };
-}
-
-/** Puts a copy of the sample file in the test stack's inbox folder under `name`. */
-export function putInInbox(name: string): void {
-  const inbox = path.resolve(__dirname, "..", "..", process.env.INBOX_DIR ?? "");
-  if (!inbox.endsWith(path.join("e2e", ".inbox"))) {
-    throw new Error(`INBOX_DIR must be the test inbox (frontend/e2e/.inbox), not ${inbox}`);
-  }
-  mkdirSync(inbox, { recursive: true });
-  copyFileSync(sampleFile, path.join(inbox, name));
 }

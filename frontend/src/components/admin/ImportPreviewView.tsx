@@ -33,7 +33,7 @@ export function ImportPreviewView({ preview }: { preview: ImportPreview }) {
     ["ราคาเท่าเดิม", preview.unchangedCount],
     ["จะถูกซ่อน", preview.notInLatestCount],
     ["กลุ่มใหม่", preview.newTypeCount],
-    ["ดึงจากฟีด", preview.feedItemCount],
+    ["รอเช็คกับ feed", preview.feedItemCount],
     ["รอ REVIEW กลุ่ม R", preview.ruleReviewCount],
     ["กลุ่ม R ผ่านอัตโนมัติ", preview.autoPassedCount],
   ] as const;

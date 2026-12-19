@@ -2,7 +2,7 @@ node_modules
 .next
 .env*
 !.env.example
-e2e/.inbox
+e2e/.feed-cache
 test-results
 playwright-report
 reports

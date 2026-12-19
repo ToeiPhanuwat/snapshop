@@ -2,8 +2,7 @@ import Link from "next/link";
 
 const LINKS = [
   { href: "/admin", label: "ภาพรวม" },
-  { href: "/admin/inbox", label: "ไฟล์รอนำเข้า" },
-  { href: "/admin/import", label: "อัปโหลด" },
+  { href: "/admin/import", label: "นำเข้าไฟล์" },
   { href: "/admin/images", label: "รูปสินค้า" },
   { href: "/admin/rule-groups", label: "REVIEW กลุ่ม R" },
   { href: "/admin/products", label: "สินค้า" },

@@ -23,13 +23,15 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       ADMIN_USERNAME: ${ADMIN_USERNAME:?set ADMIN_USERNAME in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
-      IMPORT_INBOX_DIR: /app/inbox
       PRODUCT_IMAGE_DIR: /app/images
       FEED_URL: ${FEED_URL:-}
+      FEED_FILE_DIR: /app/feed-cache
+      FEED_KEEP_FOR: ${FEED_KEEP_FOR:-6h}
     volumes:
-      - ${INBOX_DIR:-./inbox}:/app/inbox
       # dev: โฟลเดอร์ images/ ในโปรเจกต์; prod: ตั้ง IMAGE_DIR ใน .env เป็นโฟลเดอร์บนดิสก์ของเซิร์ฟเวอร์
       - ${IMAGE_DIR:-./images}:/app/images
+      # ไฟล์ feed ราว 4 GB: โฟลเดอร์บนเครื่อง ไม่ใช่ Docker volume เพื่อเลือกไดรฟ์ได้
+      - ${FEED_DIR:-./feed-cache}:/app/feed-cache
     ports:
       - "8080:8080"
     depends_on:

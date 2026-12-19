@@ -25,13 +25,15 @@
 | สถานะ | `OK` แสดงได้, `NOT_IN_LATEST` ไม่อยู่ในรอบล่าสุด, `TEST` สินค้าทดสอบ, `OUT_OF_STOCK` สินค้าหมด, `REVIEW` รอ admin ตัดสิน, `PRICE_PENDING` ราคาใน F1 เป็นตัวย่อ รอ `sale_price` จาก feed (ซ่อนจาก user) | `ProductStatus` |
 | แสดงฝั่ง user | แถวปัจจุบัน + สถานะ `OK` + (กลุ่มที่มีรายการเดียวก็แสดง) | view `public_product` |
 | ลิงก์หลัก | `affiliate_url` ถ้าว่างใช้ `product_url` | `ProductLink` |
-| inbox | โฟลเดอร์ที่วางไฟล์ CSV ที่เตรียมแล้ว รอ admin ตัดสิน; นำเข้าแล้วย้ายไป `imported/`, ทิ้งแล้วย้ายไป `rejected/` | `InboxService`, `IMPORT_INBOX_DIR` |
 | พรีวิว | ผลที่การนำเข้าไฟล์จะทำ คำนวณด้วยโค้ดเดียวกับนำเข้าจริงแต่ไม่บันทึก | `ImportService.preview`, `ImportPreviewResponse` |
 | F1 | ไฟล์ลิงก์ affiliate จากปุ่ม "รับลิงก์แบบทีเดียวทั้งหมด" ในพอร์ทัล Shopee Affiliate (≤ 100 รายการต่อไฟล์) — [DATA-FLOW.md](DATA-FLOW.md#f1--ลิงก์-affiliate-จากพอร์ทัล) | นอกระบบ |
 | F2 | **เลิกใช้แล้ว** (เดิม: ข้อมูลจากการ์ดสินค้าในหน้าค้นหา ซึ่ง scrape ผิดกฎ) แทนด้วย feed — [DATA-FLOW.md](DATA-FLOW.md#feed-ของ-shopee-แทน-f2) | — |
-| feed | ไฟล์สินค้าของ Shopee (CSV ~4 GB) ที่ระบบอ่านจาก `FEED_URL` เพื่อเติมราคาขาย ประเภทร้าน รูป stock rating | `FeedClient`, `FeedReader` |
-| ดึง feed | การค้นรายการที่ต้องการใน feed หลังนำเข้า บันทึกผลทุกรอบ (เสร็จ / ไม่ครบ / ถูกจำกัด 429 / ล้มเหลว) | `FeedSyncService`, `feed_sync_run` |
-| ไฟล์นำเข้า | ไฟล์ F1 ที่แยก namePrefix และกลุ่ม E/R แล้ว (14 คอลัมน์) ที่วางใน inbox หรืออัปโหลด | `CsvImportParser`, `Columns` |
+| feed | ไฟล์สินค้าของ Shopee (CSV ~4 GB) ใช้เติมราคาขาย ประเภทร้าน รูป stock rating | `FeedClient`, `FeedReader` |
+| ไฟล์ feed | feed ที่ admin กดโหลดมาเก็บในเครื่อง ใช้ได้ 6 ชม. (`FEED_KEEP_FOR`) แล้วลบเอง | `feed_file`, `FeedFolder`, `CurrentFeedFile` |
+| รอข้อมูลจาก feed | สิ่งที่รายการยังขาด: `EXTRAS` = รูป ประเภทร้าน stock คะแนน, `PRICE` = ราคาด้วย (ราคาใน F1 เป็นตัวย่อ) | `marketplace_product.feed_need`, `FeedNeed` |
+| เวลาพัก 429 | เวลาที่ Shopee ให้รอก่อนโหลดใหม่ ลบไฟล์แล้วก็ยังต้องรอ | `feed_file.retry_at`, `RetryAfter` |
+| เช็คข้อมูลจาก feed | การหารายการที่รอในไฟล์ feed ไม่ติดต่อ Shopee; รายการที่ไม่เจอเช็คใหม่เมื่อมีไฟล์ใหม่ | `FeedRunner.check`, `feed_sync_run`, `feed_missed_file_id` |
+| ไฟล์นำเข้า | ไฟล์ F1 ที่แยก namePrefix และกลุ่ม E/R แล้ว (14 คอลัมน์) ที่ admin อัปโหลด | `CsvImportParser`, `Columns` |
 | รูปที่อัปโหลด | รูปที่ admin อัปโหลดเองที่ `/admin/images` 1 รูปต่อรายการ ชื่อไฟล์ = รหัสสินค้า เว็บใช้เมื่อ feed ไม่มีรูป | `product_image`, `ProductImageService`, `PRODUCT_IMAGE_DIR` |
 | รูปที่แสดง | รูปจาก feed ถ้ามี ไม่เช่นนั้นรูปที่อัปโหลด | `public_product.shown_image_url` |
 | ราคาถูกที่สุด | ข้อเสนอที่ราคาต่ำสุดในชนิดเดียวกัน เสมอกันนับทุกร้าน (มีข้อเสนอเดียวไม่นับ) | `frontend/src/lib/offers.ts` |

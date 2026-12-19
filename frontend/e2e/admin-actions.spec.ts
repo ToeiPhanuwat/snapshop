@@ -58,14 +58,12 @@ test("the admin marks an item discontinued after confirming, and shoppers no lon
   await expect(page.getByText("E2E Shop Gamma")).toHaveCount(0);
 });
 
-test("the feed button says why it cannot look up when no feed link is set", async ({ page }) => {
+test("the feed buttons are off and say why when no feed link is set", async ({ page }) => {
   await page.goto("/admin");
-  const button = page.getByRole("button", { name: "ดึงรายการที่ค้างจากฟีด" });
-  await expect(button).toBeEnabled();
-  await button.click();
-
-  const answer = page.locator("form", { has: button }).getByRole("status");
-  await expect(answer).not.toBeEmpty();
-  await expect(answer).not.toContainText("เริ่มดึงจากฟีดแล้ว");
-  await expect(button).toBeEnabled();
+  const load = page.getByRole("button", { name: "โหลดไฟล์ feed" });
+  await expect(load).toBeDisabled();
+  await expect(load).toHaveAccessibleDescription("ยังไม่ได้ตั้งค่า FEED_URL");
+  const check = page.getByRole("button", { name: "เช็คข้อมูลจาก feed" });
+  await expect(check).toBeDisabled();
+  await expect(check).toHaveAccessibleDescription(/ยังไม่มีไฟล์ feed/);
 });

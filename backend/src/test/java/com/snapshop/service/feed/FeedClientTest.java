@@ -18,6 +18,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Never talks to the real feed: every answer comes from a server inside the test. */
 class FeedClientTest {
@@ -85,9 +87,10 @@ class FeedClientTest {
 		assertThat(download.message()).contains("500");
 	}
 
-	@Test
-	void aPageThatIsNotTheFeedIsAFailure() throws IOException {
-		serve(200, null, "<html><body>Please log in</body></html>\n");
+	@ParameterizedTest
+	@ValueSource(strings = {"<html><body>Please log in</body></html>\n", "<p>a,,b,,c</p>\n", "itemid,title\n1,x\n"})
+	void aPageThatIsNotTheFeedIsAFailure(String page) throws IOException {
+		serve(200, null, page);
 
 		FeedDownload download = download("/feed");
 

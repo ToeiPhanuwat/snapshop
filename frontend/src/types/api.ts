@@ -118,12 +118,6 @@ export interface Problem {
   errors?: string[];
 }
 
-export interface InboxFile {
-  name: string;
-  size: number;
-  modifiedAt: string;
-}
-
 export interface ItemLine {
   itemId: number;
   name: string;
@@ -144,7 +138,7 @@ export interface ImportPreview {
   priceChanges: (ItemLine & { oldPrice: number | null; newPrice: number })[];
   toHide: ItemLine[];
   toReview: ItemLine[];
-  /** Items the system will look up in the feed once the import is done. */
+  /** Items that will wait for data from the feed once the import is done. */
   feedItemCount: number;
   /** New items in a rule group that will wait for review. */
   ruleReviewCount: number;
@@ -191,4 +185,28 @@ export interface FeedSyncRun {
   foundCount: number;
   outcome: FeedSyncOutcome;
   message: string | null;
+}
+
+/** One request to Shopee for the feed file. */
+export interface FeedLoad {
+  startedAt: string;
+  finishedAt: string | null;
+  outcome: Exclude<FeedSyncOutcome, "INCOMPLETE">;
+  message: string | null;
+}
+
+/** The stored feed file and what can be done with it. A refusal says why that button is off; null means it is on. */
+export interface FeedState {
+  file: { loadedAt: string; expiresAt: string; sizeBytes: number } | null;
+  /** Shopee asked us not to load again before this time. */
+  retryAt: string | null;
+  running: "LOAD" | "CHECK" | null;
+  waitingCount: number;
+  /** The waiting items that were not yet looked up in the stored file. */
+  checkableCount: number;
+  loadRefusal: string | null;
+  checkRefusal: string | null;
+  deleteRefusal: string | null;
+  lastLoad: FeedLoad | null;
+  checks: FeedSyncRun[];
 }

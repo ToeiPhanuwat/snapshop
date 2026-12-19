@@ -5,10 +5,9 @@ import { basicAuthHeader, isAdminAuthorization } from "@/lib/auth";
 import type {
   AdminProduct,
   AdminProductType,
-  FeedSyncRun,
+  FeedState,
   ImportPreview,
   ImportResult,
-  InboxFile,
   Page,
   ProductImageTarget,
   ProductStatus,
@@ -53,10 +52,19 @@ export function getRecentImports(): Promise<ImportResult[]> {
   return adminGet("/api/admin/imports");
 }
 
-export function importFile(file: File): Promise<Result<ImportResult>> {
+function upload<T>(path: string, file: File): Promise<Result<T>> {
   const body = new FormData();
   body.set("file", file);
-  return adminRequest("/api/admin/imports", { method: "POST", body });
+  return adminRequest(path, { method: "POST", body });
+}
+
+export function importFile(file: File): Promise<Result<ImportResult>> {
+  return upload("/api/admin/imports", file);
+}
+
+/** What importing the file would change; 400 carries the file's row errors. */
+export function previewImport(file: File): Promise<Result<ImportPreview>> {
+  return upload("/api/admin/imports/preview", file);
 }
 
 export function resolveReview(itemId: number): Promise<Result<AdminProduct>> {
@@ -88,32 +96,21 @@ export function markDiscontinued(itemId: number): Promise<Result<void>> {
   return adminRequest(`/api/admin/products/${itemId}/deactivate`, { method: "POST" });
 }
 
-const inboxPath = (name: string) => `/api/admin/inbox/${encodeURIComponent(name)}`;
-
-export function getInbox(): Promise<InboxFile[]> {
-  return adminGet("/api/admin/inbox");
+export function getFeedState(): Promise<FeedState> {
+  return adminGet("/api/admin/feed");
 }
 
-/** 400 carries the file's row errors, 404 means the file is gone; both are shown to the admin, not thrown. */
-export function previewInbox(name: string): Promise<Result<ImportPreview>> {
-  return adminRequest(`${inboxPath(name)}/preview`);
+/** The three feed jobs. 409 carries the reason one cannot start now; the admin reads it. */
+export function loadFeed(): Promise<Result<void>> {
+  return adminRequest("/api/admin/feed/file", { method: "POST" });
 }
 
-export function importInbox(name: string): Promise<Result<ImportResult>> {
-  return adminRequest(`${inboxPath(name)}/import`, { method: "POST" });
+export function checkFeed(): Promise<Result<void>> {
+  return adminRequest("/api/admin/feed/checks", { method: "POST" });
 }
 
-export function discardInbox(name: string): Promise<Result<void>> {
-  return adminRequest(`${inboxPath(name)}/discard`, { method: "POST" });
-}
-
-export function getFeedSyncs(): Promise<FeedSyncRun[]> {
-  return adminGet("/api/admin/feed-syncs");
-}
-
-/** 409 means no feed link is set, nothing is waiting, or a look-up is already running; the admin reads it. */
-export function retryFeedSync(): Promise<Result<void>> {
-  return adminRequest("/api/admin/feed-syncs", { method: "POST" });
+export function deleteFeed(): Promise<Result<void>> {
+  return adminRequest("/api/admin/feed/file", { method: "DELETE" });
 }
 
 /** The items among these ids that exist, with the pictures they have now; unknown ids are left out. */
