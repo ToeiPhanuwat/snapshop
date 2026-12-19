@@ -7,6 +7,7 @@ import com.snapshop.model.entity.MarketplaceProduct;
 import com.snapshop.model.entity.ProductType;
 import com.snapshop.model.enums.ActiveFlag;
 import com.snapshop.model.enums.DeactivationReason;
+import com.snapshop.model.enums.FeedNeed;
 import com.snapshop.model.enums.TypeKind;
 import com.snapshop.repository.ImportBatchRepository;
 import com.snapshop.repository.ImportLockRepository;
@@ -22,7 +23,6 @@ import com.snapshop.service.importing.ImportPlan.SeenAgain;
 import com.snapshop.service.importing.ImportPlanner;
 import com.snapshop.service.importing.ImportRow;
 import com.snapshop.service.importing.TypeRef;
-import com.snapshop.service.feed.FeedRequest;
 import java.io.InputStream;
 import java.time.Instant;
 import java.util.HashMap;
@@ -31,7 +31,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,18 +44,15 @@ public class ImportService {
 	private final ProductTypeRepository types;
 	private final MarketplaceProductRepository products;
 	private final ImportBatchRepository batches;
-	private final ApplicationEventPublisher events;
 
 	public ImportService(CsvImportParser parser, ImportPlanner planner, ImportLockRepository lock,
-			ProductTypeRepository types, MarketplaceProductRepository products, ImportBatchRepository batches,
-			ApplicationEventPublisher events) {
+			ProductTypeRepository types, MarketplaceProductRepository products, ImportBatchRepository batches) {
 		this.parser = parser;
 		this.planner = planner;
 		this.lock = lock;
 		this.types = types;
 		this.products = products;
 		this.batches = batches;
-		this.events = events;
 	}
 
 	@Transactional
@@ -66,16 +62,16 @@ public class ImportService {
 		Prepared prepared = prepare(category, rows);
 		Instant now = Instant.now();
 		ImportBatch batch = batches.save(new ImportBatch(category, fileName, prepared.counts(), now));
-		new PlanApplier(category, batch.getId(), now, prepared.activeById()).apply(prepared.plan());
-		events.publishEvent(feedRequest(batch.getId(), rows, prepared.plan()));
+		new PlanApplier(category, batch.getId(), now, prepared.activeById(), feedNeeds(rows, prepared.plan()))
+				.apply(prepared.plan());
 		return ImportResultResponse.from(batch);
 	}
 
-	/** The look-up in the feed that follows a committed import; items without a usable file price rely on it. */
-	private static FeedRequest feedRequest(long batchId, List<ImportRow> rows, ImportPlan plan) {
-		Set<Long> noFilePrice = rows.stream().filter(r -> r.price() == null).map(ImportRow::itemId)
-				.collect(Collectors.toSet());
-		return new FeedRequest(batchId, Set.copyOf(plan.feedItemIds()), noFilePrice);
+	/** What the feed has to supply per item. Only noted: an admin starts the look-up, an import never asks Shopee. */
+	private static Map<Long, FeedNeed> feedNeeds(List<ImportRow> rows, ImportPlan plan) {
+		Set<Long> wanted = Set.copyOf(plan.feedItemIds());
+		return rows.stream().filter(r -> wanted.contains(r.itemId())).collect(Collectors.toMap(ImportRow::itemId,
+				r -> r.price() == null ? FeedNeed.PRICE : FeedNeed.EXTRAS));
 	}
 
 	/** What {@link #importFile} would change, computed by the same code, without writing anything. */
@@ -134,14 +130,17 @@ public class ImportService {
 		private final long batchId;
 		private final Instant now;
 		private final Map<Long, MarketplaceProduct> activeById;
+		private final Map<Long, FeedNeed> feedNeeds;
 		private final Map<String, Long> createdTypeIds = new HashMap<>();
 		private final Map<String, Long> createdRuleTypeIds = new HashMap<>();
 
-		PlanApplier(String category, long batchId, Instant now, Map<Long, MarketplaceProduct> activeById) {
+		PlanApplier(String category, long batchId, Instant now, Map<Long, MarketplaceProduct> activeById,
+				Map<Long, FeedNeed> feedNeeds) {
 			this.category = category;
 			this.batchId = batchId;
 			this.now = now;
 			this.activeById = activeById;
+			this.feedNeeds = feedNeeds;
 		}
 
 		void apply(ImportPlan plan) {
@@ -152,10 +151,20 @@ public class ImportService {
 			products.flush();
 			plan.newVersions().forEach(this::insert);
 			for (SeenAgain s : plan.seenAgain()) {
-				activeById.get(s.productId()).markSeen(s.status(), batchId, now);
+				seenAgain(activeById.get(s.productId()), s);
 			}
 			plan.notInLatest().forEach(id -> activeById.get(id).markNotInLatest());
 			types.findAllById(plan.reopenedRuleTypeIds()).forEach(ProductType::reopenMergeReview);
+		}
+
+		private void seenAgain(MarketplaceProduct product, SeenAgain s) {
+			product.markSeen(s.status(), batchId, now);
+			FeedNeed need = feedNeeds.get(product.getItemId());
+			if (need == null) {
+				product.priceGivenByFile();
+			} else {
+				product.needFeed(need);
+			}
 		}
 
 		private long create(TypeKind kind, ImportPlan.NewType t) {
@@ -163,8 +172,13 @@ public class ImportService {
 		}
 
 		private void insert(NewVersion v) {
-			products.save(new MarketplaceProduct(listing(v.row()), id(v.type(), createdTypeIds),
-					v.ruleType() == null ? null : id(v.ruleType(), createdRuleTypeIds), v.status(), batchId, now));
+			MarketplaceProduct product = new MarketplaceProduct(listing(v.row()), id(v.type(), createdTypeIds),
+					v.ruleType() == null ? null : id(v.ruleType(), createdRuleTypeIds), v.status(), batchId, now);
+			product.needFeed(feedNeeds.get(v.row().itemId()));
+			if (v.replacesProductId() != null) {
+				product.keepLookOf(activeById.get(v.replacesProductId()));
+			}
+			products.save(product);
 		}
 
 		private static long id(TypeRef ref, Map<String, Long> created) {

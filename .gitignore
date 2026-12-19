@@ -19,14 +19,16 @@ frontend/next-env.d.ts
 # local tool config
 .claude/
 
-# files waiting for import (placed by AI, imported by admin)
-inbox/
+# the loaded Shopee feed file (about 4 GB)
+/feed-cache/
 
 # product pictures uploaded by admin (dev copy; prod keeps them on the server's disk)
 /images/
 
 # end-to-end test stack: local values and outputs
 .env.test
+frontend/e2e/.feed-cache/
+# left by test runs from before the inbox was removed
 frontend/e2e/.inbox/
 frontend/e2e/.images/
 frontend/test-results/

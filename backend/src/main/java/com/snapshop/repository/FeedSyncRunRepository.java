@@ -18,12 +18,12 @@ public class FeedSyncRunRepository {
 		this.jdbc = jdbc;
 	}
 
-	public long start(Long batchId, int requestedCount, Instant now) {
+	public long start(int requestedCount, Instant now) {
 		GeneratedKeyHolder keys = new GeneratedKeyHolder();
 		jdbc.sql("""
-				INSERT INTO feed_sync_run (import_batch_id, started_at, requested_count, outcome)
-				VALUES (:batch, :now, :requested, 'RUNNING')""")
-				.param("batch", batchId).param("now", Timestamp.from(now)).param("requested", requestedCount)
+				INSERT INTO feed_sync_run (started_at, requested_count, outcome)
+				VALUES (:now, :requested, 'RUNNING')""")
+				.param("now", Timestamp.from(now)).param("requested", requestedCount)
 				.update(keys, "run_id");
 		return keys.getKey().longValue();
 	}
@@ -46,10 +46,6 @@ public class FeedSyncRunRepository {
 		jdbc.sql("""
 				UPDATE feed_sync_run SET finished_at = :now, outcome = 'FAILED', message = 'แอปหยุดกลางทาง'
 				WHERE outcome = 'RUNNING'""").param("now", Timestamp.from(now)).update();
-	}
-
-	public FeedSyncRunResponse find(long runId) {
-		return jdbc.sql(SELECT + " WHERE run_id = :id").param("id", runId).query(FeedSyncRunRepository::row).single();
 	}
 
 	public List<FeedSyncRunResponse> recent() {

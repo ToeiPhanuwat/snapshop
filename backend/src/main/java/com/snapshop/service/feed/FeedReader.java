@@ -8,6 +8,7 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -37,6 +38,15 @@ final class FeedReader {
 
 	/** @param finished false when the stream broke before the wanted items were all found or the feed ended */
 	record Result(Map<Long, FeedRecord> found, boolean finished) {
+	}
+
+	/** Whether this is a feed at all, and not, say, a login page served with status 200. Reads the first line only. */
+	static boolean isFeed(InputStream in) throws IOException {
+		try (CSVParser csv = FORMAT.parse(CsvReaders.utf8(in))) {
+			return csv.getHeaderNames().containsAll(List.of("itemid", "shopid"));
+		} catch (IllegalArgumentException e) {
+			return false;
+		}
 	}
 
 	static Result read(InputStream in, Set<Long> wanted) {

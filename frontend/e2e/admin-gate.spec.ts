@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("the admin pages need the admin login", () => {
-  for (const path of ["/admin", "/admin/inbox", "/admin/import"]) {
+  for (const path of ["/admin", "/admin/import"]) {
     test(`${path} without a login asks for one`, async ({ request }) => {
       const response = await request.get(path);
       expect(response.status()).toBe(401);

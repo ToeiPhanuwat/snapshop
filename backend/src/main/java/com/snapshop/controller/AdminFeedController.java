@@ -1,50 +1,52 @@
 package com.snapshop.controller;
 
-import com.snapshop.config.FeedProperties;
-import com.snapshop.dto.response.FeedSyncRunResponse;
-import com.snapshop.exception.BusinessRuleException;
-import com.snapshop.repository.FeedSyncRunRepository;
-import com.snapshop.service.feed.FeedRequest;
-import com.snapshop.service.feed.FeedSyncService;
-import java.util.List;
+import com.snapshop.dto.response.FeedStateResponse;
+import com.snapshop.service.feed.FeedJobs;
+import com.snapshop.service.feed.FeedRunner;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Loading and checking go on after the answer (202); their progress and result are in {@link #state()}. */
 @RestController
-@RequestMapping("/api/admin/feed-syncs")
+@RequestMapping("/api/admin/feed")
 public class AdminFeedController {
 
-	private final FeedProperties properties;
-	private final FeedSyncService sync;
-	private final FeedSyncRunRepository runs;
+	private final FeedJobs jobs;
+	private final FeedRunner runner;
 
-	public AdminFeedController(FeedProperties properties, FeedSyncService sync, FeedSyncRunRepository runs) {
-		this.properties = properties;
-		this.sync = sync;
-		this.runs = runs;
+	public AdminFeedController(FeedJobs jobs, FeedRunner runner) {
+		this.jobs = jobs;
+		this.runner = runner;
 	}
 
 	@GetMapping
-	public List<FeedSyncRunResponse> recent() {
-		return runs.recent();
+	public FeedStateResponse state() {
+		return jobs.state();
 	}
 
-	/**
-	 * Looks up again the items still waiting for a price or never looked up. The look-up is already stored as RUNNING
-	 * when this answers; its result comes later in the list.
-	 */
-	@PostMapping
+	/** Asks Shopee for the feed file and keeps it; no product changes. */
+	@PostMapping("/file")
 	@ResponseStatus(HttpStatus.ACCEPTED)
-	public void retry() {
-		if (!properties.enabled()) {
-			throw new BusinessRuleException("ยังไม่ได้ตั้งค่า FEED_URL");
-		}
-		FeedRequest request = sync.pendingRequest();
-		sync.runAsync(sync.start(request), request);
+	public void load() {
+		runner.load(jobs.startLoad());
+	}
+
+	@DeleteMapping("/file")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void deleteFile() {
+		jobs.deleteFile();
+	}
+
+	/** Looks the waiting items up in the stored file; Shopee is not asked. */
+	@PostMapping("/checks")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	public void check() {
+		runner.check(jobs.startCheck());
 	}
 
 }

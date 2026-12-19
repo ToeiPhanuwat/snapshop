@@ -1,68 +1,72 @@
 package com.snapshop.service.feed;
 
 import com.snapshop.config.FeedProperties;
-import com.snapshop.service.feed.FeedResult.Outcome;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.util.Set;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
 import org.springframework.stereotype.Component;
 
 /**
- * Reads the feed straight from its link, without saving the multi-gigabyte file. It asks once: a 429 answer is
- * reported with Shopee's Retry-After, never retried here.
+ * Saves the feed behind the configured link to a file. It asks once: a 429 answer is reported with the time Shopee
+ * wants us to wait, never retried here.
  */
 @Component
 public class FeedClient {
 
+	private static final int TOO_MANY_REQUESTS = 429;
+
 	private final FeedProperties properties;
-	private final HttpClient http;
 
 	public FeedClient(FeedProperties properties) {
 		this.properties = properties;
-		// The feed link answers 302 to where the file really is; NORMAL follows it, but never from https to http.
-		this.http = HttpClient.newBuilder()
-				.connectTimeout(properties.connectTimeout())
-				.followRedirects(HttpClient.Redirect.NORMAL)
-				.build();
 	}
 
-	public FeedResult fetch(Set<Long> itemIds) {
-		if (!properties.enabled()) {
-			return FeedResult.failed(Outcome.FAILED, "ยังไม่ได้ตั้งค่า FEED_URL");
-		}
+	/** {@code target} holds the whole feed only when the outcome is DONE; otherwise it may hold a part of it. */
+	public FeedDownload download(Path target) {
+		HttpURLConnection connection = null;
 		try {
-			HttpResponse<InputStream> response = http.send(request(), HttpResponse.BodyHandlers.ofInputStream());
-			try (InputStream body = response.body()) {
-				return answer(response, body, itemIds);
-			}
+			connection = open();
+			return switch (connection.getResponseCode()) {
+				case HttpURLConnection.HTTP_OK -> save(connection, target);
+				case TOO_MANY_REQUESTS -> FeedDownload
+						.rateLimited(RetryAfter.from(connection.getHeaderField("Retry-After"), Instant.now()));
+				default -> FeedDownload.failed("feed ตอบ HTTP " + connection.getResponseCode());
+			};
 		} catch (IOException e) {
-			return FeedResult.failed(Outcome.FAILED, "เชื่อมต่อฟีดไม่ได้: " + e.getClass().getSimpleName());
-		} catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
-			return FeedResult.failed(Outcome.FAILED, "ถูกขัดจังหวะ");
+			return FeedDownload.failed("โหลด feed ไม่ได้: " + e.getClass().getSimpleName());
+		} finally {
+			if (connection != null) {
+				connection.disconnect();
+			}
 		}
 	}
 
-	private HttpRequest request() {
-		return HttpRequest.newBuilder(URI.create(properties.url())).timeout(properties.readTimeout()).GET().build();
+	/**
+	 * HttpURLConnection because its read timeout also covers silence in the middle of the file, which HttpClient's
+	 * does not. The link answers 302 to where the file really is; redirects are followed, but never from https to http.
+	 */
+	private HttpURLConnection open() throws IOException {
+		HttpURLConnection connection = (HttpURLConnection) URI.create(properties.url()).toURL().openConnection();
+		connection.setConnectTimeout((int) properties.connectTimeout().toMillis());
+		connection.setReadTimeout((int) properties.readTimeout().toMillis());
+		return connection;
 	}
 
-	private static FeedResult answer(HttpResponse<InputStream> response, InputStream body, Set<Long> itemIds) {
-		if (response.statusCode() == 429) {
-			String wait = response.headers().firstValue("Retry-After").orElse("ไม่ระบุ");
-			return FeedResult.failed(Outcome.RATE_LIMITED, "Shopee ตอบ 429 ให้รอ (Retry-After): " + wait);
+	/** A connection that breaks or goes silent before the promised length throws, so a short file is never DONE. */
+	private static FeedDownload save(HttpURLConnection connection, Path target) throws IOException {
+		long saved;
+		try (InputStream body = connection.getInputStream()) {
+			saved = Files.copy(body, target, StandardCopyOption.REPLACE_EXISTING);
 		}
-		if (response.statusCode() != 200) {
-			return FeedResult.failed(Outcome.FAILED, "ฟีดตอบ HTTP " + response.statusCode());
+		try (InputStream file = Files.newInputStream(target)) {
+			return FeedReader.isFeed(file) ? FeedDownload.done(saved)
+					: FeedDownload.failed("ไฟล์ที่ได้ไม่ใช่ feed (ไม่มีคอลัมน์ itemid, shopid)");
 		}
-		FeedReader.Result read = FeedReader.read(body, itemIds);
-		String found = "เจอ " + read.found().size() + "/" + itemIds.size() + " รายการ";
-		return read.finished() ? new FeedResult(read.found(), Outcome.DONE, found)
-				: new FeedResult(read.found(), Outcome.INCOMPLETE, "การเชื่อมต่อหลุดกลางทาง " + found);
 	}
 
 }

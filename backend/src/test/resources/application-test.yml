@@ -3,3 +3,8 @@ spring:
     user:
       name: test-admin
       password: test-admin-password
+
+snapshop:
+  feed:
+    # a folder of its own for every test context: the clean-up deletes feed files its database does not know
+    dir: target/test-feed-cache/${random.uuid}

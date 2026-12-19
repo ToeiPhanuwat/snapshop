@@ -3,21 +3,20 @@ import { headers } from "next/headers";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   confirmRuleGroup,
-  discardInbox,
+  checkFeed,
+  deleteFeed,
   getAdminProducts,
   getAdminTypes,
-  getFeedSyncs,
+  getFeedState,
   getImageTargets,
-  getInbox,
   getRecentImports,
   getRuleGroups,
   importFile,
-  importInbox,
+  loadFeed,
   markDiscontinued,
   moveProduct,
-  previewInbox,
+  previewImport,
   resolveReview,
-  retryFeedSync,
   uploadProductImage,
 } from "./admin";
 
@@ -60,14 +59,14 @@ describe("admin gate", () => {
     ["a wrong login", "Basic " + Buffer.from("admin:guess").toString("base64")],
   ])("refuses a caller with %s before asking the backend", async (_, authorization) => {
     callerSends(authorization);
-    await expect(getInbox()).rejects.toThrow("Unauthorized");
-    await expect(retryFeedSync()).rejects.toThrow("Unauthorized");
+    await expect(getRecentImports()).rejects.toThrow("Unauthorized");
+    await expect(loadFeed()).rejects.toThrow("Unauthorized");
     expect(fetch).not.toHaveBeenCalled();
   });
 
   test("sends the admin's own login to the backend", async () => {
     fetch.mockResolvedValue(json(200, []));
-    await getInbox();
+    await getRecentImports();
     expect(backendCall().headers.get("Authorization")).toBe(adminLogin);
   });
 });
@@ -87,8 +86,7 @@ describe("reads", () => {
 
   test.each([
     ["getRecentImports", getRecentImports, "/api/admin/imports"],
-    ["getInbox", getInbox, "/api/admin/inbox"],
-    ["getFeedSyncs", getFeedSyncs, "/api/admin/feed-syncs"],
+    ["getFeedState", getFeedState, "/api/admin/feed"],
     ["getRuleGroups", getRuleGroups, "/api/admin/rule-groups"],
   ] as const)("%s returns what the backend lists", async (_, read, path) => {
     fetch.mockResolvedValue(json(200, [{ id: 1 }]));
@@ -98,12 +96,12 @@ describe("reads", () => {
 
   test("a failed read throws to the error page", async () => {
     fetch.mockResolvedValue(json(500, { detail: "DB ล่ม" }));
-    await expect(getInbox()).rejects.toThrow("Backend 500 for /api/admin/inbox: DB ล่ม");
+    await expect(getRecentImports()).rejects.toThrow("Backend 500 for /api/admin/imports: DB ล่ม");
   });
 
   test("a failed read without a reason still names the status", async () => {
     fetch.mockResolvedValue(json(502, {}));
-    await expect(getFeedSyncs()).rejects.toThrow(/^Backend 502 for \/api\/admin\/feed-syncs: $/);
+    await expect(getFeedState()).rejects.toThrow(/^Backend 502 for \/api\/admin\/feed: $/);
   });
 });
 
@@ -163,23 +161,30 @@ describe("writes", () => {
   test.each([
     ["resolveReview", () => resolveReview(1001), "/api/admin/products/1001/resolve"],
     ["markDiscontinued", () => markDiscontinued(1001), "/api/admin/products/1001/deactivate"],
-    ["importInbox", () => importInbox("a b/c.csv"), "/api/admin/inbox/a%20b%2Fc.csv/import"],
-    ["discardInbox", () => discardInbox("a b/c.csv"), "/api/admin/inbox/a%20b%2Fc.csv/discard"],
-    ["retryFeedSync", () => retryFeedSync(), "/api/admin/feed-syncs"],
+    ["loadFeed", () => loadFeed(), "/api/admin/feed/file"],
+    ["checkFeed", () => checkFeed(), "/api/admin/feed/checks"],
   ] as const)("%s posts to the backend", async (_, write, path) => {
     fetch.mockResolvedValue(new Response(null, { status: 204 }));
     expect(await write()).toEqual({ ok: true, data: undefined });
     expect(backendCall()).toMatchObject({ url: `http://backend:8080${path}`, method: "POST" });
   });
 
-  test("previewInbox reads the preview of the encoded file name", async () => {
+  test("previewImport uploads the file to be previewed only", async () => {
     fetch.mockResolvedValue(json(200, { fileName: "a b.csv" }));
-    expect(await previewInbox("a b.csv")).toEqual({ ok: true, data: { fileName: "a b.csv" } });
-    expect(backendCall()).toMatchObject({ url: "http://backend:8080/api/admin/inbox/a%20b.csv/preview", method: "GET" });
+    expect(await previewImport(new File(["x"], "a b.csv"))).toEqual({ ok: true, data: { fileName: "a b.csv" } });
+    const call = backendCall();
+    expect(call).toMatchObject({ url: "http://backend:8080/api/admin/imports/preview", method: "POST" });
+    expect(((call.body as FormData).get("file") as File).name).toBe("a b.csv");
+  });
+
+  test("deleteFeed deletes the stored file", async () => {
+    fetch.mockResolvedValue(new Response(null, { status: 204 }));
+    expect(await deleteFeed()).toEqual({ ok: true, data: undefined });
+    expect(backendCall()).toMatchObject({ url: "http://backend:8080/api/admin/feed/file", method: "DELETE" });
   });
 
   test("a refused write is returned to the caller, not thrown", async () => {
     fetch.mockResolvedValue(json(409, { detail: "มีการดึงอยู่แล้ว" }));
-    expect(await retryFeedSync()).toEqual({ ok: false, status: 409, problem: { detail: "มีการดึงอยู่แล้ว" } });
+    expect(await loadFeed()).toEqual({ ok: false, status: 409, problem: { detail: "มีการดึงอยู่แล้ว" } });
   });
 });

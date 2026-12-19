@@ -1,53 +1,49 @@
 // @vitest-environment node
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   confirmRuleGroup,
-  discardInbox,
+  checkFeed,
+  deleteFeed,
   getImageTargets,
   importFile,
-  importInbox,
+  loadFeed,
   markDiscontinued,
   moveProduct,
   resolveReview,
-  retryFeedSync,
+  previewImport,
   uploadProductImage,
 } from "@/lib/api/admin";
 import type { Result } from "@/lib/api/http";
-import { importResult, imageTarget } from "@/test/fixtures";
+import { importPreview, importResult, imageTarget } from "@/test/fixtures";
 import {
   confirmRuleGroupAction,
   deactivateAction,
-  discardInboxAction,
+  checkFeedAction,
+  deleteFeedAction,
   importAction,
-  importInboxAction,
+  loadFeedAction,
   lookupImageTargetsAction,
   moveAction,
   resolveAction,
-  retryFeedAction,
+  previewImportAction,
   uploadImageAction,
 } from "./actions";
 
 vi.mock("@/lib/api/admin", () => ({
   confirmRuleGroup: vi.fn(),
-  discardInbox: vi.fn(),
+  checkFeed: vi.fn(),
+  deleteFeed: vi.fn(),
   getImageTargets: vi.fn(),
   importFile: vi.fn(),
-  importInbox: vi.fn(),
+  loadFeed: vi.fn(),
   markDiscontinued: vi.fn(),
   moveProduct: vi.fn(),
   resolveReview: vi.fn(),
-  retryFeedSync: vi.fn(),
+  previewImport: vi.fn(),
   uploadProductImage: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
-// Like the real one, redirect ends the action by throwing.
-vi.mock("next/navigation", () => ({
-  redirect: vi.fn((url: string) => {
-    throw new Error(`NEXT_REDIRECT ${url}`);
-  }),
-}));
 
 const okResult = <T>(data: T): Result<T> => ({ ok: true, data });
 const failed = (status: number, problem: { detail?: string; errors?: string[] } = {}): Result<never> => ({
@@ -65,12 +61,6 @@ function form(fields: Record<string, string | File>): FormData {
 }
 
 const csv = new File(["รหัสสินค้า\n1"], "drpong.csv", { type: "text/csv" });
-
-/** Where an action that ends in redirect sent the browser, decoded. */
-async function redirectedTo(run: Promise<unknown>): Promise<string> {
-  await expect(run).rejects.toThrow("NEXT_REDIRECT");
-  return decodeURIComponent(vi.mocked(redirect).mock.calls[0][0]);
-}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -188,56 +178,50 @@ describe("moveAction", () => {
   });
 });
 
-describe("inbox actions", () => {
-  test("importInboxAction imports the file and goes back to the inbox with the counts", async () => {
-    vi.mocked(importInbox).mockResolvedValue(
-      okResult(importResult({ insertedCount: 12, priceChangedCount: 3, notInLatestCount: 7, newTypeCount: 2 })),
-    );
-    const url = await redirectedTo(importInboxAction(null, form({ name: "drpong 17/11.csv" })));
-    expect(importInbox).toHaveBeenCalledWith("drpong 17/11.csv");
-    expect(url).toBe("/admin/inbox?done=นำเข้า drpong 17/11.csv แล้ว: ใหม่ 12, ราคาเปลี่ยน 3, ซ่อน 7, กลุ่มใหม่ 2");
-    expect(vi.mocked(redirect).mock.calls[0][0]).not.toContain(" ");
+describe("previewImportAction", () => {
+  const csv = new File(["x"], "drpong.csv", { type: "text/csv" });
+
+  test("returns what the import would change without reloading the page", async () => {
+    vi.mocked(previewImport).mockResolvedValue(okResult(importPreview({ rowCount: 5 })));
+    const data = new FormData();
+    data.set("file", csv);
+    expect(await previewImportAction(null, data)).toEqual({ ok: true, message: "", preview: importPreview({ rowCount: 5 }) });
+    expect(vi.mocked(previewImport).mock.calls[0][0].name).toBe("drpong.csv");
+    expect(refresh).not.toHaveBeenCalled();
   });
 
-  test("discardInboxAction discards the file and goes back to the inbox", async () => {
-    vi.mocked(discardInbox).mockResolvedValue(okResult(undefined));
-    const url = await redirectedTo(discardInboxAction(null, form({ name: "old.csv" })));
-    expect(discardInbox).toHaveBeenCalledWith("old.csv");
-    expect(url).toBe("/admin/inbox?done=ทิ้งไฟล์ old.csv แล้ว (ย้ายไป rejected/)");
+  test("passes on the file's row errors", async () => {
+    vi.mocked(previewImport).mockResolvedValue(failed(400, { detail: "ไฟล์ผิด", errors: ["แถว 2"] }));
+    const data = new FormData();
+    data.set("file", csv);
+    expect(await previewImportAction(null, data)).toEqual({ ok: false, message: "ไฟล์ผิด", errors: ["แถว 2"] });
   });
 
-  test.each([
-    ["importInboxAction", importInboxAction, importInbox],
-    ["discardInboxAction", discardInboxAction, discardInbox],
-  ] as const)("%s stays on the page and says why when the backend refuses", async (_, action, api) => {
-    vi.mocked(api).mockResolvedValue(failed(404, { detail: "ไม่พบไฟล์" }));
-    expect(await action(null, form({ name: "gone.csv" }))).toEqual({ ok: false, message: "ไม่พบไฟล์", errors: undefined });
-    expect(redirect).not.toHaveBeenCalled();
-  });
-
-  test.each([
-    ["importInboxAction", importInboxAction, importInbox],
-    ["discardInboxAction", discardInboxAction, discardInbox],
-  ] as const)("%s refuses a form without a file name", async (_, action, api) => {
-    await expect(action(null, form({}))).rejects.toThrow("ไม่มีชื่อไฟล์");
-    expect(api).not.toHaveBeenCalled();
+  test("asks for a file when none was chosen", async () => {
+    expect(await previewImportAction(null, new FormData())).toEqual({ ok: false, message: "กรุณาเลือกไฟล์ CSV" });
+    expect(previewImport).not.toHaveBeenCalled();
   });
 });
 
-describe("retryFeedAction", () => {
-  test("starts the look-up and reloads the page data", async () => {
-    vi.mocked(retryFeedSync).mockResolvedValue(okResult(undefined));
-    expect(await retryFeedAction()).toEqual({
-      ok: true,
-      message: "เริ่มดึงจากฟีดแล้ว ผลจะขึ้นในรายการด้านล่างเมื่อเสร็จ",
-    });
+describe("feed actions", () => {
+  test.each([
+    ["loadFeedAction", loadFeedAction, loadFeed, "เริ่มโหลดไฟล์ feed แล้ว"],
+    ["checkFeedAction", checkFeedAction, checkFeed, "เริ่มเช็คข้อมูลแล้ว ผลจะขึ้นด้านล่างเมื่อเสร็จ"],
+    ["deleteFeedAction", deleteFeedAction, deleteFeed, "ลบไฟล์ feed แล้ว"],
+  ] as const)("%s reloads the page data", async (_, action, api, message) => {
+    vi.mocked(api).mockResolvedValue(okResult(undefined));
+    expect(await action()).toEqual({ ok: true, message });
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  test("passes on why the look-up cannot start", async () => {
-    vi.mocked(retryFeedSync).mockResolvedValue(failed(409, { detail: "ยังไม่ได้ตั้งลิงก์ feed" }));
-    expect(await retryFeedAction()).toEqual({ ok: false, message: "ยังไม่ได้ตั้งลิงก์ feed", errors: undefined });
-    expect(refresh).not.toHaveBeenCalled();
+  test.each([
+    ["loadFeedAction", loadFeedAction, loadFeed],
+    ["checkFeedAction", checkFeedAction, checkFeed],
+    ["deleteFeedAction", deleteFeedAction, deleteFeed],
+  ] as const)("%s passes on why it was refused and shows the state that refused it", async (_, action, api) => {
+    vi.mocked(api).mockResolvedValue(failed(409, { detail: "มีงานรันอยู่" }));
+    expect(await action()).toEqual({ ok: false, message: "มีงานรันอยู่", errors: undefined });
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });
 

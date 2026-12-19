@@ -1,5 +1,6 @@
 package com.snapshop.controller;
 
+import com.snapshop.dto.response.ImportPreviewResponse;
 import com.snapshop.dto.response.ImportResultResponse;
 import com.snapshop.repository.ImportBatchRepository;
 import com.snapshop.service.ImportService;
@@ -21,6 +22,8 @@ import org.springframework.web.multipart.MultipartFile;
 @Validated
 public class AdminImportController {
 
+	private static final String CATEGORY = "[A-Z0-9_]{1,32}";
+
 	private final ImportService importService;
 	private final ImportBatchRepository batches;
 
@@ -31,10 +34,19 @@ public class AdminImportController {
 
 	@PostMapping
 	public ImportResultResponse importFile(@RequestPart("file") MultipartFile file,
-			@RequestParam(defaultValue = "DRPONG") @Pattern(regexp = "[A-Z0-9_]{1,32}") String category)
+			@RequestParam(defaultValue = "DRPONG") @Pattern(regexp = CATEGORY) String category)
 			throws IOException {
 		try (InputStream in = file.getInputStream()) {
 			return importService.importFile(category, file.getOriginalFilename(), in);
+		}
+	}
+
+	/** What importing the file would change; nothing is written and the file is not kept. */
+	@PostMapping("/preview")
+	public ImportPreviewResponse preview(@RequestPart("file") MultipartFile file,
+			@RequestParam(defaultValue = "DRPONG") @Pattern(regexp = CATEGORY) String category) throws IOException {
+		try (InputStream in = file.getInputStream()) {
+			return importService.preview(category, file.getOriginalFilename(), in);
 		}
 	}
 

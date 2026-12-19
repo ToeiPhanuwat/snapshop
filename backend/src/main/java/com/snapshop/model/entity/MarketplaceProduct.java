@@ -3,6 +3,7 @@ package com.snapshop.model.entity;
 import com.snapshop.exception.BusinessRuleException;
 import com.snapshop.model.enums.ActiveFlag;
 import com.snapshop.model.enums.DeactivationReason;
+import com.snapshop.model.enums.FeedNeed;
 import com.snapshop.model.enums.ProductStatus;
 import com.snapshop.model.enums.ShopType;
 import jakarta.persistence.Column;
@@ -94,6 +95,15 @@ public class MarketplaceProduct {
 	@Column(name = "feed_synced_at")
 	private Instant feedSyncedAt;
 
+	/** What this version still waits for from the feed; null when it waits for nothing. */
+	@Enumerated(EnumType.STRING)
+	@Column(name = "feed_need")
+	private FeedNeed feedNeed;
+
+	/** The feed file that was already searched without giving what this version waits for. */
+	@Column(name = "feed_missed_file_id")
+	private Long feedMissedFileId;
+
 	@Enumerated(EnumType.STRING)
 	@Column(name = "status", nullable = false)
 	private ProductStatus status;
@@ -161,7 +171,8 @@ public class MarketplaceProduct {
 			BigDecimal shopRating, String imageUrl) {
 	}
 
-	public void applyFeed(FeedExtras extras, Instant now) {
+	/** @param hasPrice the feed also had a price; without one, an item that needs it goes on waiting */
+	public void applyFeed(FeedExtras extras, boolean hasPrice, Instant now) {
 		this.shopType = extras.shopType();
 		this.listPrice = extras.listPrice();
 		this.stock = extras.stock();
@@ -171,6 +182,37 @@ public class MarketplaceProduct {
 			this.imageUrl = extras.imageUrl();
 		}
 		this.feedSyncedAt = now;
+		if (hasPrice || feedNeed != FeedNeed.PRICE) {
+			this.feedNeed = null;
+		}
+	}
+
+	/**
+	 * Takes the picture and shop type of the version this one replaces, so shoppers keep seeing them until the next
+	 * feed look-up. The feed's numbers (full price, stock, ratings) are left out: they would be shown as current.
+	 */
+	public void keepLookOf(MarketplaceProduct replaced) {
+		this.imageUrl = replaced.imageUrl;
+		this.shopType = replaced.shopType;
+	}
+
+	/** The latest import file leaves this for the feed to supply. */
+	public void needFeed(FeedNeed need) {
+		this.feedNeed = need;
+	}
+
+	/** The latest import file has a price in figures, so the feed must not replace it. */
+	public void priceGivenByFile() {
+		if (feedNeed == FeedNeed.PRICE) {
+			this.feedNeed = FeedNeed.EXTRAS;
+		}
+	}
+
+	/** The whole feed file was searched: if this version still waits, only another file can help. */
+	public void missedInFeed(long fileId) {
+		if (feedNeed != null) {
+			this.feedMissedFileId = fileId;
+		}
 	}
 
 	/** The file had no usable price; the feed's price makes an item that was waiting for it ready to show. */
@@ -319,6 +361,10 @@ public class MarketplaceProduct {
 
 	public BigDecimal getShopRating() {
 		return shopRating;
+	}
+
+	public FeedNeed getFeedNeed() {
+		return feedNeed;
 	}
 
 	public Instant getFeedSyncedAt() {

@@ -1,21 +1,21 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import {
+  checkFeed,
   confirmRuleGroup,
-  discardInbox,
+  deleteFeed,
   getImageTargets,
   importFile,
-  importInbox,
+  loadFeed,
   markDiscontinued,
   moveProduct,
+  previewImport,
   resolveReview,
-  retryFeedSync,
   uploadProductImage,
 } from "@/lib/api/admin";
 import type { Result } from "@/lib/api/http";
-import type { ImportResult, ProductImageTarget } from "@/types/api";
+import type { ImportPreview, ImportResult, ProductImageTarget } from "@/types/api";
 
 /** What an admin form shows after its action ran. */
 export type ActionState = {
@@ -23,6 +23,7 @@ export type ActionState = {
   message: string;
   errors?: string[];
   result?: ImportResult;
+  preview?: ImportPreview;
 } | null;
 
 function failure(result: Extract<Result<unknown>, { ok: false }>): ActionState {
@@ -37,10 +38,27 @@ function itemIdOf(formData: FormData): number {
   return itemId;
 }
 
-export async function importAction(_: ActionState, formData: FormData): Promise<ActionState> {
+function csvOf(formData: FormData): File | null {
   const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) {
-    return { ok: false, message: "กรุณาเลือกไฟล์ CSV" };
+  return file instanceof File && file.size > 0 ? file : null;
+}
+
+const NO_FILE: ActionState = { ok: false, message: "กรุณาเลือกไฟล์ CSV" };
+
+/** What importing the file would change; nothing is written. */
+export async function previewImportAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const file = csvOf(formData);
+  if (!file) {
+    return NO_FILE;
+  }
+  const result = await previewImport(file);
+  return result.ok ? { ok: true, message: "", preview: result.data } : failure(result);
+}
+
+export async function importAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const file = csvOf(formData);
+  if (!file) {
+    return NO_FILE;
   }
   const result = await importFile(file);
   if (!result.ok) {
@@ -96,45 +114,23 @@ export async function confirmRuleGroupAction(_: ActionState, formData: FormData)
   return { ok: true, message: `ยืนยัน ${code} แล้ว: รวม ${merge.length} กลุ่ม` };
 }
 
-function fileNameOf(formData: FormData): string {
-  const name = String(formData.get("name") ?? "");
-  if (!name) {
-    throw new Error("ไม่มีชื่อไฟล์");
-  }
-  return name;
-}
-
-/** Imports a file from the inbox, then goes back to the inbox list with the result. */
-export async function importInboxAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  const name = fileNameOf(formData);
-  const result = await importInbox(name);
-  if (!result.ok) {
-    return failure(result);
-  }
-  const r = result.data;
-  redirect(
-    `/admin/inbox?done=${encodeURIComponent(
-      `นำเข้า ${name} แล้ว: ใหม่ ${r.insertedCount}, ราคาเปลี่ยน ${r.priceChangedCount}, ซ่อน ${r.notInLatestCount}, กลุ่มใหม่ ${r.newTypeCount}`,
-    )}`,
-  );
-}
-
-export async function discardInboxAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  const name = fileNameOf(formData);
-  const result = await discardInbox(name);
-  if (!result.ok) {
-    return failure(result);
-  }
-  redirect(`/admin/inbox?done=${encodeURIComponent(`ทิ้งไฟล์ ${name} แล้ว (ย้ายไป rejected/)`)}`);
-}
-
-export async function retryFeedAction(): Promise<ActionState> {
-  const result = await retryFeedSync();
-  if (!result.ok) {
-    return failure(result);
-  }
+/** Reloads the page also after a refusal: it was refused because the state is no longer the one on the page. */
+async function feedJob(start: () => Promise<Result<void>>, started: string): Promise<ActionState> {
+  const result = await start();
   refresh();
-  return { ok: true, message: "เริ่มดึงจากฟีดแล้ว ผลจะขึ้นในรายการด้านล่างเมื่อเสร็จ" };
+  return result.ok ? { ok: true, message: started } : failure(result);
+}
+
+export async function loadFeedAction(): Promise<ActionState> {
+  return feedJob(loadFeed, "เริ่มโหลดไฟล์ feed แล้ว");
+}
+
+export async function checkFeedAction(): Promise<ActionState> {
+  return feedJob(checkFeed, "เริ่มเช็คข้อมูลแล้ว ผลจะขึ้นด้านล่างเมื่อเสร็จ");
+}
+
+export async function deleteFeedAction(): Promise<ActionState> {
+  return feedJob(deleteFeed, "ลบไฟล์ feed แล้ว");
 }
 
 /** Ids per backend call: keeps the query string far below the server's header limit and the backend's own cap. */

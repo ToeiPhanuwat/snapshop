@@ -3,18 +3,34 @@ package com.snapshop.service.feed;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.snapshop.config.FeedProperties;
+import com.snapshop.service.feed.FeedDownload.Outcome;
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
-import java.util.Set;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+/** Never talks to the real feed: every answer comes from a server inside the test. */
 class FeedClientTest {
 
+	static final String FEED = FeedReaderTest.HEADER + "t,11,7,129,79,5,4.5,4.8,Official shop,Non-Preferred shop,x\n";
+
+	@TempDir
+	Path dir;
+
 	HttpServer server;
+	final AtomicInteger requests = new AtomicInteger();
 
 	@AfterEach
 	void stop() {
@@ -24,108 +40,145 @@ class FeedClientTest {
 	}
 
 	@Test
-	void fetchesWantedItemsFromTheFeedUrl() throws IOException {
-		serve(200, null, FeedReaderTest.HEADER + "t,11,7,129,79,5,4.5,4.8,Official shop,Non-Preferred shop,https://cf/x\n");
+	void savesTheWholeFeed() throws IOException {
+		serve(200, null, FEED);
 
-		FeedResult result = client().fetch(Set.of(11L));
+		FeedDownload download = download("/feed");
 
-		assertThat(result.outcome()).isEqualTo(FeedResult.Outcome.DONE);
-		assertThat(result.found()).containsOnlyKeys(11L);
+		assertThat(download.outcome()).isEqualTo(Outcome.DONE);
+		assertThat(download.sizeBytes()).isEqualTo(FEED.getBytes(StandardCharsets.UTF_8).length);
+		assertThat(download.retryAt()).isNull();
+		assertThat(target()).hasContent(FEED);
 	}
 
 	@Test
 	void followsTheRedirectToWhereTheFeedFileReallyIs() throws IOException {
-		serve(200, null, FeedReaderTest.HEADER + "t,11,7,129,79,5,4.5,4.8,Official shop,Non-Preferred shop,https://cf/x\n");
+		serve(200, null, FEED);
 		server.createContext("/link", exchange -> {
 			exchange.getResponseHeaders().add("Location", "/feed?signature=abc");
 			exchange.sendResponseHeaders(302, -1);
 			exchange.close();
 		});
 
-		FeedResult result = new FeedClient(new FeedProperties(
-				"http://localhost:" + server.getAddress().getPort() + "/link", null, null)).fetch(Set.of(11L));
-
-		assertThat(result.message()).doesNotContain("302");
-		assertThat(result.outcome()).isEqualTo(FeedResult.Outcome.DONE);
-		assertThat(result.found()).containsOnlyKeys(11L);
+		assertThat(download("/link").outcome()).isEqualTo(Outcome.DONE);
+		assertThat(target()).hasContent(FEED);
 	}
 
 	@Test
-	void saysHowManyItemsWereFoundWhenTheFeedEndsEarly() throws IOException {
-		serve(200, null, FeedReaderTest.HEADER + "t,11,7,1,1,1,1,1,a,b,c\n");
-
-		FeedResult result = client().fetch(Set.of(11L, 99L));
-
-		assertThat(result.outcome()).isEqualTo(FeedResult.Outcome.DONE);
-		assertThat(result.found()).containsOnlyKeys(11L);
-		assertThat(result.message()).contains("1/2");
-	}
-
-	@Test
-	void reportsRateLimitWithRetryAfter() throws IOException {
+	void a429IsReportedWithTheTimeToWaitAndNeverRetried() throws IOException {
 		serve(429, "1800", "");
+		Instant before = Instant.now();
 
-		FeedResult result = client().fetch(Set.of(11L));
+		FeedDownload download = download("/feed");
 
-		assertThat(result.outcome()).isEqualTo(FeedResult.Outcome.RATE_LIMITED);
-		assertThat(result.message()).contains("1800");
-		assertThat(result.found()).isEmpty();
+		assertThat(download.outcome()).isEqualTo(Outcome.RATE_LIMITED);
+		assertThat(download.message()).contains("429");
+		assertThat(download.retryAt()).isBetween(before.plusSeconds(1800), Instant.now().plusSeconds(1800));
+		assertThat(requests).hasValue(1);
 	}
 
 	@Test
-	void reportsFailureForOtherStatusAndForNoUrl() throws IOException {
+	void anotherStatusIsAFailure() throws IOException {
 		serve(500, null, "");
 
-		assertThat(client().fetch(Set.of(11L)).outcome()).isEqualTo(FeedResult.Outcome.FAILED);
-		assertThat(new FeedClient(new FeedProperties("", null, null)).fetch(Set.of(11L)).outcome())
-				.isEqualTo(FeedResult.Outcome.FAILED);
+		FeedDownload download = download("/feed");
+
+		assertThat(download.outcome()).isEqualTo(Outcome.FAILED);
+		assertThat(download.message()).contains("500");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"<html><body>Please log in</body></html>\n", "<p>a,,b,,c</p>\n", "itemid,title\n1,x\n"})
+	void aPageThatIsNotTheFeedIsAFailure(String page) throws IOException {
+		serve(200, null, page);
+
+		FeedDownload download = download("/feed");
+
+		assertThat(download.outcome()).isEqualTo(Outcome.FAILED);
+		assertThat(download.message()).contains("ไม่ใช่ feed");
 	}
 
 	@Test
-	void reportsFailureWhenTheFeedCannotBeReached() throws IOException {
-		serve(200, null, "");
-		FeedClient unreachable = client();
+	void aConnectionThatBreaksHalfwayIsAFailure() throws Exception {
+		FeedDownload download = rawAnswer(0);
+
+		assertThat(download.outcome()).isEqualTo(Outcome.FAILED);
+		assertThat(download.message()).contains("โหลด feed ไม่ได้");
+	}
+
+	@Test
+	void aConnectionThatGoesSilentIsGivenUp() throws Exception {
+		Instant before = Instant.now();
+
+		FeedDownload download = rawAnswer(8000);
+
+		assertThat(download.outcome()).isEqualTo(Outcome.FAILED);
+		assertThat(Duration.between(before, Instant.now())).isLessThan(Duration.ofSeconds(6));
+	}
+
+	@Test
+	void anUnreachableFeedIsAFailure() throws IOException {
+		serve(200, null, FEED);
+		int port = server.getAddress().getPort();
 		server.stop(0);
 
-		FeedResult result = unreachable.fetch(Set.of(11L));
+		FeedDownload download = client("http://localhost:" + port + "/feed").download(target());
 
-		assertThat(result.outcome()).isEqualTo(FeedResult.Outcome.FAILED);
-		assertThat(result.message()).contains("เชื่อมต่อฟีดไม่ได้");
+		assertThat(download.outcome()).isEqualTo(Outcome.FAILED);
+		assertThat(download.message()).contains("โหลด feed ไม่ได้");
 	}
 
-	@Test
-	void keepsTheInterruptFlagWhenTheThreadIsInterrupted() throws IOException {
-		serve(200, null, FeedReaderTest.HEADER);
-		Thread.currentThread().interrupt();
-		try {
-			FeedResult result = client().fetch(Set.of(11L));
-
-			assertThat(result.outcome()).isEqualTo(FeedResult.Outcome.FAILED);
-			assertThat(Thread.currentThread().isInterrupted()).isTrue();
-		} finally {
-			Thread.interrupted();
+	/** Promises 1000 bytes, sends the start of a feed, stays silent for {@code silentMs} and hangs up. */
+	private FeedDownload rawAnswer(long silentMs) throws Exception {
+		try (ServerSocket socket = new ServerSocket(0)) {
+			Thread answering = Thread.ofVirtual().start(() -> {
+				try (Socket s = socket.accept()) {
+					s.getInputStream().read(new byte[4096]);
+					s.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n" + FEED)
+							.getBytes(StandardCharsets.UTF_8));
+					s.getOutputStream().flush();
+					Thread.sleep(silentMs);
+				} catch (IOException | InterruptedException e) {
+					// the client hung up first, or the test is over
+				}
+			});
+			try {
+				return client("http://localhost:" + socket.getLocalPort() + "/feed").download(target());
+			} finally {
+				answering.interrupt();
+			}
 		}
 	}
 
-	private FeedClient client() {
-		return new FeedClient(new FeedProperties("http://localhost:" + server.getAddress().getPort() + "/feed",
-				Duration.ofSeconds(2), Duration.ofSeconds(5)));
+	private Path target() {
+		return dir.resolve("feed-1.csv.part");
+	}
+
+	private FeedDownload download(String path) {
+		return client("http://localhost:" + server.getAddress().getPort() + path).download(target());
+	}
+
+	private static FeedClient client(String url) {
+		return new FeedClient(new FeedProperties(url, null, null, Duration.ofSeconds(2), Duration.ofSeconds(1)));
 	}
 
 	private void serve(int status, String retryAfter, String body) throws IOException {
 		server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
-		server.createContext("/feed", exchange -> {
-			byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-			if (retryAfter != null) {
-				exchange.getResponseHeaders().add("Retry-After", retryAfter);
-			}
-			exchange.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
-			if (bytes.length > 0) {
-				exchange.getResponseBody().write(bytes);
-			}
-			exchange.close();
-		});
+		server.createContext("/feed", exchange -> answer(exchange, status, retryAfter, body));
 		server.start();
+	}
+
+	private void answer(HttpExchange exchange, int status, String retryAfter, String body) throws IOException {
+		requests.incrementAndGet();
+		byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+		if (retryAfter != null) {
+			exchange.getResponseHeaders().add("Retry-After", retryAfter);
+		}
+		exchange.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
+		if (bytes.length > 0) {
+			exchange.getResponseBody().write(bytes);
+		}
+		exchange.close();
 	}
 
 }

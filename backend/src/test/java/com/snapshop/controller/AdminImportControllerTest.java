@@ -2,6 +2,7 @@ package com.snapshop.controller;
 
 import static com.snapshop.TestCsv.csv;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -125,6 +126,53 @@ class AdminImportControllerTest {
 	}
 
 	@Test
+	void previewOfRealFileChangesNothingAndMatchesTheRealImport() throws Exception {
+		preview(TestCsv.fixture())
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.fileName").value("drpong_new_grouped_20261117.csv"))
+				.andExpect(jsonPath("$.rowCount").value(431))
+				.andExpect(jsonPath("$.insertedCount").value(431))
+				.andExpect(jsonPath("$.newTypeCount").value(205))
+				.andExpect(jsonPath("$.newTypes.length()").value(205))
+				.andExpect(jsonPath("$.newRuleTypes.length()").value(16))
+				.andExpect(jsonPath("$.toReview.length()").value(45))
+				.andExpect(jsonPath("$.ruleReviewCount").value(45))
+				.andExpect(jsonPath("$.autoPassedCount").value(51))
+				.andExpect(jsonPath("$.feedItemCount").value(431));
+		assertThat(count("SELECT count(*) FROM marketplace_product") + count("SELECT count(*) FROM import_batch"))
+				.isZero();
+
+		upload(TestCsv.fixture())
+				.andExpect(jsonPath("$.insertedCount").value(431))
+				.andExpect(jsonPath("$.newTypeCount").value(205));
+	}
+
+	@Test
+	void previewOfNextRoundListsPriceChangesHiddenItemsAndFeedLookups() throws Exception {
+		upload(csv().item(1, "100", "E001", "Serum").item(2, "120", "E001", "Serum").item(3, "50", "U001", "Cream")
+				.file()).andExpect(status().isOk());
+
+		preview(csv().item(1, "90", "E001", "Serum").item(2, "1.0พัน", "E001", "Serum").item(4, "70", "U009", "Toner")
+				.file())
+				.andExpect(jsonPath("$.priceChangedCount").value(1))
+				.andExpect(jsonPath("$.priceChanges[0].itemId").value(1))
+				.andExpect(jsonPath("$.priceChanges[0].name").value("Dr.PONG Serum"))
+				.andExpect(jsonPath("$.priceChanges[0].oldPrice").value(100))
+				.andExpect(jsonPath("$.priceChanges[0].newPrice").value(90))
+				.andExpect(jsonPath("$.toHide[*].itemId", contains(3)))
+				.andExpect(jsonPath("$.toReview.length()").value(0))
+				.andExpect(jsonPath("$.feedItemCount").value(3))
+				.andExpect(jsonPath("$.newTypes", contains("Toner")));
+	}
+
+	@Test
+	void previewOfAnInvalidFileListsItsRowErrors() throws Exception {
+		preview(csv().item(1, "100", "", "Serum").file())
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors", hasItem("แถว 2: รหัสกลุ่มว่าง")));
+	}
+
+	@Test
 	void rejectsInvalidFileWithReasonsAndStoresNothing() throws Exception {
 		upload(csv().item(1, "100", "", "Serum").file())
 				.andExpect(status().isBadRequest())
@@ -136,12 +184,19 @@ class AdminImportControllerTest {
 	@Test
 	void requiresAdminLogin() throws Exception {
 		mvc.perform(multipart("/api/admin/imports").file(TestCsv.fixture())).andExpect(status().isUnauthorized());
+		mvc.perform(multipart("/api/admin/imports/preview").file(TestCsv.fixture()))
+				.andExpect(status().isUnauthorized());
 		mvc.perform(multipart("/api/admin/imports").file(TestCsv.fixture()).with(httpBasic("test-admin", "wrong")))
 				.andExpect(status().isUnauthorized());
 	}
 
 	private ResultActions upload(MockMultipartFile file) throws Exception {
 		return mvc.perform(multipart("/api/admin/imports").file(file).with(httpBasic("test-admin", "test-admin-password")));
+	}
+
+	private ResultActions preview(MockMultipartFile file) throws Exception {
+		return mvc.perform(multipart("/api/admin/imports/preview").file(file)
+				.with(httpBasic("test-admin", "test-admin-password")));
 	}
 
 	private Map<String, Long> statusCounts() {

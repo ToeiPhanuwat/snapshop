@@ -1,6 +1,7 @@
 // Sample backend data for component tests: each builder returns a valid value and takes the fields a test cares about.
 import type {
   AdminProduct,
+  FeedState,
   FeedSyncRun,
   ImportPreview,
   ImportResult,
@@ -19,6 +20,23 @@ export function feedRun(fields: Partial<FeedSyncRun> = {}): FeedSyncRun {
     foundCount: 8,
     outcome: "DONE",
     message: null,
+    ...fields,
+  };
+}
+
+/** No file, nothing running and nothing refused; a test sets what it is about. */
+export function feedState(fields: Partial<FeedState> = {}): FeedState {
+  return {
+    file: null,
+    retryAt: null,
+    running: null,
+    waitingCount: 0,
+    checkableCount: 0,
+    loadRefusal: null,
+    checkRefusal: null,
+    deleteRefusal: null,
+    lastLoad: null,
+    checks: [],
     ...fields,
   };
 }
