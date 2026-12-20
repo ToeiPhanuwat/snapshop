@@ -5,8 +5,8 @@ import { useEffect, useRef, type FormEvent } from "react";
 import { Brand } from "@/components/ui/Brand";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { onFiltersReset } from "@/lib/filterReset";
-import { filtersHref, MAX_SEARCH, OFFER_CHOICES, SORT_CHOICES, sortChoice, sortFrom, type HomeFilters } from "@/lib/homeFilters";
-import { MOCK_CATEGORIES } from "@/lib/mockCategories";
+import { brandsIn, filtersHref, MAX_SEARCH, OFFER_CHOICES, SORT_CHOICES, sortChoice, sortFrom, type HomeFilters } from "@/lib/homeFilters";
+import type { Category } from "@/types/api";
 import { useFilterNavigation } from "./useFilterNavigation";
 
 const TYPING_PAUSE_MS = 300;
@@ -23,9 +23,23 @@ function pill(active: boolean): string {
   return `cursor-pointer whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs transition-all disabled:cursor-default ${look}`;
 }
 
-/** The home page's header: name, search, dropdowns and category buttons. `total` is null while loading. */
-export function HomeHeader({ filters, total }: { filters: HomeFilters; total: number | null }) {
+const pillRow = "flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:none]";
+
+/**
+ * The home page's header: name, search, dropdowns, and the category buttons with the brands of the chosen category
+ * below them. `total` is null while loading.
+ */
+export function HomeHeader({
+  categories,
+  filters,
+  total,
+}: {
+  categories: Category[];
+  filters: HomeFilters;
+  total: number | null;
+}) {
   const { shown, pending, show } = useFilterNavigation(filters);
+  const brands = brandsIn(categories, shown.category);
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -95,6 +109,7 @@ export function HomeHeader({ filters, total }: { filters: HomeFilters; total: nu
             />
           </div>
           {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
+          {filters.brand ? <input type="hidden" name="brand" value={filters.brand} /> : null}
           <div className="flex gap-2">
             <div className="relative flex-1 sm:flex-initial">
               <select
@@ -134,17 +149,17 @@ export function HomeHeader({ filters, total }: { filters: HomeFilters; total: nu
           </div>
         </form>
         <div className="order-4 flex min-w-0 basis-full items-center justify-between gap-4 border-t border-slate-800/80 pt-3 light:border-slate-200">
-          <div className="flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-            {["", ...MOCK_CATEGORIES].map((category) => (
+          <div className={pillRow}>
+            {[{ code: "", name: "ทุกหมวดหมู่" }, ...categories].map(({ code, name }) => (
               <button
-                key={category}
+                key={code}
                 type="button"
-                aria-pressed={shown.category === category}
+                aria-pressed={shown.category === code}
                 disabled={pending}
-                onClick={() => go({ category })}
-                className={pill(shown.category === category)}
+                onClick={() => go({ category: code, brand: "" })}
+                className={pill(shown.category === code)}
               >
-                {category || "ทุกหมวดหมู่"}
+                {name}
               </button>
             ))}
           </div>
@@ -154,6 +169,22 @@ export function HomeHeader({ filters, total }: { filters: HomeFilters; total: nu
             </span>
           )}
         </div>
+        {brands.length === 0 ? null : (
+          <div role="group" aria-label="แบรนด์" className={`order-5 basis-full ${pillRow}`}>
+            {[{ code: "", name: "ทุกแบรนด์" }, ...brands].map(({ code, name }) => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={shown.brand === code}
+                disabled={pending}
+                onClick={() => go({ brand: code })}
+                className={pill(shown.brand === code)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </header>
   );

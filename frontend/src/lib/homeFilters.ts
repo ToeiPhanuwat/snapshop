@@ -1,14 +1,15 @@
-// The home page's filters. They live in the address (?q=&category=&offers=&sort=&page=), so a filtered list can be
-// bookmarked. Dropdowns, categories and reset add to the browser history (Back undoes them); typing does not. This is the one place that reads, writes and translates them.
+// The home page's filters. They live in the address (?q=&category=&brand=&offers=&sort=&page=), so a filtered list can be
+// bookmarked. Dropdowns, categories, brands and reset add to the browser history (Back undoes them); typing does not. This is the one place that reads, writes and translates them.
 
-import type { TypeSort } from "@/types/api";
-import { MOCK_CATEGORIES, PRODUCT_CATEGORY, PRODUCT_CATEGORY_NAMES } from "./mockCategories";
+import type { Category, Keyword, TypeSort } from "@/types/api";
 import { pageIndex } from "./paging";
 
 export interface HomeFilters {
   q: string;
-  /** Empty = every category. */
+  /** Code of a shop category; empty = every category. */
   category: string;
+  /** Code of a brand (the backend's search keyword); empty = every brand. */
+  brand: string;
   /** 0 = any number of offers. */
   minOffers: number;
   sort: TypeSort;
@@ -16,7 +17,7 @@ export interface HomeFilters {
   page: number;
 }
 
-export const NO_FILTERS: HomeFilters = { q: "", category: "", minOffers: 0, sort: "RECOMMENDED", page: 0 };
+export const NO_FILTERS: HomeFilters = { q: "", category: "", brand: "", minOffers: 0, sort: "RECOMMENDED", page: 0 };
 
 export const OFFER_CHOICES = [1, 2, 3];
 
@@ -38,13 +39,21 @@ export function sortFrom(value: string): TypeSort {
   return SORT_CHOICES.find((choice) => choice.value === value)?.sort ?? "RECOMMENDED";
 }
 
-export function parseFilters(params: Record<string, string | string[] | undefined>): HomeFilters {
+/** The brands to choose from in a category; without a category, all of them. */
+export function brandsIn(categories: Category[], category: string): Keyword[] {
+  return categories.filter((c) => !category || c.code === category).flatMap((c) => c.keywords);
+}
+
+/** Reads the address; a category or brand the site does not have counts as not chosen. */
+export function parseFilters(params: Record<string, string | string[] | undefined>, categories: Category[]): HomeFilters {
   const text = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : "");
-  const category = text("category");
+  const category = categories.some((c) => c.code === text("category")) ? text("category") : "";
+  const brand = brandsIn(categories, category).some((b) => b.code === text("brand")) ? text("brand") : "";
   const offers = Number(text("offers"));
   return {
     q: text("q").slice(0, MAX_SEARCH),
-    category: (MOCK_CATEGORIES as readonly string[]).includes(category) ? category : "",
+    category,
+    brand,
     minOffers: OFFER_CHOICES.includes(offers) ? offers : 0,
     sort: sortFrom(text("sort")),
     page: pageIndex(params.page),
@@ -56,6 +65,7 @@ export function filterParams(filters: HomeFilters): Record<string, string | unde
   return {
     q: filters.q || undefined,
     category: filters.category || undefined,
+    brand: filters.brand || undefined,
     offers: filters.minOffers ? String(filters.minOffers) : undefined,
     sort: sortChoice(filters.sort) || undefined,
   };
@@ -71,15 +81,15 @@ export function filtersHref(filters: HomeFilters): string {
   return text ? `/?${text}` : "/";
 }
 
-/**
- * What to ask the backend, or null when nothing can match. The backend knows no categories yet (they are mock
- * data): every product is in {@link PRODUCT_CATEGORY}, and searching for that category's whole name finds them all.
- */
-export function backendSearch(filters: HomeFilters): Omit<HomeFilters, "category"> | null {
-  const { category, ...search } = filters;
-  if (category && category !== PRODUCT_CATEGORY) {
-    return null;
-  }
+/** "สกินแคร์และความงาม" is also found by "สกินแคร์" and by "ความงาม". */
+function isNameOf(category: Category, q: string): boolean {
+  return [category.name, ...category.name.split("และ")].includes(q);
+}
+
+/** What to ask the backend. Searching for exactly a category's name asks for the whole category, not for the words. */
+export function backendSearch(filters: HomeFilters, categories: Category[]) {
+  const { brand, ...search } = filters;
   const q = search.q.trim();
-  return { ...search, q: PRODUCT_CATEGORY_NAMES.includes(q) ? "" : q };
+  const named = categories.find((c) => isNameOf(c, q) && (!search.category || c.code === search.category));
+  return named ? { ...search, q: "", category: named.code, keyword: brand } : { ...search, q, keyword: brand };
 }

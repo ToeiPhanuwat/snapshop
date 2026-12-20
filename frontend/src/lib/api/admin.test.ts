@@ -11,6 +11,7 @@ import {
   getFeedState,
   getImageTargets,
   getKeywords,
+  getMissingImages,
   getRecentImports,
   getRuleGroups,
   importFile,
@@ -90,6 +91,7 @@ describe("reads", () => {
     ["getRecentImports", getRecentImports, "/api/admin/imports"],
     ["getFeedState", getFeedState, "/api/admin/feed"],
     ["getKeywords", getKeywords, "/api/admin/keywords"],
+    ["getMissingImages", getMissingImages, "/api/admin/missing-images"],
     ["getRuleGroups", getRuleGroups, "/api/admin/rule-groups"],
   ] as const)("%s returns what the backend lists", async (_, read, path) => {
     fetch.mockResolvedValue(json(200, [{ id: 1 }]));

@@ -6,6 +6,7 @@ import type {
   FeedSyncRun,
   ImportPreview,
   ImportResult,
+  MissingImages,
   Product,
   ProductImageTarget,
   RuleGroupReview,
@@ -23,6 +24,11 @@ export const CATEGORIES: Category[] = [
   },
   { code: "GADGET", name: "แก็ดเจ็ตและไอที", keywords: [{ code: "IPHONE", name: "iPhone" }] },
   { code: "HOME", name: "ของใช้ในบ้าน", keywords: [] },
+];
+
+export const MISSING_IMAGES: MissingImages[] = [
+  { code: "DRPONG", name: "Dr. PONG", totalCount: 1245, missingItemIds: ["41980403989", "54019453575"] },
+  { code: "EUCERIN", name: "Eucerin", totalCount: 3, missingItemIds: ["55"] },
 ];
 
 export function feedRun(fields: Partial<FeedSyncRun> = {}): FeedSyncRun {

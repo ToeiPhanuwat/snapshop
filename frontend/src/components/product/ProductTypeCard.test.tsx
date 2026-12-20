@@ -6,6 +6,7 @@ import { ProductTypeCard } from "./ProductTypeCard";
 const type: ProductTypeSummary = {
   code: "PT000003",
   name: "Sunscreen 30ml",
+  categoryName: "สกินแคร์และความงาม",
   offerCount: 4,
   minPrice: 299,
   maxPrice: 399,
@@ -24,7 +25,7 @@ function expectShopLink(element: HTMLElement) {
 
 describe("ProductTypeCard", () => {
   test("shows the name, category, starting price and the shop its picture comes from", () => {
-    const { container } = render(<ProductTypeCard type={type} category="สกินแคร์และความงาม" />);
+    const { container } = render(<ProductTypeCard type={type} />);
     expect(screen.getByRole("heading", { name: "Sunscreen 30ml" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Sunscreen 30ml" })).toHaveAttribute("src", "https://cf.shopee.co.th/file/a.jpg");
     expect(container).toHaveTextContent("สกินแคร์และความงาม");
@@ -34,7 +35,7 @@ describe("ProductTypeCard", () => {
   });
 
   test("shades only the bottom 30% of the picture, softer in the light theme", () => {
-    render(<ProductTypeCard type={type} category="c" />);
+    render(<ProductTypeCard type={type} />);
     const shade = screen.getByTestId("picture-shade");
     expect(shade).toHaveClass("via-transparent", "via-30%", "from-slate-900");
     expect(shade).toHaveClass("light:from-white/80");
@@ -42,12 +43,12 @@ describe("ProductTypeCard", () => {
   });
 
   test("goes to the shop when the picture is clicked", () => {
-    render(<ProductTypeCard type={type} category="c" />);
+    render(<ProductTypeCard type={type} />);
     expectShopLink(pictureLink());
   });
 
   test("with several offers, both the badge and the button open the comparison", () => {
-    const { container } = render(<ProductTypeCard type={type} category="c" />);
+    const { container } = render(<ProductTypeCard type={type} />);
     expect(link("4 ข้อเสนอ")).toHaveAttribute("href", "/types/PT000003");
     expect(link("เช็ค 4 ข้อเสนอ")).toHaveAttribute("href", "/types/PT000003");
     expect(container).toHaveTextContent("พร้อมเปรียบเทียบ");
@@ -55,12 +56,12 @@ describe("ProductTypeCard", () => {
   });
 
   test("two offers are already enough to compare", () => {
-    render(<ProductTypeCard type={{ ...type, offerCount: 2 }} category="c" />);
+    render(<ProductTypeCard type={{ ...type, offerCount: 2 }} />);
     expect(link("เช็ค 2 ข้อเสนอ")).toHaveAttribute("href", "/types/PT000003");
   });
 
   test("with one offer there is nothing to compare: the badge and the button go to the shop", () => {
-    const { container } = render(<ProductTypeCard type={{ ...type, offerCount: 1 }} category="c" />);
+    const { container } = render(<ProductTypeCard type={{ ...type, offerCount: 1 }} />);
     expectShopLink(link("1 ข้อเสนอ"));
     expectShopLink(link("ไปที่ร้าน"));
     expect(container).not.toHaveTextContent("พร้อมเปรียบเทียบ");
@@ -68,7 +69,7 @@ describe("ProductTypeCard", () => {
   });
 
   test("without a picture it names no shop but can still be clicked", () => {
-    const { container } = render(<ProductTypeCard type={{ ...type, image: null }} category="c" />);
+    const { container } = render(<ProductTypeCard type={{ ...type, image: null }} />);
     expect(screen.getByText("ยังไม่มีรูป")).toBeInTheDocument();
     expect(container).not.toHaveTextContent("drpong official");
     expectShopLink(pictureLink());

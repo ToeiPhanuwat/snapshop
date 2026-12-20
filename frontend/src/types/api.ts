@@ -28,6 +28,8 @@ export interface Category {
 export interface ProductTypeSummary {
   code: string;
   name: string;
+  /** The shop category it is found under. */
+  categoryName: string;
   offerCount: number;
   minPrice: number;
   maxPrice: number;
@@ -76,7 +78,15 @@ export interface ProductImageTarget {
   uploadedImageUrl: string | null;
 }
 
-export interface ProductTypeDetail extends ProductTypeSummary {
+/** Which items of one search keyword have no picture at all, of those that are or can get on the user site. */
+export interface MissingImages {
+  code: string;
+  name: string;
+  totalCount: number;
+  missingItemIds: string[];
+}
+
+export interface ProductTypeDetail extends Omit<ProductTypeSummary, "categoryName"> {
   offers: Product[];
 }
 

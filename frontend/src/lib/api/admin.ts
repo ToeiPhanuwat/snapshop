@@ -10,6 +10,7 @@ import type {
   ImportPreview,
   ImportResult,
   Keyword,
+  MissingImages,
   Page,
   ProductImageTarget,
   ProductStatus,
@@ -137,6 +138,11 @@ export async function getImageTargets(itemIds: number[]): Promise<ProductImageTa
     return [];
   }
   return adminGet("/api/admin/product-images?" + itemIds.map((id) => `itemIds=${id}`).join("&"));
+}
+
+/** Items without any picture, per search keyword. */
+export function getMissingImages(): Promise<MissingImages[]> {
+  return adminGet("/api/admin/missing-images");
 }
 
 /** 404 = no such item, 400 = not a JPG/PNG/WEBP or too large; both are shown to the admin. */

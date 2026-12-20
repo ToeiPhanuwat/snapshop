@@ -6,6 +6,7 @@ test.use({ httpCredentials: adminLogin() });
 // Runs first (project "seed"): every other test reads the data this import writes.
 test("the admin previews the sample file, imports it and sees what changed", async ({ page }) => {
   await page.goto("/admin/import");
+  await page.getByRole("combobox", { name: "คำค้นของไฟล์นี้" }).selectOption("Dr. PONG");
   await page.getByLabel(/ไฟล์ CSV/).setInputFiles(sampleFile);
   await page.getByRole("button", { name: "ดูพรีวิว" }).click();
   await expect(page.getByText("รอเช็คกับ feed").locator("+ dd")).toHaveText("15");
@@ -41,6 +42,7 @@ test("the admin previews the sample file, imports it and sees what changed", asy
 
 test("previewing the same file again shows that nothing would change, and cancelling leaves it at that", async ({ page }) => {
   await page.goto("/admin/import");
+  await page.getByRole("combobox", { name: "คำค้นของไฟล์นี้" }).selectOption("Dr. PONG");
   await page.getByLabel(/ไฟล์ CSV/).setInputFiles(sampleFile);
   await page.getByRole("button", { name: "ดูพรีวิว" }).click();
   await expect(page.getByText("ราคาเท่าเดิม").locator("+ dd")).toHaveText("15");
