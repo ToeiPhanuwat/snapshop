@@ -18,7 +18,10 @@
 | รหัสกลุ่ม | รหัสที่ระบบสร้าง เช่น `PT000001` ไม่เปลี่ยนตลอดอายุกลุ่ม | `product_type_code` |
 | ป้ายกลุ่มในไฟล์ | รหัสกลุ่มในไฟล์ (E001 ของกลุ่ม E, R001 ของกลุ่ม R) ใช้บอกว่าแถวไหนอยู่ด้วยกัน**เฉพาะในไฟล์นั้น** ระบบไม่เก็บ | `ImportRow.fileGroupLabel`, `RuleGroup.label` |
 | ชื่อกลุ่ม normalize | ชื่อกลุ่มที่ตัวพิมพ์เล็ก ตัดเครื่องหมายและช่องว่างซ้ำ ใช้จับคู่กลุ่มเดิม | `type_name_norm` |
-| หมวด | ชุดสินค้าจากคำค้นเดียว เช่น `DRPONG` | `category_code` |
+| คำค้น | คำที่ใช้ดึงสินค้าจาก Shopee หนึ่งคำ เช่น `DRPONG` หนึ่งไฟล์นำเข้ามีคำค้นเดียว; ฝั่ง user และหน้า export เรียกว่า "แบรนด์" | `search_keyword`, `product_type.category_code`, `?brand=` |
+| หมวดใหญ่ | หมวดบนเว็บที่รวมหลายคำค้น เช่น สกินแคร์และความงาม → Dr. PONG, Eucerin | `shop_category`, `CategoryResponse`, `?category=` |
+| ข้าม (ตอนนำเข้า) | สินค้าที่อยู่กับคำค้นอื่นแล้ว จึงไม่นำเข้าซ้ำ อยู่กับคำค้นที่นำเข้ามาก่อน | `KeywordRepository.findOtherOwners`, `ImportPreviewResponse.skipped` |
+| ไม่มีรูป | ไม่มีทั้งรูปจาก feed และรูปที่อัปโหลด นับเฉพาะรายการที่ขึ้นเว็บหรือยังขึ้นได้ | `ProductImageRepository.findMissing` |
 | รอบนำเข้า | การนำเข้าไฟล์หนึ่งครั้ง | `import_batch` |
 | ชื่อส่วนหน้า / ชื่อหลัก | ข้อความก่อน "Dr." / ตั้งแต่ "Dr." ไป มาจากคอลัมน์ `namePrefix` / `ชื่อสินค้า` ของไฟล์; ชื่อเต็มที่แสดง = ส่วนหน้า + ช่องว่าง + ชื่อหลัก | `name_prefix`, `name_core`, `ProductName.raw()` |
 | ประเภทร้าน | Mall / ร้านแนะนำ / ทั่วไป — มาจาก feed: Official shop = Mall, ไม่ใช่แต่ Preferred shop = ร้านแนะนำ, นอกนั้นทั่วไป | `ShopType` = `MALL`, `PREFERRED`, `REGULAR` |
