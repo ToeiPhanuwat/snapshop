@@ -70,9 +70,13 @@ test("the way back from a comparison keeps the list as it was filtered and scrol
   await page.goto("/?offers=2");
   const link = compareLink(page, SERUM);
   await link.scrollIntoViewIfNeeded();
-  const scrolled = await page.evaluate(() => window.scrollY);
-  expect(scrolled).toBeGreaterThan(0);
+  // Read at the click itself: Playwright may first scroll the link out from under the sticky header.
+  await page.evaluate(() =>
+    document.addEventListener("click", () => sessionStorage.setItem("clickedAt", String(window.scrollY)), true),
+  );
   await link.click();
+  const scrolled = Number(await page.evaluate(() => sessionStorage.getItem("clickedAt")));
+  expect(scrolled).toBeGreaterThan(0);
   await expect(offerCards(page)).toHaveCount(2);
 
   await page.getByRole("link", { name: "กลับไปสินค้าทั้งหมด" }).click();
