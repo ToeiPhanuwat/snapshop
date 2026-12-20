@@ -125,6 +125,20 @@ class SearchKeywordApiTest {
 	}
 
 	@Test
+	void anItemCannotMoveToAGroupOfAnotherKeywordWhereTheNextImportsWouldHideIt() throws Exception {
+		add("EUCERIN", "Eucerin", "BEAUTY");
+		upload("DRPONG", csv().item(1, "100", "E001", "Serum"));
+		upload("EUCERIN", csv().item(2, "200", "E001", "Lotion").item(3, "300", "E002", "Cream"));
+
+		move(2, "Serum").andExpect(status().isConflict())
+				.andExpect(jsonPath("$.detail").value("ย้ายข้ามคำค้นไม่ได้ เลือกกลุ่มที่อยู่ในคำค้นเดียวกับสินค้า"));
+		assertThat(typeNameOf(2)).isEqualTo("Lotion");
+
+		move(2, "Cream").andExpect(status().isOk());
+		assertThat(typeNameOf(2)).isEqualTo("Cream");
+	}
+
+	@Test
 	void anImportNeedsAKnownKeyword() throws Exception {
 		TestCsv file = csv().item(1, "100", "E001", "Serum");
 		upload("NOPE", file).andExpect(status().isBadRequest())
@@ -186,6 +200,19 @@ class SearchKeywordApiTest {
 				.andExpect(jsonPath("$[1].totalCount").value(0))
 				.andExpect(jsonPath("$[1].missingItemIds", empty()));
 		mvc.perform(get("/api/admin/missing-images")).andExpect(status().isUnauthorized());
+	}
+
+	private ResultActions move(long itemId, String typeName) throws Exception {
+		String code = jdbc.sql("SELECT product_type_code FROM product_type WHERE type_name = ?").param(typeName)
+				.query(String.class).single();
+		return mvc.perform(post("/api/admin/products/{itemId}/move", itemId).with(ADMIN)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"productTypeCode\": \"" + code + "\"}"));
+	}
+
+	private String typeNameOf(long itemId) {
+		return jdbc.sql("""
+				SELECT t.type_name FROM marketplace_product p JOIN product_type t USING (product_type_id)
+				WHERE p.item_id = ?""").param(itemId).query(String.class).single();
 	}
 
 	private void setStatus(long itemId, String status) {

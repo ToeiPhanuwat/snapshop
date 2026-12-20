@@ -50,13 +50,19 @@ public class AdminProductService {
 		return reload(itemId);
 	}
 
-	/** Moves every version of the item, so its price history stays with it. */
+	/**
+	 * Moves every version of the item, so its price history stays with it. Only within the item's search keyword: an
+	 * import of either keyword would otherwise skip or hide the item.
+	 */
 	public AdminProductResponse move(long itemId, String productTypeCode) {
-		current(itemId);
+		ProductType from = types.findById(current(itemId).getProductTypeId()).orElseThrow();
 		ProductType target = types.findByCode(productTypeCode)
 				.orElseThrow(() -> new NotFoundException("ไม่พบกลุ่มสินค้า " + productTypeCode));
 		if (target.getKind() != TypeKind.NAME) {
 			throw new BusinessRuleException("ย้ายเข้ากลุ่ม R ไม่ได้ ใช้หน้า REVIEW กลุ่ม R เพื่อรวมกลุ่ม");
+		}
+		if (!target.getCategoryCode().equals(from.getCategoryCode())) {
+			throw new BusinessRuleException("ย้ายข้ามคำค้นไม่ได้ เลือกกลุ่มที่อยู่ในคำค้นเดียวกับสินค้า");
 		}
 		products.findByItemIdOrderByIdDesc(itemId).forEach(p -> p.moveTo(target.getId()));
 		return reload(itemId);
