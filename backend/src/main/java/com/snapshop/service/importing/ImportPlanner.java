@@ -40,8 +40,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class ImportPlanner {
 
-	public ImportPlan plan(List<ImportRow> rows, CurrentState state) {
-		PlanBuilder plan = new PlanBuilder(state, new RulePlanner(rows, state));
+	/** @param file every row of the file; rows of items held by another search keyword only count, they are not planned */
+	public ImportPlan plan(List<ImportRow> file, CurrentState state) {
+		List<ImportRow> rows = file.stream().filter(r -> !state.heldElsewhere().contains(r.itemId())).toList();
+		PlanBuilder plan = new PlanBuilder(state, new RulePlanner(file, state));
 		rows.stream()
 				.collect(Collectors.groupingBy(ImportRow::fileGroupLabel, LinkedHashMap::new, Collectors.toList()))
 				.values()

@@ -95,16 +95,15 @@ public class ImportService {
 			throw new InvalidRequestException("ไม่พบคำค้น " + category);
 		}
 		Map<Long, String> owners = keywords.findOtherOwners(category, file.stream().map(ImportRow::itemId).toList());
-		List<ImportRow> rows = file.stream().filter(r -> !owners.containsKey(r.itemId())).toList();
-		refuseWhenNothingIsLeft(rows, owners);
+		refuseWhenNothingIsLeft(file, owners);
 		List<MarketplaceProduct> active = products.findInCategory(category, ActiveFlag.Y);
-		ImportPlan plan = planner.plan(rows, loadState(category, active));
+		ImportPlan plan = planner.plan(file, loadState(category, active, owners.keySet()));
 		return new Prepared(counts(file, plan), plan, byId(active), skipped(file, owners));
 	}
 
 	/** Importing no rows would hide every item of the keyword; most likely the wrong keyword was chosen. */
-	private static void refuseWhenNothingIsLeft(List<ImportRow> rows, Map<Long, String> owners) {
-		if (rows.isEmpty()) {
+	private static void refuseWhenNothingIsLeft(List<ImportRow> file, Map<Long, String> owners) {
+		if (owners.size() == file.size()) {
 			throw new ImportValidationException(List.of("สินค้าทุกแถวอยู่กับคำค้นอื่นแล้ว ("
 					+ String.join(", ", new TreeSet<>(owners.values())) + ") ตรวจว่าเลือกคำค้นถูก"));
 		}
@@ -120,14 +119,14 @@ public class ImportService {
 			List<SkippedItem> skipped) {
 	}
 
-	private CurrentState loadState(String category, List<MarketplaceProduct> active) {
+	private CurrentState loadState(String category, List<MarketplaceProduct> active, Set<Long> heldElsewhere) {
 		Map<Long, ActiveVersion> activeByItem = active.stream().collect(Collectors.toMap(
 				MarketplaceProduct::getItemId,
 				p -> new ActiveVersion(p.getId(), p.getItemId(), p.getProductTypeId(), p.getPrice(), p.getStatus())));
 		List<ProductType> categoryTypes = types.findByCategoryCode(category);
 		return new CurrentState(activeByItem, byItem(products.findItemTypesInCategory(category)),
 				byName(categoryTypes, TypeKind.NAME), byItem(products.findItemRuleTypesInCategory(category)),
-				byName(categoryTypes, TypeKind.RULE));
+				byName(categoryTypes, TypeKind.RULE), heldElsewhere);
 	}
 
 	/** Later versions win, so an item maps to the group of its newest version. */
