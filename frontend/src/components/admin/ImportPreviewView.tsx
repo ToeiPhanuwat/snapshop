@@ -36,6 +36,7 @@ export function ImportPreviewView({ preview }: { preview: ImportPreview }) {
     ["รอเช็คกับ feed", preview.feedItemCount],
     ["รอ REVIEW กลุ่ม R", preview.ruleReviewCount],
     ["กลุ่ม R ผ่านอัตโนมัติ", preview.autoPassedCount],
+    ["ข้าม", preview.skipped.length],
   ] as const;
   return (
     <div className="space-y-3">
@@ -59,6 +60,15 @@ export function ImportPreviewView({ preview }: { preview: ImportPreview }) {
       </Section>
       <Section title="จะถูกซ่อน (ไม่อยู่ในไฟล์นี้)" count={preview.toHide.length}>
         <Items items={preview.toHide} />
+      </Section>
+      <Section title="ข้าม (อยู่กับคำค้นอื่นแล้ว)" count={preview.skipped.length}>
+        <ul className="space-y-1">
+          {preview.skipped.map((i) => (
+            <li key={i.itemId}>
+              <span className="text-zinc-500">{i.itemId}</span> {i.name} — อยู่กับ {i.keywordName}
+            </li>
+          ))}
+        </ul>
       </Section>
       <Section title="จะรอตรวจ (REVIEW)" count={preview.toReview.length}>
         <Items items={preview.toReview} />

@@ -5,9 +5,11 @@ import { basicAuthHeader, isAdminAuthorization } from "@/lib/auth";
 import type {
   AdminProduct,
   AdminProductType,
+  Category,
   FeedState,
   ImportPreview,
   ImportResult,
+  Keyword,
   Page,
   ProductImageTarget,
   ProductStatus,
@@ -52,19 +54,35 @@ export function getRecentImports(): Promise<ImportResult[]> {
   return adminGet("/api/admin/imports");
 }
 
-function upload<T>(path: string, file: File): Promise<Result<T>> {
+/** Every shop category with its search keywords. */
+export function getKeywords(): Promise<Category[]> {
+  return adminGet("/api/admin/keywords");
+}
+
+/** 409 = the code is taken. */
+export function addKeyword(keyword: { code: string; name: string; categoryCode: string }): Promise<Result<Keyword>> {
+  return adminRequest("/api/admin/keywords", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(keyword),
+  });
+}
+
+/** `category` is the code of the search keyword the file was collected with. */
+function upload<T>(path: string, file: File, category: string): Promise<Result<T>> {
   const body = new FormData();
   body.set("file", file);
+  body.set("category", category);
   return adminRequest(path, { method: "POST", body });
 }
 
-export function importFile(file: File): Promise<Result<ImportResult>> {
-  return upload("/api/admin/imports", file);
+export function importFile(file: File, category: string): Promise<Result<ImportResult>> {
+  return upload("/api/admin/imports", file, category);
 }
 
 /** What importing the file would change; 400 carries the file's row errors. */
-export function previewImport(file: File): Promise<Result<ImportPreview>> {
-  return upload("/api/admin/imports/preview", file);
+export function previewImport(file: File, category: string): Promise<Result<ImportPreview>> {
+  return upload("/api/admin/imports/preview", file, category);
 }
 
 export function resolveReview(itemId: number): Promise<Result<AdminProduct>> {

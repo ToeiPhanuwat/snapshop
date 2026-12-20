@@ -2,6 +2,7 @@
 import { refresh } from "next/cache";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  addKeyword,
   confirmRuleGroup,
   checkFeed,
   deleteFeed,
@@ -17,6 +18,7 @@ import {
 import type { Result } from "@/lib/api/http";
 import { importPreview, importResult, imageTarget } from "@/test/fixtures";
 import {
+  addKeywordAction,
   confirmRuleGroupAction,
   deactivateAction,
   checkFeedAction,
@@ -31,6 +33,7 @@ import {
 } from "./actions";
 
 vi.mock("@/lib/api/admin", () => ({
+  addKeyword: vi.fn(),
   confirmRuleGroup: vi.fn(),
   checkFeed: vi.fn(),
   deleteFeed: vi.fn(),
@@ -81,15 +84,16 @@ describe("importAction", () => {
     const result = importResult();
     vi.mocked(importFile).mockResolvedValue(okResult(result));
 
-    expect(await importAction(null, form({ file: csv }))).toEqual({ ok: true, message: "นำเข้าสำเร็จ", result });
+    expect(await importAction(null, form({ file: csv, category: "DRPONG" }))).toEqual({ ok: true, message: "นำเข้าสำเร็จ", result });
     expect(vi.mocked(importFile).mock.calls[0][0].name).toBe("drpong.csv");
+    expect(vi.mocked(importFile).mock.calls[0][1]).toBe("DRPONG");
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   test("passes on why the backend rejected the file, without reloading", async () => {
     vi.mocked(importFile).mockResolvedValue(failed(400, { detail: "ไฟล์มีแถวผิด", errors: ["แถว 3: ไม่มีราคา"] }));
 
-    expect(await importAction(null, form({ file: csv }))).toEqual({
+    expect(await importAction(null, form({ file: csv, category: "DRPONG" }))).toEqual({
       ok: false,
       message: "ไฟล์มีแถวผิด",
       errors: ["แถว 3: ไม่มีราคา"],
@@ -99,11 +103,39 @@ describe("importAction", () => {
 
   test("names the status when the backend gives no reason", async () => {
     vi.mocked(importFile).mockResolvedValue(failed(500));
-    expect(await importAction(null, form({ file: csv }))).toEqual({
+    expect(await importAction(null, form({ file: csv, category: "DRPONG" }))).toEqual({
       ok: false,
       message: "เกิดข้อผิดพลาด (500)",
       errors: undefined,
     });
+  });
+});
+
+describe("the keyword of a file", () => {
+  test("is needed for both the preview and the import", async () => {
+    const answer = { ok: false, message: "กรุณาเลือกคำค้นของไฟล์" };
+    expect(await importAction(null, form({ file: csv }))).toEqual(answer);
+    expect(await previewImportAction(null, form({ file: csv, category: "" }))).toEqual(answer);
+    expect(await previewImportAction(null, form({ file: csv, category: csv }))).toEqual(answer);
+    expect(importFile).not.toHaveBeenCalled();
+    expect(previewImport).not.toHaveBeenCalled();
+  });
+});
+
+describe("addKeywordAction", () => {
+  const keyword = { code: "EUCERIN", name: " Eucerin ", categoryCode: "BEAUTY" };
+
+  test("adds the keyword and reloads the page data", async () => {
+    vi.mocked(addKeyword).mockResolvedValue(okResult({ code: "EUCERIN", name: "Eucerin" }));
+    expect(await addKeywordAction(null, form(keyword))).toEqual({ ok: true, message: "เพิ่ม Eucerin แล้ว" });
+    expect(addKeyword).toHaveBeenCalledWith(keyword);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  test("passes on why it was refused", async () => {
+    vi.mocked(addKeyword).mockResolvedValue(failed(409, { detail: "มีคำค้นรหัส EUCERIN แล้ว" }));
+    expect(await addKeywordAction(null, form(keyword))).toMatchObject({ ok: false, message: "มีคำค้นรหัส EUCERIN แล้ว" });
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 
@@ -185,8 +217,10 @@ describe("previewImportAction", () => {
     vi.mocked(previewImport).mockResolvedValue(okResult(importPreview({ rowCount: 5 })));
     const data = new FormData();
     data.set("file", csv);
+    data.set("category", "DRPONG");
     expect(await previewImportAction(null, data)).toEqual({ ok: true, message: "", preview: importPreview({ rowCount: 5 }) });
     expect(vi.mocked(previewImport).mock.calls[0][0].name).toBe("drpong.csv");
+    expect(vi.mocked(previewImport).mock.calls[0][1]).toBe("DRPONG");
     expect(refresh).not.toHaveBeenCalled();
   });
 
@@ -194,6 +228,7 @@ describe("previewImportAction", () => {
     vi.mocked(previewImport).mockResolvedValue(failed(400, { detail: "ไฟล์ผิด", errors: ["แถว 2"] }));
     const data = new FormData();
     data.set("file", csv);
+    data.set("category", "DRPONG");
     expect(await previewImportAction(null, data)).toEqual({ ok: false, message: "ไฟล์ผิด", errors: ["แถว 2"] });
   });
 

@@ -2,6 +2,7 @@
 import { headers } from "next/headers";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  addKeyword,
   confirmRuleGroup,
   checkFeed,
   deleteFeed,
@@ -9,6 +10,7 @@ import {
   getAdminTypes,
   getFeedState,
   getImageTargets,
+  getKeywords,
   getRecentImports,
   getRuleGroups,
   importFile,
@@ -87,6 +89,7 @@ describe("reads", () => {
   test.each([
     ["getRecentImports", getRecentImports, "/api/admin/imports"],
     ["getFeedState", getFeedState, "/api/admin/feed"],
+    ["getKeywords", getKeywords, "/api/admin/keywords"],
     ["getRuleGroups", getRuleGroups, "/api/admin/rule-groups"],
   ] as const)("%s returns what the backend lists", async (_, read, path) => {
     fetch.mockResolvedValue(json(200, [{ id: 1 }]));
@@ -110,10 +113,11 @@ describe("writes", () => {
     fetch.mockResolvedValue(json(200, { batchId: 1 }));
     const csv = new File(["รหัสสินค้า\n1"], "drpong.csv", { type: "text/csv" });
 
-    expect(await importFile(csv)).toEqual({ ok: true, data: { batchId: 1 } });
+    expect(await importFile(csv, "EUCERIN")).toEqual({ ok: true, data: { batchId: 1 } });
     const call = backendCall();
     expect(call).toMatchObject({ url: "http://backend:8080/api/admin/imports", method: "POST" });
     expect(((call.body as FormData).get("file") as File).name).toBe("drpong.csv");
+    expect((call.body as FormData).get("category")).toBe("EUCERIN");
     expect(call.headers.get("Authorization")).toBe(adminLogin);
   });
 
@@ -148,6 +152,16 @@ describe("writes", () => {
     expect(JSON.parse(call.body as string)).toEqual({ mergeTypeCodes: ["PT000011"] });
   });
 
+  test("addKeyword sends the keyword as JSON", async () => {
+    fetch.mockResolvedValue(json(200, { code: "EUCERIN", name: "Eucerin" }));
+    const keyword = { code: "EUCERIN", name: "Eucerin", categoryCode: "BEAUTY" };
+    expect(await addKeyword(keyword)).toEqual({ ok: true, data: { code: "EUCERIN", name: "Eucerin" } });
+    const call = backendCall();
+    expect(call).toMatchObject({ url: "http://backend:8080/api/admin/keywords", method: "POST" });
+    expect(call.headers.get("Content-Type")).toBe("application/json");
+    expect(JSON.parse(call.body as string)).toEqual(keyword);
+  });
+
   test("moveProduct sends the new group as JSON", async () => {
     fetch.mockResolvedValue(json(200, {}));
     await moveProduct(1001, "PT000002");
@@ -171,10 +185,11 @@ describe("writes", () => {
 
   test("previewImport uploads the file to be previewed only", async () => {
     fetch.mockResolvedValue(json(200, { fileName: "a b.csv" }));
-    expect(await previewImport(new File(["x"], "a b.csv"))).toEqual({ ok: true, data: { fileName: "a b.csv" } });
+    expect(await previewImport(new File(["x"], "a b.csv"), "DRPONG")).toEqual({ ok: true, data: { fileName: "a b.csv" } });
     const call = backendCall();
     expect(call).toMatchObject({ url: "http://backend:8080/api/admin/imports/preview", method: "POST" });
     expect(((call.body as FormData).get("file") as File).name).toBe("a b.csv");
+    expect((call.body as FormData).get("category")).toBe("DRPONG");
   });
 
   test("deleteFeed deletes the stored file", async () => {

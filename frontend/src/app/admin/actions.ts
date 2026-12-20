@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import {
+  addKeyword,
   checkFeed,
   confirmRuleGroup,
   deleteFeed,
@@ -38,34 +39,55 @@ function itemIdOf(formData: FormData): number {
   return itemId;
 }
 
-function csvOf(formData: FormData): File | null {
-  const file = formData.get("file");
-  return file instanceof File && file.size > 0 ? file : null;
+function textOf(formData: FormData, field: string): string {
+  const value = formData.get(field);
+  return typeof value === "string" ? value : "";
 }
 
-const NO_FILE: ActionState = { ok: false, message: "กรุณาเลือกไฟล์ CSV" };
+/** The file to import and the search keyword it belongs to, or what is still missing. */
+function uploadOf(formData: FormData): { file: File; category: string } | { missing: ActionState } {
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return { missing: { ok: false, message: "กรุณาเลือกไฟล์ CSV" } };
+  }
+  const category = textOf(formData, "category");
+  return category ? { file, category } : { missing: { ok: false, message: "กรุณาเลือกคำค้นของไฟล์" } };
+}
 
 /** What importing the file would change; nothing is written. */
 export async function previewImportAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  const file = csvOf(formData);
-  if (!file) {
-    return NO_FILE;
+  const upload = uploadOf(formData);
+  if ("missing" in upload) {
+    return upload.missing;
   }
-  const result = await previewImport(file);
+  const result = await previewImport(upload.file, upload.category);
   return result.ok ? { ok: true, message: "", preview: result.data } : failure(result);
 }
 
 export async function importAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  const file = csvOf(formData);
-  if (!file) {
-    return NO_FILE;
+  const upload = uploadOf(formData);
+  if ("missing" in upload) {
+    return upload.missing;
   }
-  const result = await importFile(file);
+  const result = await importFile(upload.file, upload.category);
   if (!result.ok) {
     return failure(result);
   }
   refresh();
   return { ok: true, message: "นำเข้าสำเร็จ", result: result.data };
+}
+
+export async function addKeywordAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const result = await addKeyword({
+    code: textOf(formData, "code"),
+    name: textOf(formData, "name"),
+    categoryCode: textOf(formData, "categoryCode"),
+  });
+  if (!result.ok) {
+    return failure(result);
+  }
+  refresh();
+  return { ok: true, message: `เพิ่ม ${result.data.name} แล้ว` };
 }
 
 export async function resolveAction(_: ActionState, formData: FormData): Promise<ActionState> {

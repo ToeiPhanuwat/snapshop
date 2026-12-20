@@ -1,6 +1,7 @@
 package com.snapshop.service;
 
 import com.snapshop.config.ProductImageProperties;
+import com.snapshop.dto.response.MissingImagesResponse;
 import com.snapshop.dto.response.ProductImageTargetResponse;
 import com.snapshop.exception.ImageStorageException;
 import com.snapshop.exception.InvalidRequestException;
@@ -54,6 +55,11 @@ public class ProductImageService {
 			throw new InvalidRequestException("ค้นได้ครั้งละไม่เกิน " + MAX_LOOKUP + " รหัสสินค้า");
 		}
 		return ids.isEmpty() ? List.of() : images.findTargets(ids);
+	}
+
+	/** Items with no picture at all, per search keyword. */
+	public List<MissingImagesResponse> missing() {
+		return images.findMissing();
 	}
 
 	/**

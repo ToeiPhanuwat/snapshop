@@ -44,13 +44,21 @@ public class ProductQueryRepository {
 	 */
 	private static final String TYPE_OFFER_ORDER = "(shown_image_url IS NULL), price, item_id";
 
+	/** Visible items with the search keyword and the shop category they are found under. */
+	private static final String TYPE_ITEMS = """
+			 FROM public_product
+			JOIN search_keyword ON keyword_code = category_code
+			JOIN shop_category USING (shop_category_code)""";
+
+	private static final String TYPE_KEYS = "product_type_code, type_name, shop_category_name";
+
 	private static final String TYPE_SUMMARY = """
-			SELECT product_type_code, type_name, count(*) AS offer_count, min(price) AS min_price, max(price) AS max_price,
+			SELECT %2$s, count(*) AS offer_count, min(price) AS min_price, max(price) AS max_price,
 			       (array_agg(shown_image_url ORDER BY %1$s))[1] AS image_url,
 			       (array_agg(shop_name ORDER BY %1$s))[1] AS image_shop_name,
 			       (array_agg(affiliate_url ORDER BY %1$s))[1] AS affiliate_url,
-			       (array_agg(product_url ORDER BY %1$s))[1] AS product_url
-			FROM public_product""".formatted(TYPE_OFFER_ORDER);
+			       (array_agg(product_url ORDER BY %1$s))[1] AS product_url""".formatted(TYPE_OFFER_ORDER, TYPE_KEYS)
+			+ TYPE_ITEMS;
 
 	/** The picture follows the user site's rule: the feed's, else the uploaded one. */
 	private static final String ADMIN_PRODUCT = """
@@ -80,18 +88,21 @@ public class ProductQueryRepository {
 	// ---- user site ----
 
 	public PageResponse<ProductTypeSummaryResponse> findPublicTypes(PublicTypeSearchRequest r) {
-		SqlWhere where = new SqlWhere().containsText(r.q(), "type_name");
+		SqlWhere where = new SqlWhere()
+				.ifPresent(r.category(), "shop_category_code = :category", "category")
+				.ifPresent(r.keyword(), "keyword_code = :keyword", "keyword")
+				.containsText(r.q(), "type_name");
 		// minOffers is a validated number, so it goes into the SQL the same way the page size does
-		String grouped = where.sql() + " GROUP BY product_type_code, type_name HAVING count(*) >= " + r.minOffers();
+		String grouped = where.sql() + " GROUP BY " + TYPE_KEYS + " HAVING count(*) >= " + r.minOffers();
 		List<ProductTypeSummaryResponse> items = jdbc.sql(TYPE_SUMMARY + grouped + orderBy(r.sort())
 				+ page(r.page(), r.size()))
 				.params(where.params()).query(ProductQueryRepository::typeSummary).list();
-		long total = count("SELECT count(*) FROM (SELECT 1 FROM public_product" + grouped + ") types", where);
+		long total = count("SELECT count(*) FROM (SELECT 1" + TYPE_ITEMS + grouped + ") types", where);
 		return new PageResponse<>(items, r.page(), r.size(), total);
 	}
 
 	public Optional<ProductTypeSummaryResponse> findPublicType(String code) {
-		return jdbc.sql(TYPE_SUMMARY + " WHERE product_type_code = :code GROUP BY product_type_code, type_name")
+		return jdbc.sql(TYPE_SUMMARY + " WHERE product_type_code = :code GROUP BY " + TYPE_KEYS)
 				.param("code", code).query(ProductQueryRepository::typeSummary).optional();
 	}
 
@@ -192,7 +203,7 @@ public class ProductQueryRepository {
 
 	private static ProductTypeSummaryResponse typeSummary(ResultSet rs, int i) throws SQLException {
 		return new ProductTypeSummaryResponse(rs.getString("product_type_code"), rs.getString("type_name"),
-				rs.getInt("offer_count"), rs.getBigDecimal("min_price"), rs.getBigDecimal("max_price"), typeImage(rs),
+				rs.getString("shop_category_name"), rs.getInt("offer_count"), rs.getBigDecimal("min_price"), rs.getBigDecimal("max_price"), typeImage(rs),
 				link(rs));
 	}
 

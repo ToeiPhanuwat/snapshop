@@ -35,7 +35,7 @@ class AdminProductApiTest {
 	@BeforeEach
 	void importCatalog() throws Exception {
 		jdbc.sql("TRUNCATE marketplace_product, product_type, import_batch RESTART IDENTITY CASCADE").update();
-		mvc.perform(multipart("/api/admin/imports").file(PublicApiTest.baseCatalog().file()).with(ADMIN))
+		mvc.perform(multipart("/api/admin/imports?category=DRPONG").file(PublicApiTest.baseCatalog().file()).with(ADMIN))
 				.andExpect(status().isOk());
 	}
 
@@ -60,7 +60,7 @@ class AdminProductApiTest {
 	@Test
 	void resolvingConflictReviewPutsNewShopOnUserSite() throws Exception {
 		// file group X001 mixes Serum item 1 and Cream item 3: new item 7 joins one of them and needs review
-		mvc.perform(multipart("/api/admin/imports").file(csv()
+		mvc.perform(multipart("/api/admin/imports?category=DRPONG").file(csv()
 				.item(1, "promo Dr.PONG Serum 15ml", "100", "Shop A", "X001", "Dr.PONG Serum")
 				.item(2, "Dr.PONG Serum 16ml", "120", "Shop B", "E001", "Dr.PONG Serum")
 				.item(3, "50", "X001", "Cream")

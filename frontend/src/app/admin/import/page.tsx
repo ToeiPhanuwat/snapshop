@@ -2,13 +2,15 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ImportForm } from "@/components/admin/ImportForm";
 import { ImportHistory } from "@/components/admin/ImportHistory";
-import { getFeedState, getRecentImports } from "@/lib/api/admin";
+import { getFeedState, getKeywords, getRecentImports } from "@/lib/api/admin";
 
 export default function ImportPage() {
   return (
     <>
       <h1 className="text-lg font-semibold">นำเข้าไฟล์</h1>
-      <ImportForm />
+      <Suspense fallback={<p className="text-sm text-zinc-500">กำลังโหลด…</p>}>
+        <Upload />
+      </Suspense>
       <Suspense fallback={null}>
         <WaitingForFeed />
       </Suspense>
@@ -18,6 +20,10 @@ export default function ImportPage() {
       </Suspense>
     </>
   );
+}
+
+async function Upload() {
+  return <ImportForm categories={await getKeywords()} />;
 }
 
 /** An import never asks Shopee, so the admin has to know that a look-up is still to be done. */

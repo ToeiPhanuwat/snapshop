@@ -219,7 +219,7 @@ class PublicApiTest {
 	}
 
 	private void upload(TestCsv csv) throws Exception {
-		mvc.perform(multipart("/api/admin/imports").file(csv.file()).with(httpBasic("test-admin", "test-admin-password")))
+		mvc.perform(multipart("/api/admin/imports?category=DRPONG").file(csv.file()).with(httpBasic("test-admin", "test-admin-password")))
 				.andExpect(status().isOk());
 	}
 

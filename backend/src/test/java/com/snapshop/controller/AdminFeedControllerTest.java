@@ -392,7 +392,7 @@ class AdminFeedControllerTest {
 	}
 
 	private void importFile(TestCsv csv) throws Exception {
-		mvc.perform(multipart("/api/admin/imports").file(csv.file()).with(ADMIN)).andExpect(status().isOk());
+		mvc.perform(multipart("/api/admin/imports?category=DRPONG").file(csv.file()).with(ADMIN)).andExpect(status().isOk());
 	}
 
 	private void waitForJobs() throws InterruptedException {

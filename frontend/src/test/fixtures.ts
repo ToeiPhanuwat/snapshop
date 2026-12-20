@@ -1,6 +1,7 @@
 // Sample backend data for component tests: each builder returns a valid value and takes the fields a test cares about.
 import type {
   AdminProduct,
+  Category,
   FeedState,
   FeedSyncRun,
   ImportPreview,
@@ -9,6 +10,20 @@ import type {
   ProductImageTarget,
   RuleGroupReview,
 } from "@/types/api";
+
+/** Two brands under beauty, one product line under gadgets and a category that is still empty. */
+export const CATEGORIES: Category[] = [
+  {
+    code: "BEAUTY",
+    name: "สกินแคร์และความงาม",
+    keywords: [
+      { code: "DRPONG", name: "Dr. PONG" },
+      { code: "EUCERIN", name: "Eucerin" },
+    ],
+  },
+  { code: "GADGET", name: "แก็ดเจ็ตและไอที", keywords: [{ code: "IPHONE", name: "iPhone" }] },
+  { code: "HOME", name: "ของใช้ในบ้าน", keywords: [] },
+];
 
 export function feedRun(fields: Partial<FeedSyncRun> = {}): FeedSyncRun {
   return {
@@ -116,6 +131,7 @@ export function importPreview(fields: Partial<ImportPreview> = {}): ImportPrevie
     newRuleTypes: [],
     ruleReviewCount: 0,
     autoPassedCount: 0,
+    skipped: [],
     ...fields,
   };
 }
