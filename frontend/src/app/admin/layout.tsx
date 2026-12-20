@@ -4,6 +4,7 @@ const LINKS = [
   { href: "/admin", label: "ภาพรวม" },
   { href: "/admin/import", label: "นำเข้าไฟล์" },
   { href: "/admin/images", label: "รูปสินค้า" },
+  { href: "/admin/image-export", label: "Export รหัสไม่มีรูป" },
   { href: "/admin/rule-groups", label: "REVIEW กลุ่ม R" },
   { href: "/admin/products", label: "สินค้า" },
   { href: "/admin/types", label: "กลุ่ม" },
@@ -27,7 +28,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           </nav>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6">{children}</main>
+      {children}
     </>
   );
 }
