@@ -2,36 +2,47 @@
 
 import { useRef, useState } from "react";
 import { importAction, previewImportAction, type ActionState } from "@/app/admin/actions";
-import type { ImportResult } from "@/types/api";
+import type { Category, ImportPreview, ImportResult } from "@/types/api";
 import { ActionMessage } from "./ActionMessage";
 import { ImportPreviewView } from "./ImportPreviewView";
+import { KeywordForm } from "./KeywordForm";
 
 type Step = "preview" | "import";
 
 /**
  * Upload in two steps: preview what the file would change, then import it. The browser keeps the file and sends it
- * again for the import, so nothing waits on the server in between.
+ * again for the import, so nothing waits on the server in between. A file holds the items of one search keyword, and
+ * no keyword is chosen beforehand: the wrong one would file the items under the wrong brand.
  */
-export function ImportForm() {
+export function ImportForm({ categories }: { categories: Category[] }) {
+  const [keyword, setKeyword] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<Step | null>(null);
   const [state, setState] = useState<ActionState>(null);
   // Kept apart from `state`: a refused import shows its reason and leaves the preview for another try.
-  const [preview, setPreview] = useState<NonNullable<ActionState>["preview"]>();
+  // It belongs to the keyword it was computed for and shows only while that one is chosen.
+  const [computed, setComputed] = useState<{ keyword: string; preview: ImportPreview }>();
+  const preview = computed?.keyword === keyword ? computed.preview : undefined;
   const input = useRef<HTMLInputElement>(null);
 
   function choose(next: File | null, answer: ActionState = null) {
     setFile(next);
-    setPreview(undefined);
+    setComputed(undefined);
     setState(answer);
     if (!next && input.current) {
       input.current.value = "";
     }
   }
 
+  function chooseKeyword(code: string) {
+    setKeyword(code);
+    setState(null);
+  }
+
   async function send(step: Step, chosen: File) {
     const body = new FormData();
     body.set("file", chosen);
+    body.set("category", keyword);
     setBusy(step);
     setState(null);
     let answer: ActionState;
@@ -45,13 +56,42 @@ export function ImportForm() {
       choose(null, answer);
     } else {
       setState(answer);
-      setPreview((current) => answer?.preview ?? current);
+      const next = answer?.preview;
+      if (next) {
+        setComputed({ keyword, preview: next });
+      }
     }
   }
 
   return (
     <div className="space-y-4">
       <div className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-zinc-200">
+        <label className="block space-y-1 text-sm">
+          <span className="block font-medium">คำค้นของไฟล์นี้</span>
+          <select
+            value={keyword}
+            disabled={busy !== null}
+            onChange={(event) => chooseKeyword(event.target.value)}
+            className="rounded-lg border border-zinc-300 bg-white px-2 py-2 disabled:opacity-50"
+          >
+            <option value="">— เลือกคำค้น —</option>
+            {categories
+              .filter((category) => category.keywords.length > 0)
+              .map((category) => (
+                <optgroup key={category.code} label={category.name}>
+                  {category.keywords.map((k) => (
+                    <option key={k.code} value={k.code}>
+                      {k.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+          </select>
+        </label>
+        <details className="text-sm">
+          <summary className="cursor-pointer text-zinc-600">เพิ่มคำค้นใหม่</summary>
+          <KeywordForm categories={categories} onAdded={chooseKeyword} />
+        </details>
         <label className="block space-y-1 text-sm">
           <span className="font-medium">ไฟล์ CSV ที่จัดกลุ่มแล้ว</span>
           <input
@@ -70,7 +110,7 @@ export function ImportForm() {
         {preview ? null : (
           <button
             type="button"
-            disabled={file === null || busy !== null}
+            disabled={file === null || keyword === "" || busy !== null}
             onClick={() => file && send("preview", file)}
             className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50"
           >

@@ -58,7 +58,7 @@ class ProductImageApiTest {
 		try (Stream<Path> files = Files.walk(imageDir)) {
 			files.sorted(Comparator.reverseOrder()).filter(p -> !p.equals(imageDir)).forEach(p -> p.toFile().delete());
 		}
-		mvc.perform(multipart("/api/admin/imports").with(ADMIN).file(csv()
+		mvc.perform(multipart("/api/admin/imports?category=DRPONG").with(ADMIN).file(csv()
 						.item(1, "Dr.PONG Serum 15ml", "100", "Shop A", "E001", "Dr.PONG Serum")
 						.item(2, "Dr.PONG Serum 16ml", "120", "Shop B", "E001", "Dr.PONG Serum")
 						.file()))

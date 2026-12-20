@@ -1,6 +1,6 @@
-import { Inter, Prompt } from "next/font/google";
+import { Inter } from "next/font/google";
+import { prompt } from "@/lib/fonts";
 
-const prompt = Prompt({ subsets: ["thai", "latin"], weight: ["300", "400", "500", "600", "700"], variable: "--font-prompt" });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export default function SiteLayout({ children }: LayoutProps<"/">) {

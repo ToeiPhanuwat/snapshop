@@ -13,7 +13,7 @@ const mainButton =
   "flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-md shadow-amber-500/10 transition hover:bg-amber-300 sm:text-sm";
 
 /** With one offer there is nothing to compare, so everything leads straight to the shop. */
-export function ProductTypeCard({ type, category }: { type: ProductTypeSummary; category: string }) {
+export function ProductTypeCard({ type }: { type: ProductTypeSummary }) {
   const comparable = type.offerCount >= 2;
   const offers = (
     <>
@@ -39,7 +39,7 @@ export function ProductTypeCard({ type, category }: { type: ProductTypeSummary; 
           />
         </ShopLink>
         <span className="pointer-events-none absolute left-3 top-3 rounded-lg border border-slate-700/80 bg-slate-950/80 px-2.5 py-1 text-[11px] text-slate-200 backdrop-blur-md light:border-slate-200 light:bg-white/90 light:text-slate-700">
-          {category}
+          {type.categoryName}
         </span>
         {comparable ? (
           <CompareLink code={type.code} className={offersBadge}>

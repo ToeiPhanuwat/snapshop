@@ -35,9 +35,9 @@ final class RulePlanner {
 	private final Set<Long> autoPassed = new TreeSet<>();
 	private final Set<Long> reopened = new TreeSet<>();
 
-	RulePlanner(List<ImportRow> rows, CurrentState state) {
+	RulePlanner(List<ImportRow> file, CurrentState state) {
 		this.state = state;
-		this.rowsByNameGroup = rows.stream().collect(groupingBy(ImportRow::fileGroupLabel, counting()));
+		this.rowsByNameGroup = file.stream().collect(groupingBy(ImportRow::fileGroupLabel, counting()));
 	}
 
 	/** The rule group of the row's item; null when it has none. */

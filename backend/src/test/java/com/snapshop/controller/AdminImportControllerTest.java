@@ -183,19 +183,19 @@ class AdminImportControllerTest {
 
 	@Test
 	void requiresAdminLogin() throws Exception {
-		mvc.perform(multipart("/api/admin/imports").file(TestCsv.fixture())).andExpect(status().isUnauthorized());
-		mvc.perform(multipart("/api/admin/imports/preview").file(TestCsv.fixture()))
+		mvc.perform(multipart("/api/admin/imports?category=DRPONG").file(TestCsv.fixture())).andExpect(status().isUnauthorized());
+		mvc.perform(multipart("/api/admin/imports/preview?category=DRPONG").file(TestCsv.fixture()))
 				.andExpect(status().isUnauthorized());
-		mvc.perform(multipart("/api/admin/imports").file(TestCsv.fixture()).with(httpBasic("test-admin", "wrong")))
+		mvc.perform(multipart("/api/admin/imports?category=DRPONG").file(TestCsv.fixture()).with(httpBasic("test-admin", "wrong")))
 				.andExpect(status().isUnauthorized());
 	}
 
 	private ResultActions upload(MockMultipartFile file) throws Exception {
-		return mvc.perform(multipart("/api/admin/imports").file(file).with(httpBasic("test-admin", "test-admin-password")));
+		return mvc.perform(multipart("/api/admin/imports?category=DRPONG").file(file).with(httpBasic("test-admin", "test-admin-password")));
 	}
 
 	private ResultActions preview(MockMultipartFile file) throws Exception {
-		return mvc.perform(multipart("/api/admin/imports/preview").file(file)
+		return mvc.perform(multipart("/api/admin/imports/preview?category=DRPONG").file(file)
 				.with(httpBasic("test-admin", "test-admin-password")));
 	}
 

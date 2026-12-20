@@ -11,8 +11,10 @@ import com.snapshop.service.importing.TypeRef.Created;
 import com.snapshop.service.importing.TypeRef.Existing;
 import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class ImportPlannerTest {
@@ -251,6 +253,20 @@ class ImportPlannerTest {
 	}
 
 	@Test
+	void anItemHeldByAnotherKeywordIsNotPlannedButStillConfirmsItsNameGroup() {
+		state.heldElsewhere(1);
+
+		ImportPlan plan = plan(rule(1, "E001", "Serum A", 100, "R001", "Serum"),
+				rule(2, "E001", "Serum A", 120, "R001", "Serum"), rule(3, "E002", "Serum B", 90, "R001", "Serum"));
+
+		assertThat(plan.newVersions()).extracting(v -> v.row().itemId()).containsExactly(2L, 3L);
+		assertThat(plan.newVersions()).extracting(NewVersion::status)
+				.containsExactly(ProductStatus.OK, ProductStatus.REVIEW);
+		assertThat(plan.autoPassedItemIds()).containsExactly(2L);
+		assertThat(plan.feedItemIds()).containsExactly(2L, 3L);
+	}
+
+	@Test
 	void ruleGroupEqualToOneNameGroupPassesAutomatically() {
 		ImportPlan plan = plan(rule(1, "E001", "CoQ10 30 mg", 100, "R004", "CoQ10"),
 				rule(2, "E001", "CoQ10 30 mg", 120, "R004", "CoQ10"));
@@ -366,6 +382,7 @@ class ImportPlannerTest {
 		final Map<String, Long> typeByName = new HashMap<>();
 		final Map<Long, Long> ruleTypeByItem = new HashMap<>();
 		final Map<String, Long> ruleTypeByName = new HashMap<>();
+		final Set<Long> heldElsewhere = new HashSet<>();
 
 		State active(long itemId, long typeId, int price) {
 			return active(itemId, typeId, price, ProductStatus.OK);
@@ -403,8 +420,13 @@ class ImportPlannerTest {
 			return this;
 		}
 
+		State heldElsewhere(long itemId) {
+			heldElsewhere.add(itemId);
+			return this;
+		}
+
 		CurrentState build() {
-			return new CurrentState(active, typeByItem, typeByName, ruleTypeByItem, ruleTypeByName);
+			return new CurrentState(active, typeByItem, typeByName, ruleTypeByItem, ruleTypeByName, heldElsewhere);
 		}
 	}
 

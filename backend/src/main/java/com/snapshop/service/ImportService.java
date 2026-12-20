@@ -1,7 +1,10 @@
 package com.snapshop.service;
 
 import com.snapshop.dto.response.ImportPreviewResponse;
+import com.snapshop.dto.response.ImportPreviewResponse.SkippedItem;
 import com.snapshop.dto.response.ImportResultResponse;
+import com.snapshop.exception.ImportValidationException;
+import com.snapshop.exception.InvalidRequestException;
 import com.snapshop.model.entity.ImportBatch;
 import com.snapshop.model.entity.MarketplaceProduct;
 import com.snapshop.model.entity.ProductType;
@@ -12,6 +15,7 @@ import com.snapshop.model.enums.TypeKind;
 import com.snapshop.repository.ImportBatchRepository;
 import com.snapshop.repository.ImportLockRepository;
 import com.snapshop.repository.ItemType;
+import com.snapshop.repository.KeywordRepository;
 import com.snapshop.repository.MarketplaceProductRepository;
 import com.snapshop.repository.ProductTypeRepository;
 import com.snapshop.service.importing.ActiveVersion;
@@ -29,6 +33,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -44,15 +49,18 @@ public class ImportService {
 	private final ProductTypeRepository types;
 	private final MarketplaceProductRepository products;
 	private final ImportBatchRepository batches;
+	private final KeywordRepository keywords;
 
 	public ImportService(CsvImportParser parser, ImportPlanner planner, ImportLockRepository lock,
-			ProductTypeRepository types, MarketplaceProductRepository products, ImportBatchRepository batches) {
+			ProductTypeRepository types, MarketplaceProductRepository products, ImportBatchRepository batches,
+			KeywordRepository keywords) {
 		this.parser = parser;
 		this.planner = planner;
 		this.lock = lock;
 		this.types = types;
 		this.products = products;
 		this.batches = batches;
+		this.keywords = keywords;
 	}
 
 	@Transactional
@@ -78,26 +86,47 @@ public class ImportService {
 	@Transactional(readOnly = true)
 	public ImportPreviewResponse preview(String category, String fileName, InputStream file) {
 		Prepared prepared = prepare(category, parser.parse(file));
-		return ImportPreviews.of(fileName, prepared.counts(), prepared.plan(), prepared.activeById());
+		return ImportPreviews.of(fileName, prepared.counts(), prepared.plan(), prepared.activeById(),
+				prepared.skipped());
 	}
 
-	private Prepared prepare(String category, List<ImportRow> rows) {
+	private Prepared prepare(String category, List<ImportRow> file) {
+		if (!keywords.exists(category)) {
+			throw new InvalidRequestException("ไม่พบคำค้น " + category);
+		}
+		Map<Long, String> owners = keywords.findOtherOwners(category, file.stream().map(ImportRow::itemId).toList());
+		refuseWhenNothingIsLeft(file, owners);
 		List<MarketplaceProduct> active = products.findInCategory(category, ActiveFlag.Y);
-		ImportPlan plan = planner.plan(rows, loadState(category, active));
-		return new Prepared(counts(rows, plan), plan, byId(active));
+		ImportPlan plan = planner.plan(file, loadState(category, active, owners.keySet()));
+		return new Prepared(counts(file, plan), plan, byId(active), skipped(file, owners));
 	}
 
-	private record Prepared(ImportBatch.Counts counts, ImportPlan plan, Map<Long, MarketplaceProduct> activeById) {
+	/** Importing no rows would hide every item of the keyword; most likely the wrong keyword was chosen. */
+	private static void refuseWhenNothingIsLeft(List<ImportRow> file, Map<Long, String> owners) {
+		if (owners.size() == file.size()) {
+			throw new ImportValidationException(List.of("สินค้าทุกแถวอยู่กับคำค้นอื่นแล้ว ("
+					+ String.join(", ", new TreeSet<>(owners.values())) + ") ตรวจว่าเลือกคำค้นถูก"));
+		}
 	}
 
-	private CurrentState loadState(String category, List<MarketplaceProduct> active) {
+	/** An item can be found by two keywords; it stays with the one that brought it first. */
+	private static List<SkippedItem> skipped(List<ImportRow> file, Map<Long, String> owners) {
+		return file.stream().filter(r -> owners.containsKey(r.itemId()))
+				.map(r -> new SkippedItem(r.itemId(), r.name().raw(), owners.get(r.itemId()))).toList();
+	}
+
+	private record Prepared(ImportBatch.Counts counts, ImportPlan plan, Map<Long, MarketplaceProduct> activeById,
+			List<SkippedItem> skipped) {
+	}
+
+	private CurrentState loadState(String category, List<MarketplaceProduct> active, Set<Long> heldElsewhere) {
 		Map<Long, ActiveVersion> activeByItem = active.stream().collect(Collectors.toMap(
 				MarketplaceProduct::getItemId,
 				p -> new ActiveVersion(p.getId(), p.getItemId(), p.getProductTypeId(), p.getPrice(), p.getStatus())));
 		List<ProductType> categoryTypes = types.findByCategoryCode(category);
 		return new CurrentState(activeByItem, byItem(products.findItemTypesInCategory(category)),
 				byName(categoryTypes, TypeKind.NAME), byItem(products.findItemRuleTypesInCategory(category)),
-				byName(categoryTypes, TypeKind.RULE));
+				byName(categoryTypes, TypeKind.RULE), heldElsewhere);
 	}
 
 	/** Later versions win, so an item maps to the group of its newest version. */

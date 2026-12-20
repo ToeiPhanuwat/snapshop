@@ -4,9 +4,8 @@ import { HomeHeader } from "@/components/home/HomeHeader";
 import { ResetFiltersButton } from "@/components/home/ResetFiltersButton";
 import { ProductTypeCard } from "@/components/product/ProductTypeCard";
 import { Pagination } from "@/components/ui/Pagination";
-import { getProductTypes } from "@/lib/api/public";
+import { getCategories, getProductTypes } from "@/lib/api/public";
 import { backendSearch, filterParams, NO_FILTERS, parseFilters } from "@/lib/homeFilters";
-import { PRODUCT_CATEGORY } from "@/lib/mockCategories";
 
 const main = "mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8";
 const pageLink =
@@ -17,7 +16,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
     <Suspense
       fallback={
         <>
-          <HomeHeader filters={NO_FILTERS} total={null} />
+          <HomeHeader categories={[]} filters={NO_FILTERS} total={null} />
           <main className={main}>
             <p className="text-sm text-slate-400">กำลังโหลด…</p>
           </main>
@@ -30,14 +29,14 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 }
 
 async function Catalog({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
-  const filters = parseFilters(await searchParams);
-  const search = backendSearch(filters);
-  const types = search ? await getProductTypes(search) : { items: [], page: 0, size: 24, total: 0 };
+  const categories = await getCategories();
+  const filters = parseFilters(await searchParams, categories);
+  const types = await getProductTypes(backendSearch(filters, categories));
   const filtered = Object.values(filterParams(filters)).some(Boolean);
 
   return (
     <>
-      <HomeHeader filters={filters} total={types.total} />
+      <HomeHeader categories={categories} filters={filters} total={types.total} />
       <main className={main}>
         <div className="mb-4 flex items-center justify-between text-xs text-slate-400 sm:hidden light:text-slate-500">
           <span>
@@ -71,7 +70,7 @@ async function Catalog({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
             <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {types.items.map((type) => (
                 <li key={type.code}>
-                  <ProductTypeCard type={type} category={PRODUCT_CATEGORY} />
+                  <ProductTypeCard type={type} />
                 </li>
               ))}
             </ul>

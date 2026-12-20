@@ -12,9 +12,24 @@ export interface Page<T> {
   total: number;
 }
 
+/** A search keyword items are imported by; shoppers read it as a brand or product line. */
+export interface Keyword {
+  code: string;
+  name: string;
+}
+
+/** A shop category with the search keywords under it. */
+export interface Category {
+  code: string;
+  name: string;
+  keywords: Keyword[];
+}
+
 export interface ProductTypeSummary {
   code: string;
   name: string;
+  /** The shop category it is found under. */
+  categoryName: string;
   offerCount: number;
   minPrice: number;
   maxPrice: number;
@@ -63,7 +78,15 @@ export interface ProductImageTarget {
   uploadedImageUrl: string | null;
 }
 
-export interface ProductTypeDetail extends ProductTypeSummary {
+/** Which items of one search keyword have no picture at all, of those that are or can get on the user site. */
+export interface MissingImages {
+  code: string;
+  name: string;
+  totalCount: number;
+  missingItemIds: string[];
+}
+
+export interface ProductTypeDetail extends Omit<ProductTypeSummary, "categoryName"> {
   offers: Product[];
 }
 
@@ -144,6 +167,8 @@ export interface ImportPreview {
   ruleReviewCount: number;
   /** New items in a rule group that pass because their rule and name groups agree. */
   autoPassedCount: number;
+  /** Rows left out because another search keyword already holds the item. */
+  skipped: (ItemLine & { keywordName: string })[];
 }
 
 /** A rule group (กลุ่ม R) with items waiting for review, and the name groups (กลุ่ม E) its items sit in. */

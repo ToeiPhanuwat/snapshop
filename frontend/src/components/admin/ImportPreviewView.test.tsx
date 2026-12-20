@@ -17,6 +17,7 @@ describe("ImportPreviewView", () => {
           feedItemCount: 15,
           ruleReviewCount: 89,
           autoPassedCount: 7,
+          skipped: [{ itemId: 9, name: "Set", keywordName: "Eucerin" }],
         })}
       />,
     );
@@ -30,13 +31,22 @@ describe("ImportPreviewView", () => {
       "15",
       "89",
       "7",
+      "1",
     ]);
+  });
+
+  test("says which keyword already holds an item that is left out", () => {
+    render(
+      <ImportPreviewView preview={importPreview({ skipped: [{ itemId: 9, name: "Set", keywordName: "Eucerin" }] })} />,
+    );
+    expect(screen.getByText("ข้าม (อยู่กับคำค้นอื่นแล้ว) (1)")).toBeInTheDocument();
+    expect(screen.getByText(/Set/).closest("li")).toHaveTextContent("9 Set — อยู่กับ Eucerin");
   });
 
   test("says a section is empty", () => {
     render(<ImportPreviewView preview={importPreview()} />);
     expect(screen.getByText("ราคาเปลี่ยน (0)")).toBeInTheDocument();
-    expect(screen.getAllByText("ไม่มี")).toHaveLength(5);
+    expect(screen.getAllByText("ไม่มี")).toHaveLength(6);
   });
 
   test("shows the old and the new price of each changed item", () => {

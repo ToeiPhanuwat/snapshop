@@ -1,5 +1,6 @@
 package com.snapshop.repository;
 
+import com.snapshop.dto.response.MissingImagesResponse;
 import com.snapshop.dto.response.ProductImageTargetResponse;
 import com.snapshop.model.enums.ImageFormat;
 import com.snapshop.service.importing.ProductName;
@@ -50,6 +51,26 @@ public class ProductImageRepository {
 				.param("ids", itemIds)
 				.query((rs, i) -> Map.entry(rs.getLong("item_id"), rs.getString("url"))).list().stream()
 				.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+	}
+
+	/**
+	 * Items without a picture, per search keyword (also keywords without items). Items the user site will not show
+	 * as they are (a test shop, sold out, gone from the latest file) need no picture and are not counted.
+	 */
+	public List<MissingImagesResponse> findMissing() {
+		return jdbc.sql("""
+				SELECT k.keyword_code, k.display_name, count(p.item_id) AS total,
+				       coalesce(array_agg(p.item_id::text ORDER BY p.item_id)
+				                FILTER (WHERE p.item_id IS NOT NULL AND p.image_url IS NULL AND u.url IS NULL), '{}') AS missing
+				FROM search_keyword k
+				LEFT JOIN (product_type t JOIN marketplace_product p ON p.product_type_id = t.product_type_id
+				           AND p.active_flag = 'Y' AND p.status NOT IN ('TEST', 'OUT_OF_STOCK', 'NOT_IN_LATEST'))
+				       ON t.category_code = k.keyword_code
+				LEFT JOIN uploaded_image u ON u.item_id = p.item_id
+				GROUP BY k.keyword_code, k.display_name ORDER BY k.display_name""")
+				.query((rs, i) -> new MissingImagesResponse(rs.getString("keyword_code"), rs.getString("display_name"),
+						rs.getInt("total"), List.of((String[]) rs.getArray("missing").getArray())))
+				.list();
 	}
 
 	public Optional<ImageFormat> findFormat(long itemId) {

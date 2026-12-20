@@ -14,6 +14,7 @@ import java.util.List;
  * @param feedItemCount items the system will look up in the feed once the import is done
  * @param ruleReviewCount new items in a rule group that will wait for review
  * @param autoPassedCount new items in a rule group that pass because their name group has two or more rows
+ * @param skipped      rows left out because the item is already held by another search keyword
  */
 public record ImportPreviewResponse(
 		String fileName,
@@ -30,12 +31,16 @@ public record ImportPreviewResponse(
 		List<ItemLine> toReview,
 		int feedItemCount,
 		long ruleReviewCount,
-		int autoPassedCount) {
+		int autoPassedCount,
+		List<SkippedItem> skipped) {
 
 	public record PriceChange(long itemId, String name, BigDecimal oldPrice, BigDecimal newPrice) {
 	}
 
 	public record ItemLine(long itemId, String name) {
+	}
+
+	public record SkippedItem(long itemId, String name, String keywordName) {
 	}
 
 }

@@ -3,6 +3,7 @@ package com.snapshop.service;
 import com.snapshop.dto.response.ImportPreviewResponse;
 import com.snapshop.dto.response.ImportPreviewResponse.ItemLine;
 import com.snapshop.dto.response.ImportPreviewResponse.PriceChange;
+import com.snapshop.dto.response.ImportPreviewResponse.SkippedItem;
 import com.snapshop.model.entity.ImportBatch;
 import com.snapshop.model.entity.MarketplaceProduct;
 import com.snapshop.model.enums.ProductStatus;
@@ -22,7 +23,7 @@ final class ImportPreviews {
 	}
 
 	static ImportPreviewResponse of(String fileName, ImportBatch.Counts counts, ImportPlan plan,
-			Map<Long, MarketplaceProduct> activeById) {
+			Map<Long, MarketplaceProduct> activeById, List<SkippedItem> skipped) {
 		return new ImportPreviewResponse(fileName, counts.rows(), counts.inserted(), counts.priceChanged(),
 				counts.unchanged(), counts.notInLatest(), counts.newTypes(),
 				plan.newTypes().stream().map(NewType::name).toList(),
@@ -30,7 +31,7 @@ final class ImportPreviews {
 				priceChanges(plan, activeById),
 				plan.notInLatest().stream().map(id -> line(activeById.get(id))).toList(),
 				toReview(plan, activeById), plan.feedItemIds().size(), plan.ruleReviewCount(),
-				plan.autoPassedItemIds().size());
+				plan.autoPassedItemIds().size(), skipped);
 	}
 
 	private static List<PriceChange> priceChanges(ImportPlan plan, Map<Long, MarketplaceProduct> activeById) {

@@ -10,7 +10,7 @@
 | กลุ่ม | รายการสินค้าชนิดเดียวกันจากหลายร้าน ใช้เปรียบเทียบราคา มี 2 ชนิด: กลุ่ม E และกลุ่ม R | `product_type` |
 | กลุ่ม E | กลุ่มตามชื่ออังกฤษตรงกัน ทุกรายการมีหนึ่งกลุ่ม | `product_type.kind = NAME`, `marketplace_product.product_type_id` |
 | กลุ่ม R | กลุ่มตามกฎคำระบุสูตร บางรายการมี; รายการใหม่ในกลุ่ม R ที่กลุ่ม E มีรายการเดียวต้องผ่าน REVIEW ก่อนขึ้นเว็บ | `product_type.kind = RULE`, `marketplace_product.rule_type_id` |
-| ผ่านอัตโนมัติ | รายการใหม่ในกลุ่ม R ที่กลุ่ม E ของมันในไฟล์มี ≥ 2 แถว (หลายแถวใช้ชื่อเดียวกัน จึงยืนยันชนิดสินค้าได้เอง) จึงไม่ต้อง REVIEW | `RulePlanner`, `ImportPlan.autoPassedItemIds` |
+| ผ่านอัตโนมัติ | รายการใหม่ในกลุ่ม R ที่กลุ่ม E ของมันในไฟล์มี ≥ 2 แถว นับแถวที่ถูกข้ามด้วย (หลายแถวใช้ชื่อเดียวกัน จึงยืนยันชนิดสินค้าได้เอง) จึงไม่ต้อง REVIEW | `RulePlanner`, `ImportPlan.autoPassedItemIds` |
 | รวมกลุ่ม | admin ยืนยันกลุ่ม R แล้วกลุ่ม E ที่ติ๊กเข้าไปอยู่ใต้กลุ่ม R ทั้งกลุ่ม | `product_type.merged_into_type_id`, `RuleGroupReviewService` |
 | ยุบรวมได้ | กลุ่ม R ที่ยังไม่ยืนยัน ไม่มีรายการรอ แต่สมาชิกอยู่ในกลุ่ม E ≥ 2 กลุ่ม admin รวมกลุ่ม E เข้าไปได้ | `RuleGroupReviewService.pending`, `RuleGroupSections` |
 | ยืนยันแล้ว (กลุ่ม R) | admin กดยืนยันกลุ่ม R แล้ว หายจากหน้า REVIEW จนกว่ามีรายการใหม่เข้ากลุ่ม | `product_type.merge_reviewed_at` |
@@ -18,7 +18,10 @@
 | รหัสกลุ่ม | รหัสที่ระบบสร้าง เช่น `PT000001` ไม่เปลี่ยนตลอดอายุกลุ่ม | `product_type_code` |
 | ป้ายกลุ่มในไฟล์ | รหัสกลุ่มในไฟล์ (E001 ของกลุ่ม E, R001 ของกลุ่ม R) ใช้บอกว่าแถวไหนอยู่ด้วยกัน**เฉพาะในไฟล์นั้น** ระบบไม่เก็บ | `ImportRow.fileGroupLabel`, `RuleGroup.label` |
 | ชื่อกลุ่ม normalize | ชื่อกลุ่มที่ตัวพิมพ์เล็ก ตัดเครื่องหมายและช่องว่างซ้ำ ใช้จับคู่กลุ่มเดิม | `type_name_norm` |
-| หมวด | ชุดสินค้าจากคำค้นเดียว เช่น `DRPONG` | `category_code` |
+| คำค้น | คำที่ใช้ดึงสินค้าจาก Shopee หนึ่งคำ เช่น `DRPONG` หนึ่งไฟล์นำเข้ามีคำค้นเดียว; ฝั่ง user และหน้า export เรียกว่า "แบรนด์" | `search_keyword`, `product_type.category_code`, `?brand=` |
+| หมวดใหญ่ | หมวดบนเว็บที่รวมหลายคำค้น เช่น สกินแคร์และความงาม → Dr. PONG, Eucerin | `shop_category`, `CategoryResponse`, `?category=` |
+| ข้าม (ตอนนำเข้า) | สินค้าที่อยู่กับคำค้นอื่นแล้ว จึงไม่นำเข้าซ้ำ อยู่กับคำค้นที่นำเข้ามาก่อน | `KeywordRepository.findOtherOwners`, `ImportPreviewResponse.skipped` |
+| ไม่มีรูป | ไม่มีทั้งรูปจาก feed และรูปที่อัปโหลด นับเฉพาะรายการที่ขึ้นเว็บหรือยังขึ้นได้ | `ProductImageRepository.findMissing` |
 | รอบนำเข้า | การนำเข้าไฟล์หนึ่งครั้ง | `import_batch` |
 | ชื่อส่วนหน้า / ชื่อหลัก | ข้อความก่อน "Dr." / ตั้งแต่ "Dr." ไป มาจากคอลัมน์ `namePrefix` / `ชื่อสินค้า` ของไฟล์; ชื่อเต็มที่แสดง = ส่วนหน้า + ช่องว่าง + ชื่อหลัก | `name_prefix`, `name_core`, `ProductName.raw()` |
 | ประเภทร้าน | Mall / ร้านแนะนำ / ทั่วไป — มาจาก feed: Official shop = Mall, ไม่ใช่แต่ Preferred shop = ร้านแนะนำ, นอกนั้นทั่วไป | `ShopType` = `MALL`, `PREFERRED`, `REGULAR` |

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { getProductType, getProductTypes } from "./public";
+import { getCategories, getProductType, getProductTypes } from "./public";
 
 const fetch = vi.fn<typeof globalThis.fetch>();
 const json = (status: number, body: unknown) =>
@@ -17,6 +17,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("getCategories", () => {
+  test("lists the categories that have products", async () => {
+    fetch.mockResolvedValue(json(200, [{ code: "BEAUTY" }]));
+    expect(await getCategories()).toEqual([{ code: "BEAUTY" }]);
+    expect(fetch.mock.calls[0][0]).toBe("http://backend:8080/api/categories");
+  });
+
+  test("a missing list is an outage, not an empty shop", async () => {
+    fetch.mockResolvedValue(json(404, {}));
+    await expect(getCategories()).rejects.toThrow("Backend returned 404 for /api/categories");
+  });
+});
+
 describe("getProductTypes", () => {
   test("asks for 24 product types per page with the search", async () => {
     const page = { items: [], page: 1, size: 24, total: 30 };
@@ -27,8 +40,8 @@ describe("getProductTypes", () => {
 
   test("passes on the offer filter and the order", async () => {
     fetch.mockResolvedValue(json(200, { items: [], page: 0, size: 24, total: 0 }));
-    await getProductTypes({ q: "", page: 0, minOffers: 2, sort: "PRICE_ASC" });
-    expect(fetch.mock.calls[0][0]).toBe("http://backend:8080/api/product-types?page=0&size=24&minOffers=2&sort=PRICE_ASC");
+    await getProductTypes({ q: "", category: "BEAUTY", keyword: "DRPONG", page: 0, minOffers: 2, sort: "PRICE_ASC" });
+    expect(fetch.mock.calls[0][0]).toBe("http://backend:8080/api/product-types?category=BEAUTY&keyword=DRPONG&page=0&size=24&minOffers=2&sort=PRICE_ASC");
   });
 
   test("a missing list is an outage, not an empty shop", async () => {
