@@ -1,0 +1,28 @@
+import { Boxes, FileUp, ImageIcon, ImageOff, LayoutDashboard, ListChecks, Package, type LucideIcon } from "lucide-react";
+
+export type AdminMenuItem = { href: string; label: string; icon: LucideIcon };
+
+/** Every admin page, in the order and groups of the sidebar. A page's label is also its name in the top bar. */
+export const ADMIN_MENU: { title: string; items: AdminMenuItem[] }[] = [
+  { title: "ภาพรวม", items: [{ href: "/admin", label: "ภาพรวม", icon: LayoutDashboard }] },
+  {
+    title: "สินค้า",
+    items: [
+      { href: "/admin/products", label: "สินค้า", icon: Package },
+      { href: "/admin/types", label: "กลุ่ม", icon: Boxes },
+      { href: "/admin/rule-groups", label: "REVIEW กลุ่ม R", icon: ListChecks },
+    ],
+  },
+  {
+    title: "นำเข้า & รูปภาพ",
+    items: [
+      { href: "/admin/import", label: "นำเข้าไฟล์", icon: FileUp },
+      { href: "/admin/images", label: "รูปสินค้า", icon: ImageIcon },
+      { href: "/admin/image-export", label: "Export รหัสไม่มีรูป", icon: ImageOff },
+    ],
+  },
+];
+
+export function currentLabel(pathname: string): string | undefined {
+  return ADMIN_MENU.flatMap((group) => group.items).find((item) => item.href === pathname)?.label;
+}

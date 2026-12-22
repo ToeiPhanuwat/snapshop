@@ -23,7 +23,7 @@ backend/    Spring Boot 4.1 · Java 25 · Maven · Flyway
   src/main/resources/db/migration/   V1–V9 (+ view public_product = กฎแสดงฝั่ง user)
 frontend/   Next.js 16 · Tailwind 4.3 · App Router
   src/app/(site)/     หน้า user (หน้าแรก และหน้าเปรียบเทียบข้อเสนอ ใช้โครงและธีมเดียวกัน)
-  src/app/admin/      หน้า admin + Server Actions (actions.ts)
+  src/app/admin/      หน้า admin + Server Actions (actions.ts); เมนูข้างอยู่ใน src/lib/adminMenu.ts
   src/components/     ui / product / admin
   src/lib/api/        เรียก backend จากฝั่ง server เท่านั้น
   src/proxy.ts        บังคับล็อกอินหน้า /admin
