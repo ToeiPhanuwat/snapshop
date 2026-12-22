@@ -25,7 +25,7 @@ export function AdminProductTable({ products, empty = "ไม่มีราย�
               className={`border-b border-slate-800 bg-slate-800/50 text-[11px] light:border-slate-200 light:bg-slate-50 ${mutedText}`}
             >
               {HEADINGS.map((heading) => (
-                <th key={heading} className={`whitespace-nowrap px-4 py-3 font-semibold ${heading === "ราคา" ? "text-right" : ""}`}>
+                <th key={heading} className="whitespace-nowrap px-4 py-3 text-center font-semibold">
                   {heading}
                 </th>
               ))}
