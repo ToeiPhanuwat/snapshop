@@ -271,6 +271,16 @@ public class MarketplaceProduct {
 		this.deactivatedAt = now;
 	}
 
+	/** Back on sale by the admin's choice, with the price and status it had; that choice settles a waiting review. */
+	public void reactivate() {
+		this.activeFlag = ActiveFlag.Y;
+		this.deactivationReason = null;
+		this.deactivatedAt = null;
+		if (status == ProductStatus.REVIEW) {
+			passReview();
+		}
+	}
+
 	/** Admin checked the item. Without a known price it waits for the feed instead of showing. */
 	public void passReview() {
 		if (status != ProductStatus.REVIEW) {

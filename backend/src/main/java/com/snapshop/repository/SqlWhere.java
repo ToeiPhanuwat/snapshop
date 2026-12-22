@@ -25,17 +25,21 @@ final class SqlWhere {
 		return this;
 	}
 
-	/** Case-insensitive "contains" on any of the columns; % and _ in the text are matched literally. */
-	SqlWhere containsText(String text, String... columns) {
+	/**
+	 * Case-insensitive "contains" on any of the columns; % and _ in the text are matched literally.
+	 *
+	 * @param name the parameter that holds the text
+	 */
+	SqlWhere containsText(String text, String name, String... columns) {
 		if (text == null || text.isBlank()) {
 			return this;
 		}
 		List<String> ors = new ArrayList<>();
 		for (String column : columns) {
-			ors.add(column + " ILIKE :q ESCAPE '\\'");
+			ors.add(column + " ILIKE :" + name + " ESCAPE '\\'");
 		}
 		conditions.add("(" + String.join(" OR ", ors) + ")");
-		params.put("q", "%" + text.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+		params.put(name, "%" + text.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
 		return this;
 	}
 

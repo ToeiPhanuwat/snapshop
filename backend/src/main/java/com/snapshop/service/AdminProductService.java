@@ -6,6 +6,7 @@ import com.snapshop.dto.response.AdminProductResponse;
 import com.snapshop.dto.response.AdminProductTypeResponse;
 import com.snapshop.dto.response.PageResponse;
 import com.snapshop.enums.ActiveFlag;
+import com.snapshop.enums.AdminProductStatus;
 import com.snapshop.enums.DeactivationReason;
 import com.snapshop.enums.TypeKind;
 import com.snapshop.exception.BusinessRuleException;
@@ -13,15 +14,20 @@ import com.snapshop.exception.NotFoundException;
 import com.snapshop.model.MarketplaceProduct;
 import com.snapshop.model.ProductType;
 import com.snapshop.repository.AdminProductRow;
+import com.snapshop.repository.ImportLockRepository;
 import com.snapshop.repository.MarketplaceProductRepository;
 import com.snapshop.repository.ProductQueryRepository;
 import com.snapshop.repository.ProductTypeRepository;
 import com.snapshop.service.importing.ProductName;
 import java.time.Instant;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Admin decisions the import cannot make: resolve REVIEW, move an item to another type, mark it discontinued. */
+/**
+ * Admin decisions the import cannot make: resolve REVIEW, move an item to another type, take it off sale and
+ * put it back.
+ */
 @Service
 @Transactional
 public class AdminProductService {
@@ -29,17 +35,24 @@ public class AdminProductService {
 	private final MarketplaceProductRepository products;
 	private final ProductTypeRepository types;
 	private final ProductQueryRepository queries;
+	private final ImportLockRepository importLock;
 
 	public AdminProductService(MarketplaceProductRepository products, ProductTypeRepository types,
-			ProductQueryRepository queries) {
+			ProductQueryRepository queries, ImportLockRepository importLock) {
 		this.products = products;
 		this.types = types;
 		this.queries = queries;
+		this.importLock = importLock;
 	}
 
 	@Transactional(readOnly = true)
 	public PageResponse<AdminProductResponse> products(AdminProductSearchRequest request) {
 		return queries.findAdminProducts(request).map(AdminProductService::response);
+	}
+
+	@Transactional(readOnly = true)
+	public Map<AdminProductStatus, Long> statusCounts(AdminProductSearchRequest request) {
+		return queries.countAdminProductsByStatus(request);
 	}
 
 	@Transactional(readOnly = true)
@@ -72,6 +85,20 @@ public class AdminProductService {
 
 	public void markDiscontinued(long itemId) {
 		current(itemId).deactivate(DeactivationReason.DISCONTINUED, Instant.now());
+	}
+
+	/**
+	 * Puts a discontinued item back on sale; an item already on sale stays as it is. Waits for a running import, which
+	 * may be putting the same item back as a new version.
+	 */
+	public AdminProductResponse reactivate(long itemId) {
+		importLock.lockForThisTransaction();
+		MarketplaceProduct newest = products.findByItemIdOrderByIdDesc(itemId).stream().findFirst()
+				.orElseThrow(() -> new NotFoundException("ไม่พบสินค้า " + itemId));
+		if (newest.getDeactivationReason() == DeactivationReason.DISCONTINUED) {
+			newest.reactivate();
+		}
+		return reload(itemId);
 	}
 
 	private MarketplaceProduct current(long itemId) {

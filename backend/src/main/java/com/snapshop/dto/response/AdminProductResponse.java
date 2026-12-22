@@ -1,12 +1,12 @@
 package com.snapshop.dto.response;
 
-import com.snapshop.enums.ProductStatus;
+import com.snapshop.enums.AdminProductStatus;
 import com.snapshop.enums.ShopType;
 import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
- * The current version of an item as the admin sees it, including whether users can see it.
+ * An item as the admin sees it, on sale or discontinued, including whether users can see it.
  *
  * @param imageUrl the feed's image, else the one an admin uploaded; null when there is neither
  */
@@ -17,7 +17,7 @@ public record AdminProductResponse(
 		String shopName,
 		ShopType shopType,
 		BigDecimal price,
-		ProductStatus status,
+		AdminProductStatus status,
 		String productTypeCode,
 		String typeName,
 		boolean onUserSite,

@@ -1,12 +1,12 @@
 package com.snapshop.repository;
 
-import com.snapshop.enums.ProductStatus;
+import com.snapshop.enums.AdminProductStatus;
 import com.snapshop.enums.ShopType;
 import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
- * The current version of an item as stored, with the name in its two parts.
+ * The version of an item the admin list shows, as stored, with the name in its two parts.
  *
  * @param imageUrl the feed's image, else the one an admin uploaded; null when there is neither
  */
@@ -18,7 +18,7 @@ public record AdminProductRow(
 		String shopName,
 		ShopType shopType,
 		BigDecimal price,
-		ProductStatus status,
+		AdminProductStatus status,
 		String productTypeCode,
 		String typeName,
 		boolean onUserSite,
