@@ -14,6 +14,7 @@ import com.snapshop.exception.NotFoundException;
 import com.snapshop.model.MarketplaceProduct;
 import com.snapshop.model.ProductType;
 import com.snapshop.repository.AdminProductRow;
+import com.snapshop.repository.ImportBatchRepository;
 import com.snapshop.repository.ImportLockRepository;
 import com.snapshop.repository.MarketplaceProductRepository;
 import com.snapshop.repository.ProductQueryRepository;
@@ -36,13 +37,15 @@ public class AdminProductService {
 	private final ProductTypeRepository types;
 	private final ProductQueryRepository queries;
 	private final ImportLockRepository importLock;
+	private final ImportBatchRepository batches;
 
 	public AdminProductService(MarketplaceProductRepository products, ProductTypeRepository types,
-			ProductQueryRepository queries, ImportLockRepository importLock) {
+			ProductQueryRepository queries, ImportLockRepository importLock, ImportBatchRepository batches) {
 		this.products = products;
 		this.types = types;
 		this.queries = queries;
 		this.importLock = importLock;
+		this.batches = batches;
 	}
 
 	@Transactional(readOnly = true)
@@ -88,7 +91,8 @@ public class AdminProductService {
 	}
 
 	/**
-	 * Puts a discontinued item back on sale; an item already on sale stays as it is. Waits for a running import, which
+	 * Puts a discontinued item back on sale; it shows again only if the latest import of its keyword found it. An item
+	 * already on sale stays as it is. Waits for a running import, which
 	 * may be putting the same item back as a new version.
 	 */
 	public AdminProductResponse reactivate(long itemId) {
@@ -96,7 +100,7 @@ public class AdminProductService {
 		MarketplaceProduct newest = products.findByItemIdOrderByIdDesc(itemId).stream().findFirst()
 				.orElseThrow(() -> new NotFoundException("ไม่พบสินค้า " + itemId));
 		if (newest.getDeactivationReason() == DeactivationReason.DISCONTINUED) {
-			newest.reactivate();
+			newest.reactivate(batches.findLatestIdForType(newest.getProductTypeId()));
 		}
 		return reload(itemId);
 	}

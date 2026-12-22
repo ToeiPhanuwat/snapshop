@@ -106,7 +106,7 @@ class ImportPlannerTest {
 		ImportPlan plan = plan(row(1, "E001", "S", 100));
 
 		assertThat(plan.newVersions()).isEmpty();
-		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.OK));
+		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.OK, null));
 	}
 
 	@Test
@@ -130,7 +130,7 @@ class ImportPlannerTest {
 
 		ImportPlan plan = plan(row(1, "E001", "S", null), row(2, "E001", "S", null));
 
-		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.OK));
+		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.OK, null));
 		assertNewVersion(single(plan.newVersions()), 2, new Existing(10), ProductStatus.PRICE_PENDING);
 	}
 
@@ -140,7 +140,7 @@ class ImportPlannerTest {
 
 		ImportPlan plan = plan(row(1, "E001", "S", null));
 
-		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.PRICE_PENDING));
+		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.PRICE_PENDING, null));
 	}
 
 	@Test
@@ -190,7 +190,7 @@ class ImportPlannerTest {
 
 		ImportPlan plan = plan(row(1, "E001", "S", 100), row(2, "E001", "S", 90));
 
-		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.REVIEW));
+		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.REVIEW, null));
 		assertThat(single(plan.newVersions()).status()).isEqualTo(ProductStatus.REVIEW);
 	}
 
@@ -211,7 +211,7 @@ class ImportPlannerTest {
 
 		ImportPlan plan = plan(row(1, "E001", "S", 100));
 
-		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.OK));
+		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.OK, null));
 	}
 
 	// ---- special items ----

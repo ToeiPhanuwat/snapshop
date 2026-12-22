@@ -193,7 +193,7 @@ public class ImportService {
 		}
 
 		private void seenAgain(MarketplaceProduct product, SeenAgain s) {
-			product.markSeen(s.status(), batchId, now);
+			product.markSeen(s.status(), s.affiliateUrl(), batchId, now);
 			FeedNeed need = feedNeeds.get(product.getItemId());
 			if (need == null) {
 				product.priceGivenByFile();

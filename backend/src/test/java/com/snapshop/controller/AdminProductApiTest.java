@@ -1,6 +1,7 @@
 package com.snapshop.controller;
 
 import static com.snapshop.TestCsv.csv;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.contains;
@@ -217,6 +218,52 @@ class AdminProductApiTest {
 				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value(after));
 	}
 
+	@ParameterizedTest
+	@CsvSource({ "2, OK", "2, REVIEW", "2, OUT_OF_STOCK", "5, PRICE_PENDING" })
+	void reactivatedItemThatTheLatestImportDidNotFindStaysOffTheUserSite(long itemId, String before) throws Exception {
+		jdbc.sql("UPDATE marketplace_product SET status = ? WHERE item_id = ?").params(before, itemId).update();
+		discontinue(itemId);
+		importFile("DRPONG", TestCsv.csv().item(3, "50", "U001", "Cream").file());
+
+		mvc.perform(post("/api/admin/products/{itemId}/reactivate", itemId).with(ADMIN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("NOT_IN_LATEST"))
+				.andExpect(jsonPath("$.onUserSite").value(false));
+
+		// the next import that finds it shows it, without a review
+		importFile("DRPONG", PublicApiTest.baseCatalog().file());
+		mvc.perform(get("/api/admin/products").param("itemId", String.valueOf(itemId)).with(ADMIN))
+				.andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.items[0].status").value(itemId == 5 ? "PRICE_PENDING" : "OK"));
+	}
+
+	@Test
+	void importOfAnotherKeywordDoesNotCountAsTheLatestForAReactivatedItem() throws Exception {
+		mvc.perform(json(post("/api/admin/keywords"), "{\"code\":\"OTHER\",\"name\":\"Other\",\"categoryCode\":\""
+				+ jdbc.sql("SELECT shop_category_code FROM search_keyword WHERE keyword_code = 'DRPONG'")
+						.query(String.class).single() + "\"}")).andExpect(status().is2xxSuccessful());
+		discontinue(2);
+		importFile("OTHER", TestCsv.csv().item(900, "50", "U001", "Other cream").file());
+
+		mvc.perform(post("/api/admin/products/{itemId}/reactivate", 2).with(ADMIN))
+				.andExpect(jsonPath("$.status").value("OK"));
+	}
+
+	@Test
+	void importAtTheSamePriceTakesOverTheNewAffiliateLink() throws Exception {
+		int row = productId(2);
+
+		importFile("DRPONG", edited(PublicApiTest.baseCatalog(), "https://s.shopee.co.th/a2", "https://s.shopee.co.th/new2"));
+		mvc.perform(get("/api/products/{itemId}", 2))
+				.andExpect(jsonPath("$.product.link").value("https://s.shopee.co.th/new2"));
+
+		// a file without the link keeps the one there is
+		importFile("DRPONG", edited(PublicApiTest.baseCatalog(), "https://s.shopee.co.th/a2", ""));
+		mvc.perform(get("/api/products/{itemId}", 2))
+				.andExpect(jsonPath("$.product.link").value("https://s.shopee.co.th/new2"));
+		assertThat(productId(2)).isEqualTo(row);
+	}
+
 	@Test
 	void reactivatingChangesNothingForAnItemOnSaleAndNeedsAKnownItem() throws Exception {
 		jdbc.sql("UPDATE marketplace_product SET status = 'REVIEW' WHERE item_id = 3").update();
@@ -258,10 +305,24 @@ class AdminProductApiTest {
 
 	/** Imports the catalog again, with item 2 at another price. */
 	private void importAgain(TestCsv catalog, String priceOfItem2) throws Exception {
-		String file = new String(catalog.file().getBytes(), StandardCharsets.UTF_8).replace(",120,", "," + priceOfItem2 + ",");
-		mvc.perform(multipart("/api/admin/imports?category=DRPONG")
-				.file(new MockMultipartFile("file", "again.csv", "text/csv", file.getBytes(StandardCharsets.UTF_8)))
-				.with(ADMIN)).andExpect(status().isOk());
+		importFile("DRPONG", edited(catalog, ",120,", "," + priceOfItem2 + ","));
+	}
+
+	private void importFile(String keyword, MockMultipartFile file) throws Exception {
+		mvc.perform(multipart("/api/admin/imports").file(file).param("category", keyword).with(ADMIN))
+				.andExpect(status().isOk());
+	}
+
+	/** The catalog's file with one text replaced. */
+	private static MockMultipartFile edited(TestCsv catalog, String from, String to) throws Exception {
+		String file = new String(catalog.file().getBytes(), StandardCharsets.UTF_8).replace(from, to);
+		return new MockMultipartFile("file", "again.csv", "text/csv", file.getBytes(StandardCharsets.UTF_8));
+	}
+
+	/** The one row of an item that never changed its price. */
+	private int productId(long itemId) {
+		return jdbc.sql("SELECT product_id FROM marketplace_product WHERE item_id = ?").param(itemId)
+				.query(Integer.class).single();
 	}
 
 	/** The search finds exactly these items, in this order (group name, then price). */

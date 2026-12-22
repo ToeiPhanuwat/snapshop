@@ -74,7 +74,7 @@ public class MarketplaceProduct {
 	@Column(name = "product_url", nullable = false, updatable = false)
 	private String productUrl;
 
-	@Column(name = "affiliate_url", updatable = false)
+	@Column(name = "affiliate_url")
 	private String affiliateUrl;
 
 	@Column(name = "image_url")
@@ -255,8 +255,12 @@ public class MarketplaceProduct {
 		return next;
 	}
 
-	public void markSeen(ProductStatus newStatus, long batchId, Instant now) {
+	/** Found again at the same price. The newest link is the one to use; without one the stored link stays. */
+	public void markSeen(ProductStatus newStatus, String newAffiliateUrl, long batchId, Instant now) {
 		this.status = newStatus;
+		if (newAffiliateUrl != null) {
+			this.affiliateUrl = newAffiliateUrl;
+		}
 		this.lastSeenBatchId = batchId;
 		this.lastSeenAt = now;
 	}
@@ -271,12 +275,17 @@ public class MarketplaceProduct {
 		this.deactivatedAt = now;
 	}
 
-	/** Back on sale by the admin's choice, with the price and status it had; that choice settles a waiting review. */
-	public void reactivate() {
+	/**
+	 * Back on sale by the admin's choice, with the price and status it had; that choice settles a waiting review. An
+	 * import leaves items off sale alone, so whether the latest one found this item is only settled here.
+	 */
+	public void reactivate(long latestBatchId) {
 		this.activeFlag = ActiveFlag.Y;
 		this.deactivationReason = null;
 		this.deactivatedAt = null;
-		if (status == ProductStatus.REVIEW) {
+		if (lastSeenBatchId != latestBatchId) {
+			markNotInLatest();
+		} else if (status == ProductStatus.REVIEW) {
 			passReview();
 		}
 	}
