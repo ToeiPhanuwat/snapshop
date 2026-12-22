@@ -14,10 +14,13 @@ async function groupCodeOf(page: Page, typeName: string): Promise<string> {
   return code;
 }
 
-/** The admin's row of one item: search the products page (by name, shop or group), then pick the item id. */
-async function itemRow(page: Page, search: string, itemId: string) {
-  await page.goto(`/admin/products?q=${encodeURIComponent(search)}`);
-  const row = page.getByRole("listitem").filter({ hasText: `item ${itemId}` });
+/** The admin's row of one item (with the one below it for moving and messages), found by its id. */
+async function itemRow(page: Page, itemId: string) {
+  await page.goto("/admin/products");
+  await page.getByLabel("รหัสสินค้า").fill(itemId);
+  await page.getByRole("button", { name: "ค้นหา", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`itemId=${itemId}`));
+  const row = page.getByRole("rowgroup").filter({ hasText: itemId });
   await expect(row).toHaveCount(1);
   return row;
 }
@@ -26,36 +29,58 @@ test.describe.configure({ mode: "serial" });
 
 test("the admin moves an item into another group, and shoppers see it there", async ({ page }) => {
   const sunscreen = await groupCodeOf(page, SUNSCREEN);
-  const row = await itemRow(page, NIGHT_CREAM, "900000000007");
+  const row = await itemRow(page, "900000000007");
 
-  await row.getByRole("textbox", { name: "ย้ายไปกลุ่ม" }).fill(sunscreen.toLowerCase());
   await row.getByRole("button", { name: "ย้ายกลุ่ม" }).click();
-  await expect(row.getByRole("status")).toHaveText(`ย้ายไป ${sunscreen} แล้ว`);
+  await row.getByRole("textbox", { name: "ย้ายไปกลุ่ม" }).fill(sunscreen.toLowerCase());
+  await row.getByRole("button", { name: "ย้าย", exact: true }).click();
+  await expect(row.getByText(`ย้ายไป ${sunscreen} แล้ว`)).toBeVisible();
 
   await page.goto(`/types/${sunscreen}`);
   await expect(page.getByRole("listitem").filter({ hasText: NIGHT_CREAM })).toHaveCount(1);
 });
 
-test("the admin marks an item discontinued after confirming, and shoppers no longer see it", async ({ page }) => {
+test("the admin takes an item off sale and puts it back, and shoppers see the difference", async ({ page }) => {
   const sunscreen = await groupCodeOf(page, SUNSCREEN);
-  const row = await itemRow(page, "E2E Shop Gamma", "900000000003");
+  const offer = page.getByRole("article").filter({ hasText: "E2E Shop Gamma" });
+  const row = await itemRow(page, "900000000003");
+  const sale = row.getByRole("switch", { name: "เปิดขาย" });
+  await expect(sale).toBeChecked();
 
-  // First the admin changes their mind: nothing happens.
-  page.once("dialog", (dialog) => dialog.dismiss());
-  await row.getByRole("button", { name: "เลิกขาย" }).click();
-  await expect(row.getByRole("status")).toHaveCount(0);
-
-  page.once("dialog", (dialog) => {
-    expect(dialog.message()).toContain("900000000003");
-    return dialog.accept();
-  });
-  await row.getByRole("button", { name: "เลิกขาย" }).click();
-  // The item is no longer current, so it leaves the list (with its message) once the page data reloads.
-  await expect(row).toHaveCount(0);
-
+  await sale.click();
+  // The item stays in the admin's list, so it can be put back.
+  await expect(sale).not.toBeChecked();
+  await expect(row.getByText("เลิกขาย", { exact: true })).toBeVisible();
   await page.goto(`/types/${sunscreen}`);
   await expect(offerCards(page).first()).toContainText(SUNSCREEN);
-  await expect(page.getByText("E2E Shop Gamma")).toHaveCount(0);
+  await expect(offer).toHaveCount(0);
+
+  await itemRow(page, "900000000003");
+  await sale.click();
+  await expect(sale).toBeChecked();
+  await expect(row.getByText("ปกติ", { exact: true })).toBeVisible();
+  await page.goto(`/types/${sunscreen}`);
+  await expect(offer).toHaveCount(1);
+});
+
+test("the status cards and the search narrow the list together, and one button clears both", async ({ page }) => {
+  await page.goto("/admin/products");
+  const cards = page.getByRole("navigation", { name: "กรองตามสถานะ" });
+  const rows = page.getByRole("rowgroup").filter({ has: page.getByRole("switch") });
+  const all = await rows.count();
+
+  await cards.getByRole("link", { name: /^ปกติ/ }).click();
+  await expect(page).toHaveURL(/status=OK/);
+  await page.getByLabel("ร้านค้า").fill("gamma");
+  await page.getByRole("button", { name: "ค้นหา", exact: true }).click();
+  await expect(page).toHaveURL(/shop=gamma/);
+  await expect(page).toHaveURL(/status=OK/);
+  await expect(rows.filter({ hasNotText: "E2E Shop Gamma" })).toHaveCount(0);
+  await expect(cards.getByRole("link", { name: /^ปกติ/ })).toContainText(String(await rows.count()));
+
+  await page.getByRole("button", { name: "ล้างค่าการค้นหา" }).click();
+  await expect(page).toHaveURL("/admin/products");
+  await expect(rows).toHaveCount(all);
 });
 
 test("the feed buttons are off and say why when no feed link is set", async ({ page }) => {

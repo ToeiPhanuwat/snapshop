@@ -12,6 +12,7 @@ import {
   markDiscontinued,
   moveProduct,
   previewImport,
+  reactivate,
   resolveReview,
   uploadProductImage,
 } from "@/lib/api/admin";
@@ -112,13 +113,16 @@ export async function moveAction(_: ActionState, formData: FormData): Promise<Ac
   return { ok: true, message: `ย้ายไป ${code} แล้ว` };
 }
 
-export async function deactivateAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  const result = await markDiscontinued(itemIdOf(formData));
+/** Puts an item on sale (`onSale` = "true") or takes it off. */
+export async function saleAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const itemId = itemIdOf(formData);
+  const onSale = textOf(formData, "onSale") === "true";
+  const result = await (onSale ? reactivate(itemId) : markDiscontinued(itemId));
   if (!result.ok) {
     return failure(result);
   }
   refresh();
-  return { ok: true, message: "บันทึกว่าเลิกขายแล้ว" };
+  return { ok: true, message: onSale ? "เปิดขายแล้ว" : "บันทึกว่าเลิกขายแล้ว" };
 }
 
 /** Confirms one rule group: the ticked name groups ("merge") join it, and all its items pass review. */

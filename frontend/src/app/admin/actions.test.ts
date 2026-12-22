@@ -13,14 +13,14 @@ import {
   moveProduct,
   resolveReview,
   previewImport,
+  reactivate,
   uploadProductImage,
 } from "@/lib/api/admin";
 import type { Result } from "@/lib/api/http";
-import { importPreview, importResult, imageTarget } from "@/test/fixtures";
+import { adminProduct, importPreview, importResult, imageTarget } from "@/test/fixtures";
 import {
   addKeywordAction,
   confirmRuleGroupAction,
-  deactivateAction,
   checkFeedAction,
   deleteFeedAction,
   importAction,
@@ -28,6 +28,7 @@ import {
   lookupImageTargetsAction,
   moveAction,
   resolveAction,
+  saleAction,
   previewImportAction,
   uploadImageAction,
 } from "./actions";
@@ -44,6 +45,7 @@ vi.mock("@/lib/api/admin", () => ({
   moveProduct: vi.fn(),
   resolveReview: vi.fn(),
   previewImport: vi.fn(),
+  reactivate: vi.fn(),
   uploadProductImage: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
@@ -147,16 +149,24 @@ describe("item actions", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  test("deactivateAction marks the item discontinued", async () => {
+  test("saleAction puts the item back on sale", async () => {
+    vi.mocked(reactivate).mockResolvedValue(okResult(adminProduct()));
+    expect(await saleAction(null, form({ itemId: "1001", onSale: "true" }))).toEqual({ ok: true, message: "เปิดขายแล้ว" });
+    expect(reactivate).toHaveBeenCalledWith(1001);
+    expect(markDiscontinued).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  test("saleAction marks the item discontinued", async () => {
     vi.mocked(markDiscontinued).mockResolvedValue(okResult(undefined));
-    expect(await deactivateAction(null, form({ itemId: "1001" }))).toEqual({ ok: true, message: "บันทึกว่าเลิกขายแล้ว" });
+    expect(await saleAction(null, form({ itemId: "1001", onSale: "false" }))).toEqual({ ok: true, message: "บันทึกว่าเลิกขายแล้ว" });
     expect(markDiscontinued).toHaveBeenCalledWith(1001);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   test.each([
     ["resolveAction", resolveAction, resolveReview],
-    ["deactivateAction", deactivateAction, markDiscontinued],
+    ["saleAction", saleAction, markDiscontinued],
   ] as const)("%s passes on the backend's reason and does not reload", async (_, action, api) => {
     vi.mocked(api).mockResolvedValue(failed(409, { detail: "สถานะไม่ใช่ REVIEW" }));
     expect(await action(null, form({ itemId: "1001" }))).toEqual({
@@ -169,7 +179,7 @@ describe("item actions", () => {
 
   test.each(["0", "-1", "abc", "1.5", "", "9007199254740993"])("refuses the item id %j", async (itemId) => {
     await expect(resolveAction(null, form({ itemId }))).rejects.toThrow("itemId ไม่ถูกต้อง");
-    await expect(deactivateAction(null, form({ itemId }))).rejects.toThrow("itemId ไม่ถูกต้อง");
+    await expect(saleAction(null, form({ itemId }))).rejects.toThrow("itemId ไม่ถูกต้อง");
     await expect(moveAction(null, form({ itemId, productTypeCode: "PT000001" }))).rejects.toThrow("itemId ไม่ถูกต้อง");
     expect(resolveReview).not.toHaveBeenCalled();
     expect(markDiscontinued).not.toHaveBeenCalled();

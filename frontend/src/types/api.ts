@@ -2,6 +2,8 @@
 
 export type ShopType = "MALL" | "PREFERRED" | "REGULAR";
 export type ProductStatus = "OK" | "NOT_IN_LATEST" | "TEST" | "OUT_OF_STOCK" | "REVIEW" | "PRICE_PENDING";
+/** Status in the admin's list: that of the version on sale, or that the admin took the item off sale. */
+export type AdminProductStatus = ProductStatus | "DISCONTINUED";
 export type ProductSort = "PRICE_ASC" | "PRICE_DESC" | "NAME";
 export type TypeSort = "RECOMMENDED" | "PRICE_ASC" | "PRICE_DESC";
 
@@ -97,7 +99,7 @@ export interface AdminProduct {
   shopName: string;
   shopType: ShopType;
   price: number | null;
-  status: ProductStatus;
+  status: AdminProductStatus;
   productTypeCode: string;
   typeName: string;
   onUserSite: boolean;

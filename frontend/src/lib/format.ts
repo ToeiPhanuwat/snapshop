@@ -1,4 +1,4 @@
-import type { ProductStatus, ShopType } from "@/types/api";
+import type { AdminProductStatus, ShopType } from "@/types/api";
 
 const baht = new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB", maximumFractionDigits: 2 });
 const dateTime = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
@@ -22,11 +22,12 @@ export const SHOP_TYPE_LABEL: Record<ShopType, string> = {
   REGULAR: "ทั่วไป",
 };
 
-export const STATUS_LABEL: Record<ProductStatus, string> = {
+export const STATUS_LABEL: Record<AdminProductStatus, string> = {
   OK: "ปกติ",
   NOT_IN_LATEST: "ไม่อยู่ในรอบล่าสุด",
   TEST: "สินค้าทดสอบ",
   OUT_OF_STOCK: "สินค้าหมด",
   REVIEW: "รอตรวจ",
   PRICE_PENDING: "รอราคาจากฟีด",
+  DISCONTINUED: "เลิกขาย",
 };
