@@ -6,8 +6,10 @@ import com.snapshop.dto.request.TypeSearchRequest;
 import com.snapshop.dto.response.AdminProductResponse;
 import com.snapshop.dto.response.AdminProductTypeResponse;
 import com.snapshop.dto.response.PageResponse;
+import com.snapshop.enums.AdminProductStatus;
 import com.snapshop.service.AdminProductService;
 import jakarta.validation.Valid;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -33,6 +35,11 @@ public class AdminProductController {
 		return service.products(request);
 	}
 
+	@GetMapping("/products/status-counts")
+	public Map<AdminProductStatus, Long> statusCounts(@Valid @ModelAttribute AdminProductSearchRequest request) {
+		return service.statusCounts(request);
+	}
+
 	@GetMapping("/product-types")
 	public PageResponse<AdminProductTypeResponse> types(@Valid @ModelAttribute TypeSearchRequest request) {
 		return service.types(request);
@@ -52,6 +59,11 @@ public class AdminProductController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deactivate(@PathVariable long itemId) {
 		service.markDiscontinued(itemId);
+	}
+
+	@PostMapping("/products/{itemId}/reactivate")
+	public AdminProductResponse reactivate(@PathVariable long itemId) {
+		return service.reactivate(itemId);
 	}
 
 }

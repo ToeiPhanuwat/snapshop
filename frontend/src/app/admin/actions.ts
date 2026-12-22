@@ -12,16 +12,20 @@ import {
   markDiscontinued,
   moveProduct,
   previewImport,
+  reactivate,
   resolveReview,
   uploadProductImage,
 } from "@/lib/api/admin";
 import type { Result } from "@/lib/api/http";
-import type { ImportPreview, ImportResult, ProductImageTarget } from "@/types/api";
+import { formatPrice, STATUS_LABEL } from "@/lib/format";
+import type { AdminProduct, ImportPreview, ImportResult, ProductImageTarget } from "@/types/api";
 
 /** What an admin form shows after its action ran. */
 export type ActionState = {
   ok: boolean;
   message: string;
+  /** Done, but not with the effect the admin may expect. */
+  warning?: boolean;
   errors?: string[];
   result?: ImportResult;
   preview?: ImportPreview;
@@ -112,13 +116,28 @@ export async function moveAction(_: ActionState, formData: FormData): Promise<Ac
   return { ok: true, message: `ย้ายไป ${code} แล้ว` };
 }
 
-export async function deactivateAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  const result = await markDiscontinued(itemIdOf(formData));
+/** What putting an item back on sale led to: an item on sale is not always on the user site. */
+function reactivated({ status, onUserSite, price }: AdminProduct): ActionState {
+  if (onUserSite) {
+    return { ok: true, message: `เปิดขายแล้ว แสดงบนเว็บด้วยราคาเดิม ${formatPrice(price)}` };
+  }
+  const reason =
+    status === "NOT_IN_LATEST"
+      ? "ไม่อยู่ในไฟล์นำเข้ารอบล่าสุด จะขึ้นเมื่อพบในไฟล์รอบถัดไป"
+      : `สถานะเป็น "${STATUS_LABEL[status]}"`;
+  return { ok: true, warning: true, message: `เปิดสวิตช์แล้ว แต่ยังไม่ขึ้นเว็บ เพราะ${reason}` };
+}
+
+/** Puts an item on sale (`onSale` = "true") or takes it off. */
+export async function saleAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const itemId = itemIdOf(formData);
+  const onSale = textOf(formData, "onSale") === "true";
+  const result = await (onSale ? reactivate(itemId) : markDiscontinued(itemId));
   if (!result.ok) {
     return failure(result);
   }
   refresh();
-  return { ok: true, message: "บันทึกว่าเลิกขายแล้ว" };
+  return result.data ? reactivated(result.data) : { ok: true, message: "บันทึกว่าเลิกขายแล้ว" };
 }
 
 /** Confirms one rule group: the ticked name groups ("merge") join it, and all its items pass review. */

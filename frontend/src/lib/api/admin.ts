@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { basicAuthHeader, isAdminAuthorization } from "@/lib/auth";
 import type {
   AdminProduct,
+  AdminProductStatus,
   AdminProductType,
   Category,
   FeedState,
@@ -13,8 +14,8 @@ import type {
   MissingImages,
   Page,
   ProductImageTarget,
-  ProductStatus,
   RuleGroupReview,
+  ShopType,
 } from "@/types/api";
 import { query, request, type Result } from "./http";
 
@@ -38,13 +39,24 @@ async function adminGet<T>(path: string): Promise<T> {
   return result.data;
 }
 
-export function getAdminProducts(params: {
-  status?: ProductStatus;
+/** What the admin searches items by; empty fields are left out, and the ones given must all match. */
+export interface AdminProductSearch {
+  name?: string;
+  shop?: string;
+  itemId?: string;
   typeCode?: string;
-  q?: string;
-  page?: number;
-}): Promise<Page<AdminProduct>> {
-  return adminGet("/api/admin/products" + query({ ...params, size: 100 }));
+  shopType?: ShopType | "";
+}
+
+export function getAdminProducts(
+  params: AdminProductSearch & { status?: AdminProductStatus | ""; page?: number; size: number },
+): Promise<Page<AdminProduct>> {
+  return adminGet("/api/admin/products" + query({ ...params }));
+}
+
+/** How many items the search finds in each status. */
+export function getProductStatusCounts(search: AdminProductSearch): Promise<Record<AdminProductStatus, number>> {
+  return adminGet("/api/admin/products/status-counts" + query({ ...search }));
 }
 
 export function getAdminTypes(params: { q?: string; page?: number }): Promise<Page<AdminProductType>> {
@@ -113,6 +125,11 @@ export function confirmRuleGroup(code: string, mergeTypeCodes: string[]): Promis
 
 export function markDiscontinued(itemId: number): Promise<Result<void>> {
   return adminRequest(`/api/admin/products/${itemId}/deactivate`, { method: "POST" });
+}
+
+/** Puts an item the admin took off sale back; one that is on sale stays as it is. */
+export function reactivate(itemId: number): Promise<Result<AdminProduct>> {
+  return adminRequest(`/api/admin/products/${itemId}/reactivate`, { method: "POST" });
 }
 
 export function getFeedState(): Promise<FeedState> {

@@ -11,13 +11,15 @@ import com.snapshop.dto.response.PageResponse;
 import com.snapshop.dto.response.PriceHistoryResponse;
 import com.snapshop.dto.response.ProductTypeSummaryResponse;
 import com.snapshop.dto.response.TypeImageResponse;
-import com.snapshop.enums.ProductStatus;
+import com.snapshop.enums.AdminProductStatus;
 import com.snapshop.enums.ShopType;
 import com.snapshop.enums.TypeKind;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -57,14 +59,31 @@ public class ProductQueryRepository {
 			       (array_agg(product_url ORDER BY %1$s))[1] AS product_url""".formatted(TYPE_OFFER_ORDER, TYPE_KEYS)
 			+ TYPE_ITEMS;
 
+	/** {@link AdminProductStatus} of a listed version. */
+	private static final String ADMIN_STATUS = "CASE WHEN p.active_flag = 'Y' THEN p.status ELSE 'DISCONTINUED' END";
+
+	/**
+	 * One version per item: the one on sale, or the newest one when the admin marked the item discontinued. Versions
+	 * replaced by a new price, or by an import that found the item again, are history.
+	 */
+	private static final String ADMIN_LISTED = """
+			(p.active_flag = 'Y' OR (p.deactivation_reason = 'DISCONTINUED' AND NOT EXISTS (
+			    SELECT 1 FROM marketplace_product n WHERE n.item_id = p.item_id AND n.product_id > p.product_id)))""";
+
+	private static final String ADMIN_PRODUCT_TABLES =
+			" FROM marketplace_product p JOIN product_type t ON t.product_type_id = p.product_type_id";
+
+	/** The name as the admin reads it (ProductName.raw()). */
+	private static final String FULL_NAME = "concat_ws(' ', nullif(p.name_prefix, ''), p.name_core)";
+
 	/** The picture follows the user site's rule: the feed's, else the uploaded one. */
 	private static final String ADMIN_PRODUCT = """
-			SELECT p.product_id, p.item_id, p.name_prefix, p.name_core, p.shop_name, p.shop_type, p.price, p.status,
-			       p.last_seen_at, p.affiliate_url, p.product_url, t.product_type_code, t.type_name,
+			SELECT p.product_id, p.item_id, p.name_prefix, p.name_core, p.shop_name, p.shop_type, p.price,
+			       %s AS status, p.last_seen_at, p.affiliate_url, p.product_url, t.product_type_code, t.type_name,
 			       coalesce(p.image_url, u.url) AS image_url,
 			       EXISTS (SELECT 1 FROM public_product pp WHERE pp.product_id = p.product_id) AS on_user_site
-			FROM marketplace_product p JOIN product_type t ON t.product_type_id = p.product_type_id
-			LEFT JOIN uploaded_image u ON u.item_id = p.item_id""";
+			%s
+			LEFT JOIN uploaded_image u ON u.item_id = p.item_id""".formatted(ADMIN_STATUS, ADMIN_PRODUCT_TABLES);
 
 	private static final String ADMIN_TYPE = """
 			SELECT t.product_type_code, t.type_name, t.kind, m.product_type_code AS merged_into_code, t.created_at,
@@ -88,7 +107,7 @@ public class ProductQueryRepository {
 		SqlWhere where = new SqlWhere()
 				.ifPresent(r.category(), "shop_category_code = :category", "category")
 				.ifPresent(r.keyword(), "keyword_code = :keyword", "keyword")
-				.containsText(r.q(), "type_name");
+				.containsText(r.q(), "q", "type_name");
 		// minOffers is a validated number, so it goes into the SQL the same way the page size does
 		String grouped = where.sql() + " GROUP BY " + TYPE_KEYS + " HAVING count(*) >= " + r.minOffers();
 		List<ProductTypeSummaryResponse> items = jdbc.sql(TYPE_SUMMARY + grouped + orderBy(r.sort())
@@ -107,7 +126,7 @@ public class ProductQueryRepository {
 		SqlWhere where = new SqlWhere()
 				.ifPresent(r.typeCode(), "product_type_code = :typeCode", "typeCode")
 				.ifPresent(r.shopType() == null ? null : r.shopType().name(), "shop_type = :shopType", "shopType")
-				.containsText(r.q(), "name_prefix", "name_core", "type_name");
+				.containsText(r.q(), "q", "name_prefix", "name_core", "type_name");
 		List<ProductRow> items = jdbc.sql("SELECT " + PRODUCT_COLUMNS + " FROM public_product" + where.sql()
 				+ orderBy(r.sort()) + page(r.page(), r.size()))
 				.params(where.params()).query(ProductQueryRepository::product).list();
@@ -140,25 +159,47 @@ public class ProductQueryRepository {
 	// ---- admin ----
 
 	public PageResponse<AdminProductRow> findAdminProducts(AdminProductSearchRequest r) {
-		SqlWhere where = new SqlWhere().always("p.active_flag = 'Y'")
-				.ifPresent(r.status() == null ? null : r.status().name(), "p.status = :status", "status")
-				.ifPresent(r.typeCode(), "t.product_type_code = :typeCode", "typeCode")
-				.containsText(r.q(), "p.name_prefix", "p.name_core", "p.shop_name", "t.type_name");
+		SqlWhere where = adminSearch(r)
+				.ifPresent(r.status() == null ? null : r.status().name(), ADMIN_STATUS + " = :status", "status");
 		List<AdminProductRow> items = jdbc.sql(ADMIN_PRODUCT + where.sql()
 				+ " ORDER BY t.type_name, p.price NULLS LAST, p.item_id" + page(r.page(), r.size()))
 				.params(where.params()).query(ProductQueryRepository::adminProduct).list();
-		long total = count("SELECT count(*) FROM marketplace_product p JOIN product_type t"
-				+ " ON t.product_type_id = p.product_type_id" + where.sql(), where);
+		long total = count("SELECT count(*)" + ADMIN_PRODUCT_TABLES + where.sql(), where);
 		return new PageResponse<>(items, r.page(), r.size(), total);
 	}
 
+	/** How many items the search finds in each status, whatever status it asks for; every status is there. */
+	public Map<AdminProductStatus, Long> countAdminProductsByStatus(AdminProductSearchRequest r) {
+		SqlWhere where = adminSearch(r);
+		Map<AdminProductStatus, Long> counts = new EnumMap<>(AdminProductStatus.class);
+		for (AdminProductStatus status : AdminProductStatus.values()) {
+			counts.put(status, 0L);
+		}
+		jdbc.sql("SELECT " + ADMIN_STATUS + " AS status, count(*) AS items" + ADMIN_PRODUCT_TABLES + where.sql()
+				+ " GROUP BY 1").params(where.params())
+				.query(rs -> {
+					counts.put(AdminProductStatus.valueOf(rs.getString("status")), rs.getLong("items"));
+				});
+		return counts;
+	}
+
+	/** Everything the admin searches by except the status. */
+	private static SqlWhere adminSearch(AdminProductSearchRequest r) {
+		return new SqlWhere().always(ADMIN_LISTED)
+				.ifPresent(r.itemId(), "p.item_id = :itemId", "itemId")
+				.ifPresent(r.typeCode(), "t.product_type_code = :typeCode", "typeCode")
+				.ifPresent(r.shopType() == null ? null : r.shopType().name(), "p.shop_type = :shopType", "shopType")
+				.containsText(r.name(), "name", FULL_NAME)
+				.containsText(r.shop(), "shop", "p.shop_name");
+	}
+
 	public Optional<AdminProductRow> findAdminProduct(long itemId) {
-		return jdbc.sql(ADMIN_PRODUCT + " WHERE p.active_flag = 'Y' AND p.item_id = :itemId")
+		return jdbc.sql(ADMIN_PRODUCT + " WHERE " + ADMIN_LISTED + " AND p.item_id = :itemId")
 				.param("itemId", itemId).query(ProductQueryRepository::adminProduct).optional();
 	}
 
 	public PageResponse<AdminProductTypeResponse> findAdminTypes(TypeSearchRequest r) {
-		SqlWhere where = new SqlWhere().containsText(r.q(), "t.type_name", "t.product_type_code");
+		SqlWhere where = new SqlWhere().containsText(r.q(), "q", "t.type_name", "t.product_type_code");
 		List<AdminProductTypeResponse> items = jdbc.sql(ADMIN_TYPE + where.sql()
 				+ " GROUP BY t.product_type_id, m.product_type_code ORDER BY t.type_name, t.product_type_code" + page(r.page(), r.size()))
 				.params(where.params()).query(ProductQueryRepository::adminType).list();
@@ -221,7 +262,7 @@ public class ProductQueryRepository {
 		return new AdminProductRow(rs.getLong("product_id"), rs.getLong("item_id"),
 				rs.getString("name_prefix"), rs.getString("name_core"), rs.getString("shop_name"),
 				ShopType.valueOf(rs.getString("shop_type")), rs.getBigDecimal("price"),
-				ProductStatus.valueOf(rs.getString("status")), rs.getString("product_type_code"),
+				AdminProductStatus.valueOf(rs.getString("status")), rs.getString("product_type_code"),
 				rs.getString("type_name"), rs.getBoolean("on_user_site"), instant(rs, "last_seen_at"), link(rs),
 				rs.getString("image_url"));
 	}

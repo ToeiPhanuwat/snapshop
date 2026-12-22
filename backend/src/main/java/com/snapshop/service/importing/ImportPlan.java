@@ -70,7 +70,8 @@ public record ImportPlan(
 
 	}
 
-	public record SeenAgain(long productId, ProductStatus status) {
+	/** @param affiliateUrl the file's link, made anew each time the file is collected; null when it has none */
+	public record SeenAgain(long productId, ProductStatus status, String affiliateUrl) {
 	}
 
 }

@@ -40,7 +40,7 @@ export default function AdminHome() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">ไม่อยู่ในรอบนำเข้าล่าสุด</h2>
         <p className="text-sm text-zinc-500">
-          ซ่อนจากเว็บ user แล้ว แต่ยังเป็นแถวปัจจุบัน เปิดหน้าสินค้าเพื่อตรวจว่าเลิกขายจริงหรือไม่ ถ้าเลิกขายให้กด &quot;เลิกขาย&quot;
+          ซ่อนจากเว็บ user แล้ว แต่ยังเป็นแถวปัจจุบัน เปิดหน้าสินค้าเพื่อตรวจว่าเลิกขายจริงหรือไม่ ถ้าเลิกขายให้ปิดสวิตช์ &quot;เปิดขาย&quot;
         </p>
         <Suspense fallback={loading}>
           <Products status="NOT_IN_LATEST" />
@@ -59,7 +59,7 @@ export default function AdminHome() {
 }
 
 async function Products({ status }: { status: "REVIEW" | "NOT_IN_LATEST" | "PRICE_PENDING" }) {
-  const page = await getAdminProducts({ status });
+  const page = await getAdminProducts({ status, size: 100 });
   return <AdminProductTable products={page.items} />;
 }
 

@@ -12,6 +12,7 @@ import {
   getImageTargets,
   getKeywords,
   getMissingImages,
+  getProductStatusCounts,
   getRecentImports,
   getRuleGroups,
   importFile,
@@ -19,6 +20,7 @@ import {
   markDiscontinued,
   moveProduct,
   previewImport,
+  reactivate,
   resolveReview,
   uploadProductImage,
 } from "./admin";
@@ -75,10 +77,16 @@ describe("admin gate", () => {
 });
 
 describe("reads", () => {
-  test("getAdminProducts filters on the backend, 100 at a time", async () => {
+  test("getAdminProducts filters and pages on the backend, leaving out empty fields", async () => {
     fetch.mockResolvedValue(json(200, { items: [], page: 0, size: 100, total: 0 }));
-    await getAdminProducts({ status: "REVIEW", q: "sun", page: 2 });
-    expect(backendCall().url).toBe("http://backend:8080/api/admin/products?status=REVIEW&q=sun&page=2&size=100");
+    await getAdminProducts({ status: "REVIEW", name: "sun", shop: "", page: 2, size: 75 });
+    expect(backendCall().url).toBe("http://backend:8080/api/admin/products?status=REVIEW&name=sun&page=2&size=75");
+  });
+
+  test("getProductStatusCounts counts what the same search finds", async () => {
+    fetch.mockResolvedValue(json(200, { OK: 3 }));
+    expect(await getProductStatusCounts({ shop: "a", shopType: "MALL" })).toEqual({ OK: 3 });
+    expect(backendCall().url).toBe("http://backend:8080/api/admin/products/status-counts?shop=a&shopType=MALL");
   });
 
   test("getAdminTypes searches the groups, 100 at a time", async () => {
@@ -177,6 +185,7 @@ describe("writes", () => {
   test.each([
     ["resolveReview", () => resolveReview(1001), "/api/admin/products/1001/resolve"],
     ["markDiscontinued", () => markDiscontinued(1001), "/api/admin/products/1001/deactivate"],
+    ["reactivate", () => reactivate(1001), "/api/admin/products/1001/reactivate"],
     ["loadFeed", () => loadFeed(), "/api/admin/feed/file"],
     ["checkFeed", () => checkFeed(), "/api/admin/feed/checks"],
   ] as const)("%s posts to the backend", async (_, write, path) => {

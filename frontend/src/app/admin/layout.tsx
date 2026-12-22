@@ -1,5 +1,6 @@
 import { JetBrains_Mono } from "next/font/google";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { SaleNoticeProvider } from "@/components/admin/SaleNotice";
 import { prompt } from "@/lib/fonts";
 
 const jetbrains = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-jetbrains" });
@@ -10,7 +11,9 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
     <div
       className={`${prompt.variable} ${jetbrains.variable} mockup-shades flex flex-1 flex-col bg-slate-950 font-[family-name:var(--font-prompt),sans-serif] text-slate-100 [color-scheme:dark] light:bg-slate-50 light:text-slate-800 light:[color-scheme:light]`}
     >
-      <AdminShell>{children}</AdminShell>
+      <SaleNoticeProvider>
+        <AdminShell>{children}</AdminShell>
+      </SaleNoticeProvider>
     </div>
   );
 }

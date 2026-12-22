@@ -1,6 +1,7 @@
 // Sample backend data for component tests: each builder returns a valid value and takes the fields a test cares about.
 import type {
   AdminProduct,
+  AdminProductStatus,
   Category,
   FeedState,
   FeedSyncRun,
@@ -95,6 +96,10 @@ export function adminProduct(fields: Partial<AdminProduct> = {}): AdminProduct {
     imageUrl: null,
     ...fields,
   };
+}
+
+export function statusCounts(fields: Partial<Record<AdminProductStatus, number>> = {}): Record<AdminProductStatus, number> {
+  return { OK: 0, NOT_IN_LATEST: 0, TEST: 0, OUT_OF_STOCK: 0, REVIEW: 0, PRICE_PENDING: 0, DISCONTINUED: 0, ...fields };
 }
 
 export function offer(fields: Partial<Product> = {}): Product {
