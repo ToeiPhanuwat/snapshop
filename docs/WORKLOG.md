@@ -366,3 +366,11 @@
 - `model.entity.*` → `model.*`, `model.enums.*` → `enums.*` (ใช้ `enums` เพราะ `enum` เป็นคำสงวนของ Java); ตรรกะไม่เปลี่ยน แก้ `targetClasses` ของ PIT ใน `pom.xml` ไม่เช่นนั้น PIT จะข้าม enum ไปเงียบ ๆ
 - ตรวจ: `mvnw clean verify` ผ่าน 190 เทสต์ (CRAP สูงสุด 7.0), PIT 203/221 (92%)
 - PIT รอบแรกล้มที่ `FeedClientTest` 3 ข้อ ตอนรันในสำเนาแยกพร้อมกับ verify; รันเดี่ยวในโฟลเดอร์จริงผ่าน ยังไม่ได้หาสาเหตุที่แน่ชัด
+
+### Repository คืนข้อมูลดิบ service เป็นคนแปลง (branch เดียวกัน)
+
+- เหตุ: `ProductQueryRepository` / `ProductImageRepository` เรียก `ProductName` / `SoldCount` ใน `service.importing` (ชั้นล่างพึ่งชั้นบน) ผู้ใช้เลือกให้ service เป็นคนแปลง แทนการย้ายสองคลาสไป `utils`
+- repository คืน `ProductRow`, `AdminProductRow`, `ProductImageTargetRow` (อยู่ใน `repository` เหมือน `ItemType` เพราะ `model` มีแต่ entity); `ProductQueryService`, `AdminProductService`, `ProductImageService` ต่อชื่อเต็มและแปลงยอดขาย; API เหมือนเดิม
+- แทนการตัดสินใจเมื่อ 2026-11-12 ที่ให้ map ตรงเป็น response เฉพาะ 3 response นี้; query อื่นที่ไม่ต้องแปลงค่าด้วยคลาสของ service ยังคืน response ตรงเหมือนเดิม
+- เพิ่มเทสต์ตรึงทุกช่องของ response ให้ผ่านบนโค้ดเดิมก่อน เพราะช่องข้อความสลับกันแล้วยังคอมไพล์ผ่าน
+- ตรวจ: `mvnw verify` ผ่าน 192 เทสต์ (CRAP สูงสุด 7.0)

@@ -1,9 +1,7 @@
 package com.snapshop.repository;
 
 import com.snapshop.dto.response.MissingImagesResponse;
-import com.snapshop.dto.response.ProductImageTargetResponse;
 import com.snapshop.enums.ImageFormat;
-import com.snapshop.service.importing.ProductName;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
@@ -32,12 +30,12 @@ public class ProductImageRepository {
 		this.jdbc = jdbc;
 	}
 
-	public List<ProductImageTargetResponse> findTargets(Collection<Long> itemIds) {
+	public List<ProductImageTargetRow> findTargets(Collection<Long> itemIds) {
 		return jdbc.sql(TARGET + " AND p.item_id IN (:ids) ORDER BY p.item_id")
 				.param("ids", itemIds).query(ProductImageRepository::target).list();
 	}
 
-	public Optional<ProductImageTargetResponse> findTarget(long itemId) {
+	public Optional<ProductImageTargetRow> findTarget(long itemId) {
 		return jdbc.sql(TARGET + " AND p.item_id = :itemId")
 				.param("itemId", itemId).query(ProductImageRepository::target).optional();
 	}
@@ -87,9 +85,9 @@ public class ProductImageRepository {
 				.param("itemId", itemId).param("format", format.name()).param("byteSize", byteSize).update();
 	}
 
-	private static ProductImageTargetResponse target(ResultSet rs, int i) throws SQLException {
-		return new ProductImageTargetResponse(rs.getLong("item_id"),
-				new ProductName(rs.getString("name_prefix"), rs.getString("name_core")).raw(), rs.getString("shop_name"),
+	private static ProductImageTargetRow target(ResultSet rs, int i) throws SQLException {
+		return new ProductImageTargetRow(rs.getLong("item_id"),
+				rs.getString("name_prefix"), rs.getString("name_core"), rs.getString("shop_name"),
 				rs.getString("type_name"), rs.getString("image_url"), rs.getString("uploaded_url"));
 	}
 

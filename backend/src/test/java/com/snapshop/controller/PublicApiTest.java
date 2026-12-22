@@ -106,6 +106,27 @@ class PublicApiTest {
 	}
 
 	@Test
+	void productShowsEveryFieldInItsPlace() throws Exception {
+		jdbc.sql("UPDATE marketplace_product SET image_url = 'https://cf/one' WHERE item_id = 1").update();
+
+		mvc.perform(get("/api/products/{itemId}", 1))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.product.itemId").value(1))
+				.andExpect(jsonPath("$.product.displayName").value("promo Dr.PONG Serum 15ml"))
+				.andExpect(jsonPath("$.product.namePrefix").value("promo"))
+				.andExpect(jsonPath("$.product.nameCore").value("Dr.PONG Serum 15ml"))
+				.andExpect(jsonPath("$.product.shopName").value("Shop A"))
+				.andExpect(jsonPath("$.product.shopType").value("MALL"))
+				.andExpect(jsonPath("$.product.price").value(100.0))
+				.andExpect(jsonPath("$.product.soldText").value("10"))
+				.andExpect(jsonPath("$.product.soldCount").value(10))
+				.andExpect(jsonPath("$.product.link").value("https://s.shopee.co.th/a1"))
+				.andExpect(jsonPath("$.product.productTypeCode").value(serumCode()))
+				.andExpect(jsonPath("$.product.typeName").value("Dr.PONG Serum"))
+				.andExpect(jsonPath("$.product.imageUrl").value("https://cf/one"));
+	}
+
+	@Test
 	void offersCarryWhatTheFeedKnowsButNeverTheCommission() throws Exception {
 		jdbc.sql("""
 				UPDATE marketplace_product SET sold_text = '100พัน+', list_price = 250, stock = 0, item_rating = 4.9,

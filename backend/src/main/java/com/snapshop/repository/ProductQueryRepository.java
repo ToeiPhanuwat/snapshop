@@ -6,18 +6,14 @@ import com.snapshop.dto.request.ProductSort;
 import com.snapshop.dto.request.PublicTypeSearchRequest;
 import com.snapshop.dto.request.TypeSearchRequest;
 import com.snapshop.dto.request.TypeSort;
-import com.snapshop.dto.response.AdminProductResponse;
 import com.snapshop.dto.response.AdminProductTypeResponse;
 import com.snapshop.dto.response.PageResponse;
 import com.snapshop.dto.response.PriceHistoryResponse;
-import com.snapshop.dto.response.ProductResponse;
 import com.snapshop.dto.response.ProductTypeSummaryResponse;
 import com.snapshop.dto.response.TypeImageResponse;
 import com.snapshop.enums.ProductStatus;
 import com.snapshop.enums.ShopType;
 import com.snapshop.enums.TypeKind;
-import com.snapshop.service.importing.ProductName;
-import com.snapshop.service.importing.SoldCount;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -28,7 +24,8 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Read-side queries. The user site reads only the view {@code public_product}, which holds the visibility rule.
- * Results are mapped straight to response records (read models), so no entity is loaded just to be copied.
+ * No entity is loaded just to be copied. Products come back as stored ({@link ProductRow}, {@link AdminProductRow});
+ * the services turn them into responses.
  */
 @Repository
 public class ProductQueryRepository {
@@ -106,24 +103,24 @@ public class ProductQueryRepository {
 				.param("code", code).query(ProductQueryRepository::typeSummary).optional();
 	}
 
-	public PageResponse<ProductResponse> findPublicProducts(ProductSearchRequest r) {
+	public PageResponse<ProductRow> findPublicProducts(ProductSearchRequest r) {
 		SqlWhere where = new SqlWhere()
 				.ifPresent(r.typeCode(), "product_type_code = :typeCode", "typeCode")
 				.ifPresent(r.shopType() == null ? null : r.shopType().name(), "shop_type = :shopType", "shopType")
 				.containsText(r.q(), "name_prefix", "name_core", "type_name");
-		List<ProductResponse> items = jdbc.sql("SELECT " + PRODUCT_COLUMNS + " FROM public_product" + where.sql()
+		List<ProductRow> items = jdbc.sql("SELECT " + PRODUCT_COLUMNS + " FROM public_product" + where.sql()
 				+ orderBy(r.sort()) + page(r.page(), r.size()))
 				.params(where.params()).query(ProductQueryRepository::product).list();
 		long total = count("SELECT count(*) FROM public_product" + where.sql(), where);
 		return new PageResponse<>(items, r.page(), r.size(), total);
 	}
 
-	public Optional<ProductResponse> findPublicProduct(long itemId) {
+	public Optional<ProductRow> findPublicProduct(long itemId) {
 		return jdbc.sql("SELECT " + PRODUCT_COLUMNS + " FROM public_product WHERE item_id = :itemId")
 				.param("itemId", itemId).query(ProductQueryRepository::product).optional();
 	}
 
-	public List<ProductResponse> findPublicOffers(String typeCode) {
+	public List<ProductRow> findPublicOffers(String typeCode) {
 		return jdbc.sql("SELECT " + PRODUCT_COLUMNS + " FROM public_product WHERE product_type_code = :code"
 				+ orderBy(ProductSort.PRICE_ASC))
 				.param("code", typeCode).query(ProductQueryRepository::product).list();
@@ -142,12 +139,12 @@ public class ProductQueryRepository {
 
 	// ---- admin ----
 
-	public PageResponse<AdminProductResponse> findAdminProducts(AdminProductSearchRequest r) {
+	public PageResponse<AdminProductRow> findAdminProducts(AdminProductSearchRequest r) {
 		SqlWhere where = new SqlWhere().always("p.active_flag = 'Y'")
 				.ifPresent(r.status() == null ? null : r.status().name(), "p.status = :status", "status")
 				.ifPresent(r.typeCode(), "t.product_type_code = :typeCode", "typeCode")
 				.containsText(r.q(), "p.name_prefix", "p.name_core", "p.shop_name", "t.type_name");
-		List<AdminProductResponse> items = jdbc.sql(ADMIN_PRODUCT + where.sql()
+		List<AdminProductRow> items = jdbc.sql(ADMIN_PRODUCT + where.sql()
 				+ " ORDER BY t.type_name, p.price NULLS LAST, p.item_id" + page(r.page(), r.size()))
 				.params(where.params()).query(ProductQueryRepository::adminProduct).list();
 		long total = count("SELECT count(*) FROM marketplace_product p JOIN product_type t"
@@ -155,7 +152,7 @@ public class ProductQueryRepository {
 		return new PageResponse<>(items, r.page(), r.size(), total);
 	}
 
-	public Optional<AdminProductResponse> findAdminProduct(long itemId) {
+	public Optional<AdminProductRow> findAdminProduct(long itemId) {
 		return jdbc.sql(ADMIN_PRODUCT + " WHERE p.active_flag = 'Y' AND p.item_id = :itemId")
 				.param("itemId", itemId).query(ProductQueryRepository::adminProduct).optional();
 	}
@@ -212,21 +209,17 @@ public class ProductQueryRepository {
 		return url == null ? null : new TypeImageResponse(url, rs.getString("image_shop_name"));
 	}
 
-	private static ProductResponse product(ResultSet rs, int i) throws SQLException {
-		String prefix = rs.getString("name_prefix");
-		String core = rs.getString("name_core");
-		String soldText = rs.getString("sold_text");
-		return new ProductResponse(rs.getLong("item_id"), new ProductName(prefix, core).raw(), prefix, core,
-				rs.getString("shop_name"),
-				ShopType.valueOf(rs.getString("shop_type")), rs.getBigDecimal("price"), soldText,
-				link(rs), rs.getString("product_type_code"), rs.getString("type_name"), rs.getString("image_url"),
-				SoldCount.of(soldText), rs.getBigDecimal("list_price"), rs.getObject("stock", Integer.class),
+	private static ProductRow product(ResultSet rs, int i) throws SQLException {
+		return new ProductRow(rs.getLong("item_id"), rs.getString("name_prefix"), rs.getString("name_core"),
+				rs.getString("shop_name"), ShopType.valueOf(rs.getString("shop_type")), rs.getBigDecimal("price"),
+				rs.getString("sold_text"), link(rs), rs.getString("product_type_code"), rs.getString("type_name"),
+				rs.getString("image_url"), rs.getBigDecimal("list_price"), rs.getObject("stock", Integer.class),
 				rs.getBigDecimal("item_rating"), rs.getBigDecimal("shop_rating"));
 	}
 
-	private static AdminProductResponse adminProduct(ResultSet rs, int i) throws SQLException {
-		return new AdminProductResponse(rs.getLong("product_id"), rs.getLong("item_id"),
-				new ProductName(rs.getString("name_prefix"), rs.getString("name_core")).raw(), rs.getString("shop_name"),
+	private static AdminProductRow adminProduct(ResultSet rs, int i) throws SQLException {
+		return new AdminProductRow(rs.getLong("product_id"), rs.getLong("item_id"),
+				rs.getString("name_prefix"), rs.getString("name_core"), rs.getString("shop_name"),
 				ShopType.valueOf(rs.getString("shop_type")), rs.getBigDecimal("price"),
 				ProductStatus.valueOf(rs.getString("status")), rs.getString("product_type_code"),
 				rs.getString("type_name"), rs.getBoolean("on_user_site"), instant(rs, "last_seen_at"), link(rs),

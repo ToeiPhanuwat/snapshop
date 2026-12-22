@@ -169,13 +169,17 @@ class ProductImageApiTest {
 	@Test
 	void lookupListsOnlyItemsInTheSystem() throws Exception {
 		upload(2, TestImages.WEBP).andExpect(status().isOk());
+		jdbc.sql("UPDATE marketplace_product SET image_url = 'https://cf/feed-2' WHERE item_id = 2").update();
 
 		mvc.perform(get("/api/admin/product-images").param("itemIds", "2", "999", "1").with(ADMIN))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[*].itemId", contains(1, 2)))
 				.andExpect(jsonPath("$[0].displayName").value("Dr.PONG Serum 15ml"))
+				.andExpect(jsonPath("$[0].shopName").value("Shop A"))
 				.andExpect(jsonPath("$[0].typeName").value("Dr.PONG Serum"))
+				.andExpect(jsonPath("$[0].feedImageUrl").isEmpty())
 				.andExpect(jsonPath("$[0].uploadedImageUrl").isEmpty())
+				.andExpect(jsonPath("$[1].feedImageUrl").value("https://cf/feed-2"))
 				.andExpect(jsonPath("$[1].uploadedImageUrl", endsWith("?v=1")));
 		mvc.perform(get("/api/admin/product-images").with(ADMIN))
 				.andExpect(status().isOk())
