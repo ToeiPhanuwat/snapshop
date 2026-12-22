@@ -5,16 +5,18 @@ import com.snapshop.dto.request.TypeSearchRequest;
 import com.snapshop.dto.response.AdminProductResponse;
 import com.snapshop.dto.response.AdminProductTypeResponse;
 import com.snapshop.dto.response.PageResponse;
+import com.snapshop.enums.ActiveFlag;
+import com.snapshop.enums.DeactivationReason;
+import com.snapshop.enums.TypeKind;
 import com.snapshop.exception.BusinessRuleException;
 import com.snapshop.exception.NotFoundException;
-import com.snapshop.model.entity.MarketplaceProduct;
-import com.snapshop.model.entity.ProductType;
-import com.snapshop.model.enums.ActiveFlag;
-import com.snapshop.model.enums.DeactivationReason;
-import com.snapshop.model.enums.TypeKind;
+import com.snapshop.model.MarketplaceProduct;
+import com.snapshop.model.ProductType;
+import com.snapshop.repository.AdminProductRow;
 import com.snapshop.repository.MarketplaceProductRepository;
 import com.snapshop.repository.ProductQueryRepository;
 import com.snapshop.repository.ProductTypeRepository;
+import com.snapshop.service.importing.ProductName;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +39,7 @@ public class AdminProductService {
 
 	@Transactional(readOnly = true)
 	public PageResponse<AdminProductResponse> products(AdminProductSearchRequest request) {
-		return queries.findAdminProducts(request);
+		return queries.findAdminProducts(request).map(AdminProductService::response);
 	}
 
 	@Transactional(readOnly = true)
@@ -79,7 +81,13 @@ public class AdminProductService {
 
 	private AdminProductResponse reload(long itemId) {
 		products.flush();
-		return queries.findAdminProduct(itemId).orElseThrow();
+		return queries.findAdminProduct(itemId).map(AdminProductService::response).orElseThrow();
+	}
+
+	private static AdminProductResponse response(AdminProductRow p) {
+		return new AdminProductResponse(p.productId(), p.itemId(), new ProductName(p.namePrefix(), p.nameCore()).raw(),
+				p.shopName(), p.shopType(), p.price(), p.status(), p.productTypeCode(), p.typeName(), p.onUserSite(),
+				p.lastSeenAt(), p.link(), p.imageUrl());
 	}
 
 }

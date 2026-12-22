@@ -2,7 +2,7 @@ package com.snapshop.service.feed;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.snapshop.model.enums.ShopType;
+import com.snapshop.enums.ShopType;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;

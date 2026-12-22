@@ -3,15 +3,15 @@ package com.snapshop.service;
 import com.snapshop.dto.response.ImportPreviewResponse;
 import com.snapshop.dto.response.ImportPreviewResponse.SkippedItem;
 import com.snapshop.dto.response.ImportResultResponse;
+import com.snapshop.enums.ActiveFlag;
+import com.snapshop.enums.DeactivationReason;
+import com.snapshop.enums.FeedNeed;
+import com.snapshop.enums.TypeKind;
 import com.snapshop.exception.ImportValidationException;
 import com.snapshop.exception.InvalidRequestException;
-import com.snapshop.model.entity.ImportBatch;
-import com.snapshop.model.entity.MarketplaceProduct;
-import com.snapshop.model.entity.ProductType;
-import com.snapshop.model.enums.ActiveFlag;
-import com.snapshop.model.enums.DeactivationReason;
-import com.snapshop.model.enums.FeedNeed;
-import com.snapshop.model.enums.TypeKind;
+import com.snapshop.model.ImportBatch;
+import com.snapshop.model.MarketplaceProduct;
+import com.snapshop.model.ProductType;
 import com.snapshop.repository.ImportBatchRepository;
 import com.snapshop.repository.ImportLockRepository;
 import com.snapshop.repository.ItemType;
@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Imports one file in one transaction: parse, lock, load state, plan, apply the plan. */
+/** Imports one file in one transaction: parse, lock, load state, plan, apply the plan. Also lists past imports. */
 @Service
 public class ImportService {
 
@@ -88,6 +88,12 @@ public class ImportService {
 		Prepared prepared = prepare(category, parser.parse(file));
 		return ImportPreviews.of(fileName, prepared.counts(), prepared.plan(), prepared.activeById(),
 				prepared.skipped());
+	}
+
+	/** The newest imports, newest first. */
+	@Transactional(readOnly = true)
+	public List<ImportResultResponse> recentImports() {
+		return batches.findTop20ByOrderByIdDesc().stream().map(ImportResultResponse::from).toList();
 	}
 
 	private Prepared prepare(String category, List<ImportRow> file) {

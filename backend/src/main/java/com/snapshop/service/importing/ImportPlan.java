@@ -1,6 +1,6 @@
 package com.snapshop.service.importing;
 
-import com.snapshop.model.enums.ProductStatus;
+import com.snapshop.enums.ProductStatus;
 import java.util.List;
 import java.util.Objects;
 

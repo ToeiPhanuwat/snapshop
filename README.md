@@ -16,7 +16,8 @@ backend/    Spring Boot 4.1 · Java 25 · Maven · Flyway
       importing/      อ่าน CSV (ขอบระบบ) + ImportPlanner / RulePlanner (กฎนำเข้า, ฟังก์ชันบริสุทธิ์)
       feed/           ไฟล์ feed: FeedClient (โหลด), FeedJobs (งานไหนเริ่มได้), FeedRunner (ทำงาน), FeedState / FeedPlanner (บริสุทธิ์)
     repository/       Spring Data JPA (เขียน) + JdbcClient (อ่าน)
-    model/entity|enums
+    model/            entity ของ JPA
+    enums/            ค่าคงที่ของโดเมน
     dto/request|response
     exception/  config/
   src/main/resources/db/migration/   V1–V9 (+ view public_product = กฎแสดงฝั่ง user)

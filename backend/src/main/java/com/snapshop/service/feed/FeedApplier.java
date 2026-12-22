@@ -1,9 +1,9 @@
 package com.snapshop.service.feed;
 
-import com.snapshop.model.entity.MarketplaceProduct;
-import com.snapshop.model.enums.ActiveFlag;
-import com.snapshop.model.enums.DeactivationReason;
-import com.snapshop.model.enums.FeedNeed;
+import com.snapshop.enums.ActiveFlag;
+import com.snapshop.enums.DeactivationReason;
+import com.snapshop.enums.FeedNeed;
+import com.snapshop.model.MarketplaceProduct;
 import com.snapshop.repository.ImportLockRepository;
 import com.snapshop.repository.MarketplaceProductRepository;
 import com.snapshop.service.feed.FeedPlan.NewPrice;

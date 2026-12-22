@@ -49,6 +49,28 @@ class AdminProductApiTest {
 	}
 
 	@Test
+	void adminProductShowsEveryFieldInItsPlace() throws Exception {
+		jdbc.sql("UPDATE marketplace_product SET shop_type = 'MALL', image_url = 'https://cf/one' WHERE item_id = 1").update();
+		int productId = jdbc.sql("SELECT product_id FROM marketplace_product WHERE item_id = 1").query(Integer.class).single();
+
+		mvc.perform(get("/api/admin/products").param("q", "promo").with(ADMIN))
+				.andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.items[0].productId").value(productId))
+				.andExpect(jsonPath("$.items[0].itemId").value(1))
+				.andExpect(jsonPath("$.items[0].displayName").value("promo Dr.PONG Serum 15ml"))
+				.andExpect(jsonPath("$.items[0].shopName").value("Shop A"))
+				.andExpect(jsonPath("$.items[0].shopType").value("MALL"))
+				.andExpect(jsonPath("$.items[0].price").value(100.0))
+				.andExpect(jsonPath("$.items[0].status").value("OK"))
+				.andExpect(jsonPath("$.items[0].productTypeCode").value(code("Dr.PONG Serum")))
+				.andExpect(jsonPath("$.items[0].typeName").value("Dr.PONG Serum"))
+				.andExpect(jsonPath("$.items[0].onUserSite").value(true))
+				.andExpect(jsonPath("$.items[0].lastSeenAt").isNotEmpty())
+				.andExpect(jsonPath("$.items[0].link").value("https://s.shopee.co.th/a1"))
+				.andExpect(jsonPath("$.items[0].imageUrl").value("https://cf/one"));
+	}
+
+	@Test
 	void adminSeesSingleItemGroupsMarkedOnSite() throws Exception {
 		mvc.perform(get("/api/admin/product-types").param("q", "cream").with(ADMIN))
 				.andExpect(jsonPath("$.items[0].name").value("Cream"))

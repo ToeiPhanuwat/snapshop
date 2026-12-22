@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -179,6 +180,22 @@ class AdminImportControllerTest {
 				.andExpect(jsonPath("$.errors", hasItem("แถว 2: รหัสกลุ่มว่าง")));
 
 		assertThat(count("SELECT count(*) FROM import_batch")).isZero();
+	}
+
+	@Test
+	void listsTheTwentyNewestImportsNewestFirst() throws Exception {
+		for (int price = 1; price <= 21; price++) {
+			upload(csv().item(1, String.valueOf(price), "E001", "Serum").file()).andExpect(status().isOk());
+		}
+
+		mvc.perform(get("/api/admin/imports").with(httpBasic("test-admin", "test-admin-password")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(20))
+				.andExpect(jsonPath("$[0].batchId").value(21))
+				.andExpect(jsonPath("$[0].categoryCode").value("DRPONG"))
+				.andExpect(jsonPath("$[0].rowCount").value(1))
+				.andExpect(jsonPath("$[0].priceChangedCount").value(1))
+				.andExpect(jsonPath("$[19].batchId").value(2));
 	}
 
 	@Test

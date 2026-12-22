@@ -3,11 +3,13 @@ package com.snapshop.service;
 import com.snapshop.config.ProductImageProperties;
 import com.snapshop.dto.response.MissingImagesResponse;
 import com.snapshop.dto.response.ProductImageTargetResponse;
+import com.snapshop.enums.ImageFormat;
 import com.snapshop.exception.ImageStorageException;
 import com.snapshop.exception.InvalidRequestException;
 import com.snapshop.exception.NotFoundException;
-import com.snapshop.model.enums.ImageFormat;
 import com.snapshop.repository.ProductImageRepository;
+import com.snapshop.repository.ProductImageTargetRow;
+import com.snapshop.service.importing.ProductName;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -54,7 +56,8 @@ public class ProductImageService {
 		if (ids.size() > MAX_LOOKUP) {
 			throw new InvalidRequestException("ค้นได้ครั้งละไม่เกิน " + MAX_LOOKUP + " รหัสสินค้า");
 		}
-		return ids.isEmpty() ? List.of() : images.findTargets(ids);
+		return ids.isEmpty() ? List.of()
+				: images.findTargets(ids).stream().map(ProductImageService::response).toList();
 	}
 
 	/** Items with no picture at all, per search keyword. */
@@ -78,7 +81,7 @@ public class ProductImageService {
 				}
 			}
 		}
-		return images.findTarget(itemId).orElseThrow();
+		return images.findTarget(itemId).map(ProductImageService::response).orElseThrow();
 	}
 
 	/** The item's uploaded picture; empty when it has none, or its file is gone from the folder. */
@@ -87,6 +90,11 @@ public class ProductImageService {
 			return images.findFormat(itemId).flatMap(format -> read(fileOf(itemId, format))
 					.map(bytes -> new StoredImage(bytes, format)));
 		}
+	}
+
+	private static ProductImageTargetResponse response(ProductImageTargetRow t) {
+		return new ProductImageTargetResponse(t.itemId(), new ProductName(t.namePrefix(), t.nameCore()).raw(),
+				t.shopName(), t.typeName(), t.feedImageUrl(), t.uploadedImageUrl());
 	}
 
 	private static ImageFormat checkedFormat(byte[] bytes) {

@@ -3,7 +3,7 @@ package com.snapshop.service.importing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import com.snapshop.model.enums.ProductStatus;
+import com.snapshop.enums.ProductStatus;
 import com.snapshop.service.importing.ImportPlan.NewType;
 import com.snapshop.service.importing.ImportPlan.NewVersion;
 import com.snapshop.service.importing.ImportPlan.SeenAgain;

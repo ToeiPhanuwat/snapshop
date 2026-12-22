@@ -1,6 +1,6 @@
 package com.snapshop.dto.response;
 
-import com.snapshop.model.enums.ProductStatus;
+import com.snapshop.enums.ProductStatus;
 import java.math.BigDecimal;
 import java.util.List;
 

@@ -1,6 +1,6 @@
 package com.snapshop.service.feed;
 
-import com.snapshop.model.enums.ShopType;
+import com.snapshop.enums.ShopType;
 import com.snapshop.service.CsvReaders;
 import java.io.IOException;
 import java.io.InputStream;

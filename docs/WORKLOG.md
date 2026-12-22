@@ -351,3 +351,26 @@
   - แถวที่ถูกข้ามไม่ถูกนับในกฎ "กลุ่ม E ≥ 2 แถว" สินค้าใหม่จึงรอ REVIEW โดยไม่จำเป็น → ส่งทั้งไฟล์ให้ `ImportPlanner` พร้อมรหัสที่คำค้นอื่นถืออยู่ (`CurrentState.heldElsewhere`) แล้วให้ planner ตัดแถวเอง แทนการตัดก่อนส่ง
 - Stryker เฉพาะ 7 ไฟล์ที่แก้: 403/433 (93%) ที่เหลือส่วนใหญ่เป็น class สีและข้อความในตัวเลือก ยังไม่เพิ่มเทสต์
 - หลังแก้: `mvnw verify` ผ่าน (CRAP สูงสุด 7.0), PIT เฉพาะ `service.importing` 123/123
+
+## 2026-12-22 ประวัตินำเข้าผ่าน service (`refactor/import-history-through-service`)
+
+- เหตุ: ผู้ใช้ถามว่าทุก endpoint เป็น Controller > Service > Repository ไหม พบ `GET /api/admin/imports` ตัวเดียวที่ controller เรียก repository ตรง ผู้ใช้อนุมัติให้ย้าย
+- เพิ่ม `ImportService.recentImports()` และเอา `ImportBatchRepository` ออกจาก `AdminImportController`; API เหมือนเดิม
+- endpoint นี้ไม่เคยมีเทสต์ฝั่ง backend → เพิ่มเทสต์ 20 รายการล่าสุดเรียงใหม่ไปเก่า ให้ผ่านบนโค้ดเดิมก่อนย้าย
+- ยังไม่แก้ (รอผู้ใช้ตัดสินใจ): `ProductQueryRepository` และ `ProductImageRepository` ใช้ `ProductName` / `SoldCount` จาก `service.importing` ซึ่งย้อนทิศของชั้น
+- ตรวจ: `mvnw verify` ผ่าน 190 เทสต์ (CRAP สูงสุด 7.0)
+
+### ย้าย package `model` และ `enums` (branch เดียวกัน)
+
+- เหตุ: ผู้ใช้ต้องการให้ `model` มีแต่ entity โดยไม่มีโฟลเดอร์ `entity` และให้ `enums` อยู่ชั้นเดียวกับ `model`
+- `model.entity.*` → `model.*`, `model.enums.*` → `enums.*` (ใช้ `enums` เพราะ `enum` เป็นคำสงวนของ Java); ตรรกะไม่เปลี่ยน แก้ `targetClasses` ของ PIT ใน `pom.xml` ไม่เช่นนั้น PIT จะข้าม enum ไปเงียบ ๆ
+- ตรวจ: `mvnw clean verify` ผ่าน 190 เทสต์ (CRAP สูงสุด 7.0), PIT 203/221 (92%)
+- PIT รอบแรกล้มที่ `FeedClientTest` 3 ข้อ ตอนรันในสำเนาแยกพร้อมกับ verify; รันเดี่ยวในโฟลเดอร์จริงผ่าน ยังไม่ได้หาสาเหตุที่แน่ชัด
+
+### Repository คืนข้อมูลดิบ service เป็นคนแปลง (branch เดียวกัน)
+
+- เหตุ: `ProductQueryRepository` / `ProductImageRepository` เรียก `ProductName` / `SoldCount` ใน `service.importing` (ชั้นล่างพึ่งชั้นบน) ผู้ใช้เลือกให้ service เป็นคนแปลง แทนการย้ายสองคลาสไป `utils`
+- repository คืน `ProductRow`, `AdminProductRow`, `ProductImageTargetRow` (อยู่ใน `repository` เหมือน `ItemType` เพราะ `model` มีแต่ entity); `ProductQueryService`, `AdminProductService`, `ProductImageService` ต่อชื่อเต็มและแปลงยอดขาย; API เหมือนเดิม
+- แทนการตัดสินใจเมื่อ 2026-11-12 ที่ให้ map ตรงเป็น response เฉพาะ 3 response นี้; query อื่นที่ไม่ต้องแปลงค่าด้วยคลาสของ service ยังคืน response ตรงเหมือนเดิม
+- เพิ่มเทสต์ตรึงทุกช่องของ response ให้ผ่านบนโค้ดเดิมก่อน เพราะช่องข้อความสลับกันแล้วยังคอมไพล์ผ่าน
+- ตรวจ: `mvnw verify` ผ่าน 192 เทสต์ (CRAP สูงสุด 7.0)

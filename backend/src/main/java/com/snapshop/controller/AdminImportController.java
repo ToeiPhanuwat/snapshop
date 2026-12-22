@@ -2,7 +2,6 @@ package com.snapshop.controller;
 
 import com.snapshop.dto.response.ImportPreviewResponse;
 import com.snapshop.dto.response.ImportResultResponse;
-import com.snapshop.repository.ImportBatchRepository;
 import com.snapshop.service.ImportService;
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,11 +19,9 @@ import org.springframework.web.multipart.MultipartFile;
 public class AdminImportController {
 
 	private final ImportService importService;
-	private final ImportBatchRepository batches;
 
-	public AdminImportController(ImportService importService, ImportBatchRepository batches) {
+	public AdminImportController(ImportService importService) {
 		this.importService = importService;
-		this.batches = batches;
 	}
 
 	/** @param category code of the search keyword the file was collected with */
@@ -48,7 +45,7 @@ public class AdminImportController {
 
 	@GetMapping
 	public List<ImportResultResponse> recentImports() {
-		return batches.findTop20ByOrderByIdDesc().stream().map(ImportResultResponse::from).toList();
+		return importService.recentImports();
 	}
 
 }

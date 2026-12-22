@@ -1,4 +1,4 @@
-package com.snapshop.model.enums;
+package com.snapshop.enums;
 
 /** Which rule formed a product type. */
 public enum TypeKind {

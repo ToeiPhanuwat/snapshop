@@ -2,7 +2,7 @@ package com.snapshop.dto.response;
 
 import java.time.Instant;
 
-import com.snapshop.model.enums.TypeKind;
+import com.snapshop.enums.TypeKind;
 
 /**
  * @param kind           name group (กลุ่ม E) or rule group (กลุ่ม R)

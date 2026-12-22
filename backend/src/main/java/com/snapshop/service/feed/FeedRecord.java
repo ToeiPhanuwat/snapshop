@@ -1,7 +1,7 @@
 package com.snapshop.service.feed;
 
-import com.snapshop.model.entity.MarketplaceProduct.FeedExtras;
-import com.snapshop.model.enums.ShopType;
+import com.snapshop.enums.ShopType;
+import com.snapshop.model.MarketplaceProduct.FeedExtras;
 import java.math.BigDecimal;
 
 /**

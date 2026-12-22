@@ -1,8 +1,8 @@
 package com.snapshop.repository;
 
-import com.snapshop.model.entity.MarketplaceProduct;
-import com.snapshop.model.enums.ActiveFlag;
-import com.snapshop.model.enums.ProductStatus;
+import com.snapshop.enums.ActiveFlag;
+import com.snapshop.enums.ProductStatus;
+import com.snapshop.model.MarketplaceProduct;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
