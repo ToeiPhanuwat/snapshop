@@ -351,3 +351,11 @@
   - แถวที่ถูกข้ามไม่ถูกนับในกฎ "กลุ่ม E ≥ 2 แถว" สินค้าใหม่จึงรอ REVIEW โดยไม่จำเป็น → ส่งทั้งไฟล์ให้ `ImportPlanner` พร้อมรหัสที่คำค้นอื่นถืออยู่ (`CurrentState.heldElsewhere`) แล้วให้ planner ตัดแถวเอง แทนการตัดก่อนส่ง
 - Stryker เฉพาะ 7 ไฟล์ที่แก้: 403/433 (93%) ที่เหลือส่วนใหญ่เป็น class สีและข้อความในตัวเลือก ยังไม่เพิ่มเทสต์
 - หลังแก้: `mvnw verify` ผ่าน (CRAP สูงสุด 7.0), PIT เฉพาะ `service.importing` 123/123
+
+## 2026-12-22 ประวัตินำเข้าผ่าน service (`refactor/import-history-through-service`)
+
+- เหตุ: ผู้ใช้ถามว่าทุก endpoint เป็น Controller > Service > Repository ไหม พบ `GET /api/admin/imports` ตัวเดียวที่ controller เรียก repository ตรง ผู้ใช้อนุมัติให้ย้าย
+- เพิ่ม `ImportService.recentImports()` และเอา `ImportBatchRepository` ออกจาก `AdminImportController`; API เหมือนเดิม
+- endpoint นี้ไม่เคยมีเทสต์ฝั่ง backend → เพิ่มเทสต์ 20 รายการล่าสุดเรียงใหม่ไปเก่า ให้ผ่านบนโค้ดเดิมก่อนย้าย
+- ยังไม่แก้ (รอผู้ใช้ตัดสินใจ): `ProductQueryRepository` และ `ProductImageRepository` ใช้ `ProductName` / `SoldCount` จาก `service.importing` ซึ่งย้อนทิศของชั้น
+- ตรวจ: `mvnw verify` ผ่าน 190 เทสต์ (CRAP สูงสุด 7.0)

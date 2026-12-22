@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Imports one file in one transaction: parse, lock, load state, plan, apply the plan. */
+/** Imports one file in one transaction: parse, lock, load state, plan, apply the plan. Also lists past imports. */
 @Service
 public class ImportService {
 
@@ -88,6 +88,12 @@ public class ImportService {
 		Prepared prepared = prepare(category, parser.parse(file));
 		return ImportPreviews.of(fileName, prepared.counts(), prepared.plan(), prepared.activeById(),
 				prepared.skipped());
+	}
+
+	/** The newest imports, newest first. */
+	@Transactional(readOnly = true)
+	public List<ImportResultResponse> recentImports() {
+		return batches.findTop20ByOrderByIdDesc().stream().map(ImportResultResponse::from).toList();
 	}
 
 	private Prepared prepare(String category, List<ImportRow> file) {
