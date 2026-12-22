@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* The user site and the redesigned admin pages are dark unless the visitor chose light (see lib/theme.ts). */
+/* The user site and the admin pages are dark unless the visitor chose light (see lib/theme.ts). */
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 
 @theme {
@@ -27,7 +27,7 @@ body {
   border-radius: 8px;
 }
 
-/* The redesigned admin pages follow mockups made with Tailwind 3, whose shades differ a little from Tailwind 4's. */
+/* The admin pages follow mockups made with Tailwind 3, whose shades differ a little from Tailwind 4's. */
 .mockup-shades {
   --color-indigo-200: #c7d2fe;
   --color-indigo-500: #6366f1;

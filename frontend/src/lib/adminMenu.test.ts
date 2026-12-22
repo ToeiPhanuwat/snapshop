@@ -1,0 +1,24 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, test } from "vitest";
+import { ADMIN_MENU, currentLabel } from "./adminMenu";
+
+describe("the admin menu", () => {
+  test("names the page being shown", () => {
+    expect(currentLabel("/admin")).toBe("ภาพรวม");
+    expect(currentLabel("/admin/products")).toBe("สินค้า");
+  });
+
+  test("has no name for a page it does not list", () => {
+    expect(currentLabel("/admin/nowhere")).toBeUndefined();
+  });
+
+  test("links only to pages that exist, each once", () => {
+    const hrefs = ADMIN_MENU.flatMap((group) => group.items.map((item) => item.href));
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    expect(hrefs).toHaveLength(7);
+    for (const href of hrefs) {
+      expect(existsSync(path.join("src/app", href, "page.tsx")), href).toBe(true);
+    }
+  });
+});

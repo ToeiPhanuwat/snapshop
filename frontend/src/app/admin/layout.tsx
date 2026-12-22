@@ -1,34 +1,16 @@
-import Link from "next/link";
+import { JetBrains_Mono } from "next/font/google";
+import { AdminShell } from "@/components/admin/AdminShell";
+import { prompt } from "@/lib/fonts";
 
-const LINKS = [
-  { href: "/admin", label: "ภาพรวม" },
-  { href: "/admin/import", label: "นำเข้าไฟล์" },
-  { href: "/admin/images", label: "รูปสินค้า" },
-  { href: "/admin/image-export", label: "Export รหัสไม่มีรูป" },
-  { href: "/admin/rule-groups", label: "REVIEW กลุ่ม R" },
-  { href: "/admin/products", label: "สินค้า" },
-  { href: "/admin/types", label: "กลุ่ม" },
-] as const;
+const jetbrains = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-jetbrains" });
 
+/** Every admin page, in the user site's dark and light themes. */
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
-    <>
-      <header className="border-b border-zinc-200 bg-zinc-900 text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <span className="font-semibold">Curated Picks admin</span>
-          <nav className="flex flex-wrap gap-4 text-sm text-zinc-300">
-            {LINKS.map((link) => (
-              <Link key={link.href} href={link.href} className="hover:text-white">
-                {link.label}
-              </Link>
-            ))}
-            <Link href="/" className="hover:text-white">
-              ดูเว็บ user →
-            </Link>
-          </nav>
-        </div>
-      </header>
-      {children}
-    </>
+    <div
+      className={`${prompt.variable} ${jetbrains.variable} mockup-shades flex flex-1 flex-col bg-slate-950 font-[family-name:var(--font-prompt),sans-serif] text-slate-100 [color-scheme:dark] light:bg-slate-50 light:text-slate-800 light:[color-scheme:light]`}
+    >
+      <AdminShell>{children}</AdminShell>
+    </div>
   );
 }
