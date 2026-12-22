@@ -149,9 +149,25 @@ describe("item actions", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  test("saleAction puts the item back on sale", async () => {
-    vi.mocked(reactivate).mockResolvedValue(okResult(adminProduct()));
-    expect(await saleAction(null, form({ itemId: "1001", onSale: "true" }))).toEqual({ ok: true, message: "เปิดขายแล้ว" });
+  test.each([
+    ["REVIEW", 'สถานะเป็น "รอตรวจ"'],
+    ["PRICE_PENDING", 'สถานะเป็น "รอราคาจากฟีด"'],
+    ["NOT_IN_LATEST", "ไม่อยู่ในไฟล์นำเข้ารอบล่าสุด จะขึ้นเมื่อพบในไฟล์รอบถัดไป"],
+  ] as const)("saleAction warns that an item put back with status %s is not on the site", async (status, reason) => {
+    vi.mocked(reactivate).mockResolvedValue(okResult(adminProduct({ status, onUserSite: false })));
+    expect(await saleAction(null, form({ itemId: "1001", onSale: "true" }))).toEqual({
+      ok: true,
+      warning: true,
+      message: `เปิดสวิตช์แล้ว แต่ยังไม่ขึ้นเว็บ เพราะ${reason}`,
+    });
+  });
+
+  test("saleAction puts the item back on sale and says at what price", async () => {
+    vi.mocked(reactivate).mockResolvedValue(okResult(adminProduct({ price: 120 })));
+    expect(await saleAction(null, form({ itemId: "1001", onSale: "true" }))).toEqual({
+      ok: true,
+      message: "เปิดขายแล้ว แสดงบนเว็บด้วยราคาเดิม ฿120.00",
+    });
     expect(reactivate).toHaveBeenCalledWith(1001);
     expect(markDiscontinued).not.toHaveBeenCalled();
     expect(refresh).toHaveBeenCalledTimes(1);

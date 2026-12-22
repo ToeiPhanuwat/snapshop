@@ -3,7 +3,7 @@
 import { Check, Copy, ExternalLink, FolderInput } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { moveAction, resolveAction, saleAction } from "@/app/admin/actions";
+import { moveAction, resolveAction, saleAction, type ActionState } from "@/app/admin/actions";
 import { ProductImage } from "@/components/product/ProductImage";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { picturePlaceholder } from "@/components/ui/styles";
@@ -12,6 +12,7 @@ import { NO_PRODUCT_FILTERS, productsHref } from "@/lib/productFilters";
 import type { AdminProduct } from "@/types/api";
 import { ActionMessage } from "./ActionMessage";
 import { inputBox, mutedText, pill, primaryButton, rowIcon, SHOP_TONE, STATUS_LOOK, TONE } from "./productLook";
+import { useSaleNotice } from "./SaleNotice";
 
 const cell = "px-4 py-3.5";
 
@@ -19,7 +20,12 @@ const cell = "px-4 py-3.5";
 export function AdminProductRow({ product, price, lastSeen }: { product: AdminProduct; price: string; lastSeen: string }) {
   const [resolveState, resolve, resolving] = useActionState(resolveAction, null);
   const [moveState, move, moving] = useActionState(moveAction, null);
-  const [saleState, setSale, settingSale] = useActionState(saleAction, null);
+  const announce = useSaleNotice();
+  const [, setSale, settingSale] = useActionState(async (before: ActionState, form: FormData) => {
+    const state = await saleAction(before, form);
+    if (state) announce({ itemId: product.itemId, state });
+    return state;
+  }, null);
   const [moveOpen, setMoveOpen] = useState(false);
   // One decision at a time: while any runs, none of the others can be made.
   const busy = resolving || moving || settingSale;
@@ -80,7 +86,7 @@ export function AdminProductRow({ product, price, lastSeen }: { product: AdminPr
           </div>
         </td>
         <td className={cell}>
-          <form action={setSale} className="flex">
+          <form action={setSale} onSubmit={() => announce(null)} className="flex">
             {itemId}
             <input type="hidden" name="onSale" value={String(!onSale)} />
             <button
@@ -125,7 +131,7 @@ export function AdminProductRow({ product, price, lastSeen }: { product: AdminPr
           </a>
         </td>
       </tr>
-      {showMove || resolveState || moveState || saleState ? (
+      {showMove || resolveState || moveState ? (
         <tr>
           <td colSpan={7} className="px-4 pb-3.5">
             <div className="flex flex-wrap items-center gap-3">
@@ -141,7 +147,6 @@ export function AdminProductRow({ product, price, lastSeen }: { product: AdminPr
               ) : null}
               <ActionMessage state={resolveState} themed />
               <ActionMessage state={moveState} themed />
-              <ActionMessage state={saleState} themed />
             </div>
           </td>
         </tr>

@@ -55,8 +55,12 @@ test("the admin takes an item off sale and puts it back, and shoppers see the di
   await expect(offerCards(page).first()).toContainText(SUNSCREEN);
   await expect(offer).toHaveCount(0);
 
-  await itemRow(page, "900000000003");
+  // Among the discontinued items the row leaves the list once it is back on sale; what came of it stays.
+  await page.goto("/admin/products?status=DISCONTINUED");
   await sale.click();
+  await expect(sale).toHaveCount(0);
+  await expect(page.getByText(/^สินค้า 900000000003: เปิดขายแล้ว แสดงบนเว็บด้วยราคาเดิม ฿/)).toBeVisible();
+  await itemRow(page, "900000000003");
   await expect(sale).toBeChecked();
   await expect(row.getByText("ปกติ", { exact: true })).toBeVisible();
   await page.goto(`/types/${sunscreen}`);

@@ -1,10 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { moveAction, resolveAction, saleAction, type ActionState } from "@/app/admin/actions";
 import { adminProduct, deferred } from "@/test/fixtures";
 import type { AdminProduct } from "@/types/api";
 import { AdminProductTable } from "./AdminProductTable";
+import { SaleNoticeProvider } from "./SaleNotice";
 
 vi.mock("@/app/admin/actions", () => ({ resolveAction: vi.fn(), moveAction: vi.fn(), saleAction: vi.fn() }));
 
@@ -13,7 +14,7 @@ const move = vi.mocked(moveAction);
 const sale = vi.mocked(saleAction);
 
 const show = (...products: Partial<AdminProduct>[]) =>
-  render(<AdminProductTable products={products.map((p, i) => adminProduct({ productId: i + 1, ...p }))} />);
+  render(<AdminProductTable products={products.map((p, i) => adminProduct({ productId: i + 1, ...p }))} />, { wrapper: SaleNoticeProvider });
 /** The rows of one product: its own and, below it, the one for moving it and for messages. */
 const items = () => screen.getAllByRole("rowgroup").slice(1);
 const button = (name: string) => screen.getByRole("button", { name });
@@ -87,7 +88,27 @@ describe("the sale switch", () => {
 
     await userEvent.click(saleSwitch());
     expect(Object.fromEntries(sale.mock.calls[0][1])).toEqual({ itemId: "1001", onSale: asked });
-    expect(await screen.findByText("บันทึกแล้ว")).toBeInTheDocument();
+    expect(await screen.findByText("สินค้า 1001: บันทึกแล้ว")).toBeInTheDocument();
+  });
+
+  test("what came of it outlives the row, until the admin closes it or uses a switch again", async () => {
+    const second = deferred<ActionState>();
+    sale.mockResolvedValueOnce({ ok: true, warning: true, message: "ยังไม่ขึ้นเว็บ" }).mockReturnValueOnce(second.promise);
+    const { rerender } = show({ itemId: 1001, status: "DISCONTINUED" });
+    await userEvent.click(saleSwitch());
+    expect(await screen.findByText("สินค้า 1001: ยังไม่ขึ้นเว็บ")).toBeInTheDocument();
+
+    // the list was filtered by "เลิกขาย", so the item leaves it
+    rerender(<AdminProductTable products={[]} />);
+    expect(screen.getByText("สินค้า 1001: ยังไม่ขึ้นเว็บ")).toBeInTheDocument();
+
+    rerender(<AdminProductTable products={[adminProduct({ itemId: 1002 })]} />);
+    await userEvent.click(saleSwitch());
+    expect(screen.queryByText(/1001:/)).not.toBeInTheDocument();
+    second.resolve({ ok: false, message: "ไม่พบสินค้า" });
+    expect(await screen.findByText("สินค้า 1002: ไม่พบสินค้า")).toBeInTheDocument();
+    await userEvent.click(button("ปิดข้อความ"));
+    expect(screen.queryByText(/1002:/)).not.toBeInTheDocument();
   });
 
   test("an item off sale has to be put back before it can be moved", () => {
@@ -131,8 +152,8 @@ describe("one decision at a time", () => {
     for (const decision of decisions()) expect(decision).toBeDisabled();
 
     answer.resolve({ ok: true, message: "เสร็จแล้ว" });
-    expect(await screen.findByText("เสร็จแล้ว")).toBeInTheDocument();
-    for (const decision of decisions()) expect(decision).toBeEnabled();
+    expect(await screen.findByText(/เสร็จแล้ว$/)).toBeInTheDocument();
+    await waitFor(() => decisions().forEach((decision) => expect(decision).toBeEnabled()));
   });
 });
 
