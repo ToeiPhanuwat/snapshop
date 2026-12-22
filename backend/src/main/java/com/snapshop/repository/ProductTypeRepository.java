@@ -1,6 +1,6 @@
 package com.snapshop.repository;
 
-import com.snapshop.model.entity.ProductType;
+import com.snapshop.model.ProductType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;

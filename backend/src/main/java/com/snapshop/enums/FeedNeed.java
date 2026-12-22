@@ -1,4 +1,4 @@
-package com.snapshop.model.enums;
+package com.snapshop.enums;
 
 /** What an item still waits for from the Shopee feed; an item that waits for nothing has none. */
 public enum FeedNeed {

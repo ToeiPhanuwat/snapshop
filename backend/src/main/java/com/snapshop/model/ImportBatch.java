@@ -1,4 +1,4 @@
-package com.snapshop.model.entity;
+package com.snapshop.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -2,7 +2,7 @@ package com.snapshop.repository;
 
 import com.snapshop.dto.response.MissingImagesResponse;
 import com.snapshop.dto.response.ProductImageTargetResponse;
-import com.snapshop.model.enums.ImageFormat;
+import com.snapshop.enums.ImageFormat;
 import com.snapshop.service.importing.ProductName;
 import java.sql.ResultSet;
 import java.sql.SQLException;

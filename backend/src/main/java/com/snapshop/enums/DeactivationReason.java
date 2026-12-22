@@ -1,4 +1,4 @@
-package com.snapshop.model.enums;
+package com.snapshop.enums;
 
 /** Why a version stopped being current. */
 public enum DeactivationReason {

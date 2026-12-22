@@ -2,8 +2,8 @@ package com.snapshop.service.feed;
 
 import com.snapshop.config.FeedProperties;
 import com.snapshop.dto.response.FeedStateResponse;
+import com.snapshop.enums.ActiveFlag;
 import com.snapshop.exception.BusinessRuleException;
-import com.snapshop.model.enums.ActiveFlag;
 import com.snapshop.repository.FeedFileRepository;
 import com.snapshop.repository.FeedLockRepository;
 import com.snapshop.repository.FeedSyncRunRepository;

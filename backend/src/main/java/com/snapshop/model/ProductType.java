@@ -1,7 +1,7 @@
-package com.snapshop.model.entity;
+package com.snapshop.model;
 
+import com.snapshop.enums.TypeKind;
 import com.snapshop.exception.BusinessRuleException;
-import com.snapshop.model.enums.TypeKind;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

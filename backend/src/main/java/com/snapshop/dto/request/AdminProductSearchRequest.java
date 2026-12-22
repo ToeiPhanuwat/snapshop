@@ -1,6 +1,6 @@
 package com.snapshop.dto.request;
 
-import com.snapshop.model.enums.ProductStatus;
+import com.snapshop.enums.ProductStatus;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;

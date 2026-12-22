@@ -1,4 +1,4 @@
-package com.snapshop.model.enums;
+package com.snapshop.enums;
 
 import static com.snapshop.TestImages.JPEG;
 import static com.snapshop.TestImages.PNG;

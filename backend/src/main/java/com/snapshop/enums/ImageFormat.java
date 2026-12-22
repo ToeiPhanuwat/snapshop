@@ -1,4 +1,4 @@
-package com.snapshop.model.enums;
+package com.snapshop.enums;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;

@@ -1,4 +1,4 @@
-package com.snapshop.model.enums;
+package com.snapshop.enums;
 
 /** Status of the current version of an item. Only {@code OK} items can appear on the user site. */
 public enum ProductStatus {

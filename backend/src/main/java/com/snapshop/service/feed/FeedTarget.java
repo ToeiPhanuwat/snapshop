@@ -1,6 +1,6 @@
 package com.snapshop.service.feed;
 
-import com.snapshop.model.enums.ProductStatus;
+import com.snapshop.enums.ProductStatus;
 import java.math.BigDecimal;
 
 /** The stored current (active_flag = 'Y') version of an item, as far as the feed plan needs it. */

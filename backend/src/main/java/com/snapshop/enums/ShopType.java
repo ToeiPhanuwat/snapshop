@@ -1,4 +1,4 @@
-package com.snapshop.model.enums;
+package com.snapshop.enums;
 
 /** Kind of shop. Comes from the feed: official shop is MALL, preferred shop is PREFERRED, all others REGULAR. */
 public enum ShopType {

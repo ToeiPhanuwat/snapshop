@@ -2,8 +2,8 @@ package com.snapshop.service.feed;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.snapshop.model.enums.ProductStatus;
-import com.snapshop.model.enums.ShopType;
+import com.snapshop.enums.ProductStatus;
+import com.snapshop.enums.ShopType;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;

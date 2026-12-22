@@ -8,7 +8,7 @@ import com.snapshop.dto.response.ProductResponse;
 import com.snapshop.dto.response.ProductTypeDetailResponse;
 import com.snapshop.dto.response.ProductTypeSummaryResponse;
 import com.snapshop.exception.NotFoundException;
-import com.snapshop.model.entity.ProductType;
+import com.snapshop.model.ProductType;
 import com.snapshop.repository.ProductQueryRepository;
 import com.snapshop.repository.ProductTypeRepository;
 import org.springframework.stereotype.Service;

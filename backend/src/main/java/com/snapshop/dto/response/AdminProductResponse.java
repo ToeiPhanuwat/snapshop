@@ -1,7 +1,7 @@
 package com.snapshop.dto.response;
 
-import com.snapshop.model.enums.ProductStatus;
-import com.snapshop.model.enums.ShopType;
+import com.snapshop.enums.ProductStatus;
+import com.snapshop.enums.ShopType;
 import java.math.BigDecimal;
 import java.time.Instant;
 

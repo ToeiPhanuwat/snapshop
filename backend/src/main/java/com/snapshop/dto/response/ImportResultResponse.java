@@ -1,6 +1,6 @@
 package com.snapshop.dto.response;
 
-import com.snapshop.model.entity.ImportBatch;
+import com.snapshop.model.ImportBatch;
 import java.time.Instant;
 
 public record ImportResultResponse(

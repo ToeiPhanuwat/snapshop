@@ -1,11 +1,11 @@
-package com.snapshop.model.entity;
+package com.snapshop.model;
 
+import com.snapshop.enums.ActiveFlag;
+import com.snapshop.enums.DeactivationReason;
+import com.snapshop.enums.FeedNeed;
+import com.snapshop.enums.ProductStatus;
+import com.snapshop.enums.ShopType;
 import com.snapshop.exception.BusinessRuleException;
-import com.snapshop.model.enums.ActiveFlag;
-import com.snapshop.model.enums.DeactivationReason;
-import com.snapshop.model.enums.FeedNeed;
-import com.snapshop.model.enums.ProductStatus;
-import com.snapshop.model.enums.ShopType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

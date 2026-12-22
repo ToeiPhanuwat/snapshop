@@ -359,3 +359,10 @@
 - endpoint นี้ไม่เคยมีเทสต์ฝั่ง backend → เพิ่มเทสต์ 20 รายการล่าสุดเรียงใหม่ไปเก่า ให้ผ่านบนโค้ดเดิมก่อนย้าย
 - ยังไม่แก้ (รอผู้ใช้ตัดสินใจ): `ProductQueryRepository` และ `ProductImageRepository` ใช้ `ProductName` / `SoldCount` จาก `service.importing` ซึ่งย้อนทิศของชั้น
 - ตรวจ: `mvnw verify` ผ่าน 190 เทสต์ (CRAP สูงสุด 7.0)
+
+### ย้าย package `model` และ `enums` (branch เดียวกัน)
+
+- เหตุ: ผู้ใช้ต้องการให้ `model` มีแต่ entity โดยไม่มีโฟลเดอร์ `entity` และให้ `enums` อยู่ชั้นเดียวกับ `model`
+- `model.entity.*` → `model.*`, `model.enums.*` → `enums.*` (ใช้ `enums` เพราะ `enum` เป็นคำสงวนของ Java); ตรรกะไม่เปลี่ยน แก้ `targetClasses` ของ PIT ใน `pom.xml` ไม่เช่นนั้น PIT จะข้าม enum ไปเงียบ ๆ
+- ตรวจ: `mvnw clean verify` ผ่าน 190 เทสต์ (CRAP สูงสุด 7.0), PIT 203/221 (92%)
+- PIT รอบแรกล้มที่ `FeedClientTest` 3 ข้อ ตอนรันในสำเนาแยกพร้อมกับ verify; รันเดี่ยวในโฟลเดอร์จริงผ่าน ยังไม่ได้หาสาเหตุที่แน่ชัด
