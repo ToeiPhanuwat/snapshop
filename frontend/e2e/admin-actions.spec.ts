@@ -71,6 +71,8 @@ test("the status cards and the search narrow the list together, and one button c
   await page.goto("/admin/products");
   const cards = page.getByRole("navigation", { name: "กรองตามสถานะ" });
   const rows = page.getByRole("rowgroup").filter({ has: page.getByRole("switch") });
+  // The page arrives before its list does; counting takes what is there at that moment.
+  await expect(rows).not.toHaveCount(0);
   const all = await rows.count();
 
   await cards.getByRole("link", { name: /^ปกติ/ }).click();
