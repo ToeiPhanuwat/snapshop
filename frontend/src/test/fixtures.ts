@@ -2,6 +2,7 @@
 import type {
   AdminProduct,
   AdminProductStatus,
+  AdminProductType,
   Category,
   FeedState,
   FeedSyncRun,
@@ -100,6 +101,20 @@ export function adminProduct(fields: Partial<AdminProduct> = {}): AdminProduct {
 
 export function statusCounts(fields: Partial<Record<AdminProductStatus, number>> = {}): Record<AdminProductStatus, number> {
   return { OK: 0, NOT_IN_LATEST: 0, TEST: 0, OUT_OF_STOCK: 0, REVIEW: 0, PRICE_PENDING: 0, DISCONTINUED: 0, ...fields };
+}
+
+export function adminType(fields: Partial<AdminProductType> = {}): AdminProductType {
+  return {
+    code: "PT000001",
+    name: "Dr.PONG Sunscreen",
+    kind: "NAME",
+    mergedIntoCode: null,
+    activeCount: 3,
+    visibleCount: 2,
+    status: "ON_SITE",
+    createdAt: "2026-12-01T03:00:00Z",
+    ...fields,
+  };
 }
 
 export function offer(fields: Partial<Product> = {}): Product {

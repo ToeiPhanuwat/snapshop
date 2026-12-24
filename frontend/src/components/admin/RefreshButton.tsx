@@ -14,7 +14,7 @@ export function RefreshButton() {
       type="button"
       onClick={() => startTransition(() => router.refresh())}
       disabled={pending}
-      className={`flex items-center gap-2 px-3 py-2 text-sm ${outlineButton}`}
+      className={`flex shrink-0 items-center gap-2 whitespace-nowrap px-3 py-2 text-sm ${outlineButton}`}
     >
       <RefreshCw className={`size-4 ${pending ? "animate-spin" : ""}`} aria-hidden="true" />
       รีเฟรชข้อมูล

@@ -1,9 +1,9 @@
-// The filters of the admin's product list. They live in the address, so a filtered list can be reloaded and shared.
-// This is the one place that reads and writes them.
+// The filters of the admin's product list. This is the one place that reads and writes them.
 
 import type { AdminProductStatus, ShopType } from "@/types/api";
 import { SHOP_TYPE_LABEL, STATUS_LABEL } from "./format";
-import { pageIndex, pageParam } from "./paging";
+import { choiceParam, listHref, pageParams, textParam, type AddressParams } from "./listAddress";
+import { PAGE_SIZES } from "./paging";
 
 export interface ProductFilters {
   /** Part of the name. */
@@ -23,8 +23,6 @@ export interface ProductFilters {
   size: number;
 }
 
-export const PAGE_SIZES = [25, 50, 75, 100];
-
 export const NO_PRODUCT_FILTERS: ProductFilters = {
   name: "",
   shop: "",
@@ -36,40 +34,25 @@ export const NO_PRODUCT_FILTERS: ProductFilters = {
   size: PAGE_SIZES[0],
 };
 
-/** The longest text the backend accepts (AdminProductSearchRequest). */
-const MAX_TEXT = 100;
-
 /** Only digits, and few enough to be a number the backend can hold. */
 const ITEM_ID = /^\d{1,18}$/;
 
-const isKeyOf = <T extends string>(labels: Record<T, string>, value: string): value is T => Object.hasOwn(labels, value);
-
 /** Reads the address or the search form; a value the page does not offer counts as not given. */
-export function parseProductFilters(params: Record<string, unknown>): ProductFilters {
-  const text = (key: string) => (typeof params[key] === "string" ? params[key].trim() : "");
-  const [itemId, shopType, status, size] = [text("itemId"), text("shopType"), text("status"), Number(text("size"))];
+export function parseProductFilters(params: AddressParams): ProductFilters {
+  const itemId = textParam(params, "itemId");
   return {
-    name: text("name").slice(0, MAX_TEXT),
-    shop: text("shop").slice(0, MAX_TEXT),
+    name: textParam(params, "name"),
+    shop: textParam(params, "shop"),
     itemId: ITEM_ID.test(itemId) ? itemId : "",
-    typeCode: text("typeCode").toUpperCase(),
-    shopType: isKeyOf(SHOP_TYPE_LABEL, shopType) ? shopType : "",
-    status: isKeyOf(STATUS_LABEL, status) ? status : "",
-    page: pageIndex(text("page")),
-    size: PAGE_SIZES.includes(size) ? size : PAGE_SIZES[0],
+    typeCode: textParam(params, "typeCode").toUpperCase(),
+    shopType: choiceParam(params, "shopType", SHOP_TYPE_LABEL),
+    status: choiceParam(params, "status", STATUS_LABEL),
+    ...pageParams(params),
   };
 }
 
 export function productsHref({ page, size, ...search }: ProductFilters): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(search)) {
-    if (value) params.set(key, value);
-  }
-  if (size !== PAGE_SIZES[0]) params.set("size", String(size));
-  const pageNumber = pageParam(page);
-  if (pageNumber) params.set("page", pageNumber);
-  const text = params.toString();
-  return text ? `/admin/products?${text}` : "/admin/products";
+  return listHref("/admin/products", search, { page, size });
 }
 
 /** Whether anything narrows the list. */

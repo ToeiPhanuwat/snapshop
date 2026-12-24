@@ -7,6 +7,7 @@ import com.snapshop.dto.response.AdminProductResponse;
 import com.snapshop.dto.response.AdminProductTypeResponse;
 import com.snapshop.dto.response.PageResponse;
 import com.snapshop.enums.AdminProductStatus;
+import com.snapshop.enums.AdminTypeStatus;
 import com.snapshop.service.AdminProductService;
 import jakarta.validation.Valid;
 import java.util.Map;
@@ -43,6 +44,11 @@ public class AdminProductController {
 	@GetMapping("/product-types")
 	public PageResponse<AdminProductTypeResponse> types(@Valid @ModelAttribute TypeSearchRequest request) {
 		return service.types(request);
+	}
+
+	@GetMapping("/product-types/status-counts")
+	public Map<AdminTypeStatus, Long> typeStatusCounts(@Valid @ModelAttribute TypeSearchRequest request) {
+		return service.typeStatusCounts(request);
 	}
 
 	@PostMapping("/products/{itemId}/resolve")

@@ -1,6 +1,7 @@
 package com.snapshop.repository;
 
 import com.snapshop.dto.request.AdminProductSearchRequest;
+import com.snapshop.dto.request.AdminTypeSort;
 import com.snapshop.dto.request.ProductSearchRequest;
 import com.snapshop.dto.request.ProductSort;
 import com.snapshop.dto.request.PublicTypeSearchRequest;
@@ -12,6 +13,7 @@ import com.snapshop.dto.response.PriceHistoryResponse;
 import com.snapshop.dto.response.ProductTypeSummaryResponse;
 import com.snapshop.dto.response.TypeImageResponse;
 import com.snapshop.enums.AdminProductStatus;
+import com.snapshop.enums.AdminTypeStatus;
 import com.snapshop.enums.ShopType;
 import com.snapshop.enums.TypeKind;
 import java.sql.ResultSet;
@@ -85,15 +87,27 @@ public class ProductQueryRepository {
 			%s
 			LEFT JOIN uploaded_image u ON u.item_id = p.item_id""".formatted(ADMIN_STATUS, ADMIN_PRODUCT_TABLES);
 
+	/** {@link AdminTypeStatus} of a group. */
+	private static final String ADMIN_TYPE_STATUS = """
+			CASE WHEN t.merged_into_type_id IS NOT NULL THEN 'MERGED'
+			     WHEN EXISTS (SELECT 1 FROM public_product pp WHERE pp.display_type_id = t.product_type_id) THEN 'ON_SITE'
+			     ELSE 'HIDDEN' END""";
+
 	private static final String ADMIN_TYPE = """
 			SELECT t.product_type_code, t.type_name, t.kind, m.product_type_code AS merged_into_code, t.created_at,
 			       count(p.product_id) AS active_count,
 			       count(p.product_id) FILTER (WHERE p.status = 'OK') AS visible_count,
-			       EXISTS (SELECT 1 FROM public_product pp WHERE pp.display_type_id = t.product_type_id) AS on_user_site
+			       %s AS status
 			FROM product_type t
 			LEFT JOIN product_type m ON m.product_type_id = t.merged_into_type_id
 			LEFT JOIN marketplace_product p ON p.active_flag = 'Y'
-			      AND (p.product_type_id = t.product_type_id OR p.rule_type_id = t.product_type_id)""";
+			      AND (p.product_type_id = t.product_type_id OR p.rule_type_id = t.product_type_id)"""
+			.formatted(ADMIN_TYPE_STATUS);
+
+	/** A name group's items sit in it by {@code product_type_id}, a rule group's by {@code rule_type_id}. */
+	private static final String ITEM_IN_GROUP = """
+			(t.product_type_code = :typeCode OR p.rule_type_id = (
+			    SELECT r.product_type_id FROM product_type r WHERE r.product_type_code = :typeCode))""";
 
 	private final JdbcClient jdbc;
 
@@ -170,24 +184,14 @@ public class ProductQueryRepository {
 
 	/** How many items the search finds in each status, whatever status it asks for; every status is there. */
 	public Map<AdminProductStatus, Long> countAdminProductsByStatus(AdminProductSearchRequest r) {
-		SqlWhere where = adminSearch(r);
-		Map<AdminProductStatus, Long> counts = new EnumMap<>(AdminProductStatus.class);
-		for (AdminProductStatus status : AdminProductStatus.values()) {
-			counts.put(status, 0L);
-		}
-		jdbc.sql("SELECT " + ADMIN_STATUS + " AS status, count(*) AS items" + ADMIN_PRODUCT_TABLES + where.sql()
-				+ " GROUP BY 1").params(where.params())
-				.query(rs -> {
-					counts.put(AdminProductStatus.valueOf(rs.getString("status")), rs.getLong("items"));
-				});
-		return counts;
+		return countByStatus(AdminProductStatus.class, ADMIN_STATUS, ADMIN_PRODUCT_TABLES, adminSearch(r));
 	}
 
 	/** Everything the admin searches by except the status. */
 	private static SqlWhere adminSearch(AdminProductSearchRequest r) {
 		return new SqlWhere().always(ADMIN_LISTED)
 				.ifPresent(r.itemId(), "p.item_id = :itemId", "itemId")
-				.ifPresent(r.typeCode(), "t.product_type_code = :typeCode", "typeCode")
+				.ifPresent(r.typeCode(), ITEM_IN_GROUP, "typeCode")
 				.ifPresent(r.shopType() == null ? null : r.shopType().name(), "p.shop_type = :shopType", "shopType")
 				.containsText(r.name(), "name", FULL_NAME)
 				.containsText(r.shop(), "shop", "p.shop_name");
@@ -199,12 +203,39 @@ public class ProductQueryRepository {
 	}
 
 	public PageResponse<AdminProductTypeResponse> findAdminTypes(TypeSearchRequest r) {
-		SqlWhere where = new SqlWhere().containsText(r.q(), "q", "t.type_name", "t.product_type_code");
+		SqlWhere where = adminTypeSearch(r)
+				.ifPresent(r.status() == null ? null : r.status().name(), ADMIN_TYPE_STATUS + " = :status", "status");
 		List<AdminProductTypeResponse> items = jdbc.sql(ADMIN_TYPE + where.sql()
-				+ " GROUP BY t.product_type_id, m.product_type_code ORDER BY t.type_name, t.product_type_code" + page(r.page(), r.size()))
+				+ " GROUP BY t.product_type_id, m.product_type_code" + orderBy(r.sort()) + page(r.page(), r.size()))
 				.params(where.params()).query(ProductQueryRepository::adminType).list();
 		long total = count("SELECT count(*) FROM product_type t" + where.sql(), where);
 		return new PageResponse<>(items, r.page(), r.size(), total);
+	}
+
+	/** How many groups the search finds in each status, whatever status it asks for; every status is there. */
+	public Map<AdminTypeStatus, Long> countAdminTypesByStatus(TypeSearchRequest r) {
+		return countByStatus(AdminTypeStatus.class, ADMIN_TYPE_STATUS, " FROM product_type t", adminTypeSearch(r));
+	}
+
+	/** Everything the admin searches groups by except the status. */
+	private static SqlWhere adminTypeSearch(TypeSearchRequest r) {
+		return new SqlWhere()
+				.ifPresent(r.code(), "t.product_type_code = :code", "code")
+				.ifPresent(r.kind() == null ? null : r.kind().name(), "t.kind = :kind", "kind")
+				.containsText(r.name(), "name", "t.type_name");
+	}
+
+	private <E extends Enum<E>> Map<E, Long> countByStatus(Class<E> statuses, String status, String from, SqlWhere where) {
+		Map<E, Long> counts = new EnumMap<>(statuses);
+		for (E each : statuses.getEnumConstants()) {
+			counts.put(each, 0L);
+		}
+		jdbc.sql("SELECT " + status + " AS status, count(*) AS found" + from + where.sql() + " GROUP BY 1")
+				.params(where.params())
+				.query(rs -> {
+					counts.put(Enum.valueOf(statuses, rs.getString("status")), rs.getLong("found"));
+				});
+		return counts;
 	}
 
 	// ---- mapping ----
@@ -223,6 +254,19 @@ public class ProductQueryRepository {
 			case PRICE_ASC -> " ORDER BY min_price, type_name, product_type_code";
 			case PRICE_DESC -> " ORDER BY min_price DESC, type_name, product_type_code";
 		};
+	}
+
+	/** The database itself sorts by character code, capitals first; "unicode" is dictionary order, Thai included. */
+	private static String orderBy(AdminTypeSort sort) {
+		String name = "t.type_name COLLATE \"unicode\"";
+		return " ORDER BY " + switch (sort) {
+			case NAME_ASC -> name;
+			case NAME_DESC -> name + " DESC";
+			case ACTIVE_ASC -> "active_count, " + name;
+			case ACTIVE_DESC -> "active_count DESC, " + name;
+			case VISIBLE_ASC -> "visible_count, " + name;
+			case VISIBLE_DESC -> "visible_count DESC, " + name;
+		} + ", t.product_type_code";
 	}
 
 	private static String orderBy(ProductSort sort) {
@@ -270,7 +314,7 @@ public class ProductQueryRepository {
 	private static AdminProductTypeResponse adminType(ResultSet rs, int i) throws SQLException {
 		return new AdminProductTypeResponse(rs.getString("product_type_code"), rs.getString("type_name"),
 				TypeKind.valueOf(rs.getString("kind")), rs.getString("merged_into_code"), rs.getInt("active_count"),
-				rs.getInt("visible_count"), rs.getBoolean("on_user_site"), instant(rs, "created_at"));
+				rs.getInt("visible_count"), AdminTypeStatus.valueOf(rs.getString("status")), instant(rs, "created_at"));
 	}
 
 	private static Instant instant(ResultSet rs, String column) throws SQLException {
