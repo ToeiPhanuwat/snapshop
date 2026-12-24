@@ -204,13 +204,13 @@ class AdminRuleGroupApiTest {
 	void adminGroupListShowsKindMembersAndMerge() throws Exception {
 		confirm("Calmmea B5 Aqua Gel", "Aqua Gel x6").andExpect(status().isNoContent());
 
-		mvc.perform(get("/api/admin/product-types").param("q", "aqua gel").with(ADMIN))
+		mvc.perform(get("/api/admin/product-types").param("name", "aqua gel").with(ADMIN))
 				.andExpect(jsonPath("$.items[*].name",
 						contains("Aqua Gel 10 g", "Aqua Gel 50 g", "Aqua Gel x6", "Calmmea B5 Aqua Gel")))
 				.andExpect(jsonPath("$.items[*].kind", contains("NAME", "NAME", "NAME", "RULE")))
 				.andExpect(jsonPath("$.items[2].mergedIntoCode").value(code("Calmmea B5 Aqua Gel")))
 				.andExpect(jsonPath("$.items[3].activeCount").value(4))
-				.andExpect(jsonPath("$.items[3].onUserSite").value(true));
+				.andExpect(jsonPath("$.items[*].status", contains("ON_SITE", "HIDDEN", "MERGED", "ON_SITE")));
 	}
 
 	@Test
@@ -218,7 +218,7 @@ class AdminRuleGroupApiTest {
 		mvc.perform(get("/api/admin/rule-groups")).andExpect(status().isUnauthorized());
 	}
 
-	private static TestCsv catalog() {
+	static TestCsv catalog() {
 		return csv()
 				.ruleItem(11, "100", "E011", "Aqua Gel 10 g", "R003", "Calmmea B5 Aqua Gel")
 				.ruleItem(12, "500", "E012", "Aqua Gel x6", "R003", "Calmmea B5 Aqua Gel")

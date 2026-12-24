@@ -2,6 +2,7 @@ package com.snapshop.dto.response;
 
 import java.time.Instant;
 
+import com.snapshop.enums.AdminTypeStatus;
 import com.snapshop.enums.TypeKind;
 
 /**
@@ -9,7 +10,7 @@ import com.snapshop.enums.TypeKind;
  * @param mergedIntoCode the rule group a name group was merged into; null when not merged
  * @param activeCount  items whose current version is in this type
  * @param visibleCount of those, items with status OK
- * @param onUserSite   whether the user site shows this type
+ * @param status       whether the user site shows this type
  */
 public record AdminProductTypeResponse(
 		String code,
@@ -18,6 +19,6 @@ public record AdminProductTypeResponse(
 		String mergedIntoCode,
 		int activeCount,
 		int visibleCount,
-		boolean onUserSite,
+		AdminTypeStatus status,
 		Instant createdAt) {
 }

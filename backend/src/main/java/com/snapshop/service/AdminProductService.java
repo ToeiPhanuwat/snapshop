@@ -7,6 +7,7 @@ import com.snapshop.dto.response.AdminProductTypeResponse;
 import com.snapshop.dto.response.PageResponse;
 import com.snapshop.enums.ActiveFlag;
 import com.snapshop.enums.AdminProductStatus;
+import com.snapshop.enums.AdminTypeStatus;
 import com.snapshop.enums.DeactivationReason;
 import com.snapshop.enums.TypeKind;
 import com.snapshop.exception.BusinessRuleException;
@@ -61,6 +62,11 @@ public class AdminProductService {
 	@Transactional(readOnly = true)
 	public PageResponse<AdminProductTypeResponse> types(TypeSearchRequest request) {
 		return queries.findAdminTypes(request);
+	}
+
+	@Transactional(readOnly = true)
+	public Map<AdminTypeStatus, Long> typeStatusCounts(TypeSearchRequest request) {
+		return queries.countAdminTypesByStatus(request);
 	}
 
 	public AdminProductResponse resolveReview(long itemId) {

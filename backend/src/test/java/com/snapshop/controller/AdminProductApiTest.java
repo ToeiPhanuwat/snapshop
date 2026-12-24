@@ -81,11 +81,11 @@ class AdminProductApiTest {
 
 	@Test
 	void adminSeesSingleItemGroupsMarkedOnSite() throws Exception {
-		mvc.perform(get("/api/admin/product-types").param("q", "cream").with(ADMIN))
+		mvc.perform(get("/api/admin/product-types").param("name", "cream").with(ADMIN))
 				.andExpect(jsonPath("$.items[0].name").value("Cream"))
 				.andExpect(jsonPath("$.items[0].activeCount").value(1))
 				.andExpect(jsonPath("$.items[0].visibleCount").value(1))
-				.andExpect(jsonPath("$.items[0].onUserSite").value(true));
+				.andExpect(jsonPath("$.items[0].status").value("ON_SITE"));
 	}
 
 	@Test
