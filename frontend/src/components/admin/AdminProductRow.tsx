@@ -11,7 +11,7 @@ import { SHOP_TYPE_LABEL, STATUS_LABEL } from "@/lib/format";
 import { NO_PRODUCT_FILTERS, productsHref } from "@/lib/productFilters";
 import type { AdminProduct } from "@/types/api";
 import { ActionMessage } from "./ActionMessage";
-import { inputBox, mutedText, pill, primaryButton, rowIcon, SHOP_TONE, STATUS_LOOK, TONE } from "./productLook";
+import { codeChip, inputBox, mutedText, pill, primaryButton, rowIcon, SHOP_TONE, STATUS_LOOK, TONE } from "./productLook";
 import { useSaleNotice } from "./SaleNotice";
 
 const cell = "px-4 py-3.5";
@@ -48,7 +48,7 @@ export function AdminProductRow({ product, price, lastSeen }: { product: AdminPr
                   href={productsHref({ ...NO_PRODUCT_FILTERS, typeCode: product.productTypeCode })}
                   prefetch={false}
                   title={product.typeName}
-                  className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-orange-400 hover:underline light:bg-slate-100 light:text-orange-700"
+                  className={codeChip}
                 >
                   {product.productTypeCode}
                 </Link>

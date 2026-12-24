@@ -1,19 +1,26 @@
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { SearchForm } from "@/components/product/SearchForm";
-import { Badge } from "@/components/ui/Badge";
-import { Pagination } from "@/components/ui/Pagination";
-import { getAdminTypes } from "@/lib/api/admin";
-import { pageIndex } from "@/lib/paging";
+import { AdminTypeTable } from "@/components/admin/AdminTypeTable";
+import { RefreshButton } from "@/components/admin/RefreshButton";
+import { PageSizeLinks, TablePagination } from "@/components/admin/TablePagination";
+import { TypeFilterBar } from "@/components/admin/TypeFilterBar";
+import { TypeStatusCards } from "@/components/admin/TypeStatusCards";
+import { getAdminTypes, getTypeStatusCounts } from "@/lib/api/admin";
+import { parseTypeFilters, typesHref } from "@/lib/typeFilters";
 
 export default function AdminTypesPage({ searchParams }: PageProps<"/admin/types">) {
   return (
     <>
-      <h1 className="text-lg font-semibold">กลุ่มสินค้าทั้งหมด</h1>
-      <p className="text-sm text-zinc-500">
-        กลุ่มที่ไม่มีรายการแสดงได้จะไม่แสดงฝั่ง user ย้ายรายการเข้ากลุ่มด้วยรหัสกลุ่มในหน้าสินค้า
-      </p>
-      <Suspense fallback={<p className="text-sm text-zinc-500">กำลังโหลด…</p>}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-semibold">กลุ่มสินค้าทั้งหมด</h1>
+          <p className="mt-1 text-sm text-slate-400 light:text-slate-500">
+            กลุ่มที่ไม่มีรายการแสดงได้ และกลุ่ม R ที่ยังไม่ยุบรวม จะไม่แสดงฝั่ง user ย้ายรายการเข้ากลุ่มด้วยรหัสกลุ่มในหน้าสินค้า
+          </p>
+        </div>
+        <RefreshButton />
+      </div>
+      <Suspense fallback={<p className="text-sm text-slate-400 light:text-slate-500">กำลังโหลด…</p>}>
         <Results searchParams={searchParams} />
       </Suspense>
     </>
@@ -21,47 +28,26 @@ export default function AdminTypesPage({ searchParams }: PageProps<"/admin/types
 }
 
 async function Results({ searchParams }: Pick<PageProps<"/admin/types">, "searchParams">) {
-  const { q, page } = await searchParams;
-  const text = typeof q === "string" && q ? q : undefined;
-  const types = await getAdminTypes({ q: text, page: pageIndex(page) });
+  const filters = parseTypeFilters(await searchParams);
+  const { status, sort, page, size, ...search } = filters;
+  const [types, counts] = await Promise.all([
+    getAdminTypes({ ...search, status, sort, page, size }),
+    getTypeStatusCounts(search),
+  ]);
+  if (types.items.length === 0 && types.total > 0) {
+    // The address is of a page the list no longer has
+    redirect(typesHref({ ...filters, page: Math.ceil(types.total / size) - 1 }));
+  }
   return (
     <>
-      <SearchForm action="/admin/types" defaultValue={text} placeholder="ค้นหาชื่อกลุ่มหรือรหัส" />
-      <p className="text-sm text-zinc-500">{types.total} กลุ่ม</p>
-      <div className="overflow-x-auto rounded-xl bg-white ring-1 ring-zinc-200">
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs text-zinc-500">
-            <tr>
-              <th className="p-3">รหัส</th>
-              <th className="p-3">ชื่อกลุ่ม</th>
-              <th className="p-3">ชนิด</th>
-              <th className="p-3 text-right">รายการปัจจุบัน</th>
-              <th className="p-3 text-right">แสดงได้</th>
-              <th className="p-3">ฝั่ง user</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100">
-            {types.items.map((t) => (
-              <tr key={t.code}>
-                <td className="whitespace-nowrap p-3">
-                  <Link className="text-orange-700 hover:underline" href={`/admin/products?typeCode=${t.code}`}>
-                    {t.code}
-                  </Link>
-                </td>
-                <td className="p-3">{t.name}</td>
-                <td className="whitespace-nowrap p-3 text-xs text-zinc-500">
-                  {t.kind === "RULE" ? "กลุ่ม R" : "กลุ่ม E"}
-                  {t.mergedIntoCode ? ` · รวมเข้า ${t.mergedIntoCode}` : ""}
-                </td>
-                <td className="p-3 text-right">{t.activeCount}</td>
-                <td className="p-3 text-right">{t.visibleCount}</td>
-                <td className="p-3">{t.onUserSite ? <Badge tone="ok">แสดง</Badge> : <Badge>ไม่แสดง</Badge>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <TypeStatusCards counts={counts} filters={filters} />
+      <TypeFilterBar filters={filters} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-400 light:text-slate-500">พบ {types.total.toLocaleString("th-TH")} กลุ่ม</p>
+        <PageSizeLinks filters={filters} href={typesHref} />
       </div>
-      <Pagination path="/admin/types" params={{ q: text }} page={types.page} size={types.size} total={types.total} />
+      <AdminTypeTable types={types.items} filters={filters} />
+      <TablePagination filters={filters} href={typesHref} total={types.total} unit="กลุ่ม" />
     </>
   );
 }

@@ -1,10 +1,12 @@
-// Looks of the admin's product list, in both themes.
+// Looks of the admin's item and group lists, in both themes.
 
-import { CircleCheck, CircleOff, Clock, Eye, FlaskConical, History, PackageX, type LucideIcon } from "lucide-react";
-import type { AdminProductStatus, ShopType } from "@/types/api";
+import { CircleCheck, CircleOff, Clock, Eye, EyeOff, FlaskConical, GitMerge, Globe, History, PackageX, type LucideIcon } from "lucide-react";
+import type { AdminProductStatus, AdminTypeStatus, ShopType, TypeKind } from "@/types/api";
 
 export const panel = "rounded-2xl border border-slate-800 bg-slate-900 light:border-slate-200 light:bg-white light:shadow-sm";
 export const pill = "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium";
+export const codeChip =
+  "rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-orange-400 hover:underline light:bg-slate-100 light:text-orange-700";
 export const mutedText = "text-slate-400 light:text-slate-500";
 export const outlineButton =
   "cursor-pointer rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 disabled:cursor-default disabled:opacity-40 light:border-slate-200 light:text-slate-600 light:hover:bg-slate-100";
@@ -35,5 +37,14 @@ export const STATUS_LOOK: Record<AdminProductStatus, { tone: keyof typeof TONE; 
   TEST: { tone: "slate", icon: FlaskConical },
   DISCONTINUED: { tone: "slate", icon: CircleOff },
 };
+
+/** Colour and icon of each group status, in the order of the cards. */
+export const TYPE_STATUS_LOOK: Record<AdminTypeStatus, { tone: keyof typeof TONE; icon: LucideIcon }> = {
+  ON_SITE: { tone: "emerald", icon: Globe },
+  HIDDEN: { tone: "slate", icon: EyeOff },
+  MERGED: { tone: "violet", icon: GitMerge },
+};
+
+export const KIND_TONE: Record<TypeKind, keyof typeof TONE> = { NAME: "sky", RULE: "orange" };
 
 export const SHOP_TONE: Record<ShopType, keyof typeof TONE> = { MALL: "rose", PREFERRED: "orange", REGULAR: "slate" };

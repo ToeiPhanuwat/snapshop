@@ -8,6 +8,7 @@ import {
   deleteFeed,
   getAdminProducts,
   getAdminTypes,
+  getTypeStatusCounts,
   getFeedState,
   getImageTargets,
   getKeywords,
@@ -89,10 +90,18 @@ describe("reads", () => {
     expect(backendCall().url).toBe("http://backend:8080/api/admin/products/status-counts?shop=a&shopType=MALL");
   });
 
-  test("getAdminTypes searches the groups, 100 at a time", async () => {
-    fetch.mockResolvedValue(json(200, { items: [], page: 0, size: 100, total: 0 }));
-    await getAdminTypes({ q: "toner" });
-    expect(backendCall().url).toBe("http://backend:8080/api/admin/product-types?q=toner&size=100");
+  test("getAdminTypes searches the groups in the chosen order and leaves empty fields out", async () => {
+    fetch.mockResolvedValue(json(200, { items: [], page: 1, size: 25, total: 0 }));
+    await getAdminTypes({ name: "toner", code: "", kind: "RULE", status: "", sort: "ACTIVE_DESC", page: 1, size: 25 });
+    expect(backendCall().url).toBe(
+      "http://backend:8080/api/admin/product-types?name=toner&kind=RULE&sort=ACTIVE_DESC&page=1&size=25",
+    );
+  });
+
+  test("getTypeStatusCounts counts what the same search finds", async () => {
+    fetch.mockResolvedValue(json(200, { ON_SITE: 3 }));
+    expect(await getTypeStatusCounts({ name: "toner", kind: "NAME" })).toEqual({ ON_SITE: 3 });
+    expect(backendCall().url).toBe("http://backend:8080/api/admin/product-types/status-counts?name=toner&kind=NAME");
   });
 
   test.each([

@@ -6,6 +6,8 @@ import type {
   AdminProduct,
   AdminProductStatus,
   AdminProductType,
+  AdminTypeSort,
+  AdminTypeStatus,
   Category,
   FeedState,
   ImportPreview,
@@ -16,6 +18,7 @@ import type {
   ProductImageTarget,
   RuleGroupReview,
   ShopType,
+  TypeKind,
 } from "@/types/api";
 import { query, request, type Result } from "./http";
 
@@ -59,8 +62,22 @@ export function getProductStatusCounts(search: AdminProductSearch): Promise<Reco
   return adminGet("/api/admin/products/status-counts" + query({ ...search }));
 }
 
-export function getAdminTypes(params: { q?: string; page?: number }): Promise<Page<AdminProductType>> {
-  return adminGet("/api/admin/product-types" + query({ ...params, size: 100 }));
+/** What the admin searches groups by; empty fields are left out, and the ones given must all match. */
+export interface AdminTypeSearch {
+  name?: string;
+  code?: string;
+  kind?: TypeKind | "";
+}
+
+export function getAdminTypes(
+  params: AdminTypeSearch & { status?: AdminTypeStatus | ""; sort?: AdminTypeSort; page?: number; size: number },
+): Promise<Page<AdminProductType>> {
+  return adminGet("/api/admin/product-types" + query({ ...params }));
+}
+
+/** How many groups the search finds in each status. */
+export function getTypeStatusCounts(search: AdminTypeSearch): Promise<Record<AdminTypeStatus, number>> {
+  return adminGet("/api/admin/product-types/status-counts" + query({ ...search }));
 }
 
 export function getRecentImports(): Promise<ImportResult[]> {

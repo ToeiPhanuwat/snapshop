@@ -112,6 +112,13 @@ export interface AdminProduct {
 /** NAME = กลุ่ม E (same English name); RULE = กลุ่ม R (same formula word). */
 export type TypeKind = "NAME" | "RULE";
 
+/** Whether the user site shows a group: MERGED = its items are shown under the rule group it was merged into. */
+export type AdminTypeStatus = "ON_SITE" | "HIDDEN" | "MERGED";
+
+/** What the group list can be sorted by: its name, its items on sale, or the visible ones among them. */
+export type AdminTypeSortColumn = "NAME" | "ACTIVE" | "VISIBLE";
+export type AdminTypeSort = `${AdminTypeSortColumn}_${"ASC" | "DESC"}`;
+
 export interface AdminProductType {
   code: string;
   name: string;
@@ -120,7 +127,7 @@ export interface AdminProductType {
   mergedIntoCode: string | null;
   activeCount: number;
   visibleCount: number;
-  onUserSite: boolean;
+  status: AdminTypeStatus;
   createdAt: string;
 }
 

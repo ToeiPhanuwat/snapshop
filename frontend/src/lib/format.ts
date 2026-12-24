@@ -1,4 +1,4 @@
-import type { AdminProductStatus, ShopType } from "@/types/api";
+import type { AdminProductStatus, AdminTypeStatus, ShopType, TypeKind } from "@/types/api";
 
 const baht = new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB", maximumFractionDigits: 2 });
 const dateTime = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
@@ -20,6 +20,14 @@ export const SHOP_TYPE_LABEL: Record<ShopType, string> = {
   MALL: "Mall",
   PREFERRED: "ร้านแนะนำ",
   REGULAR: "ทั่วไป",
+};
+
+export const TYPE_KIND_LABEL: Record<TypeKind, string> = { NAME: "กลุ่ม E", RULE: "กลุ่ม R" };
+
+export const TYPE_STATUS_LABEL: Record<AdminTypeStatus, string> = {
+  ON_SITE: "แสดงบนเว็บ",
+  HIDDEN: "ไม่แสดง",
+  MERGED: "รวมเข้ากลุ่มอื่นแล้ว",
 };
 
 export const STATUS_LABEL: Record<AdminProductStatus, string> = {
