@@ -39,10 +39,10 @@ async function Results({ searchParams }: Pick<PageProps<"/admin/products">, "sea
       <ProductFilterBar filters={filters} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-400 light:text-slate-500">พบ {products.total.toLocaleString("th-TH")} รายการ</p>
-        <PageSizeLinks filters={filters} />
+        <PageSizeLinks filters={filters} href={productsHref} />
       </div>
       <AdminProductTable products={products.items} empty="ไม่พบสินค้าที่ตรงกับเงื่อนไข" />
-      <TablePagination filters={filters} total={products.total} />
+      <TablePagination filters={filters} href={productsHref} total={products.total} />
     </>
   );
 }
