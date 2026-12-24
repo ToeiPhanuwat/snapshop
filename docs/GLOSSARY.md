@@ -27,6 +27,7 @@
 | ชื่อส่วนหน้า / ชื่อหลัก | ข้อความก่อน "Dr." / ตั้งแต่ "Dr." ไป มาจากคอลัมน์ `namePrefix` / `ชื่อสินค้า` ของไฟล์; ชื่อเต็มที่แสดง = ส่วนหน้า + ช่องว่าง + ชื่อหลัก | `name_prefix`, `name_core`, `ProductName.raw()` |
 | ประเภทร้าน | Mall / ร้านแนะนำ / ทั่วไป — มาจาก feed: Official shop = Mall, ไม่ใช่แต่ Preferred shop = ร้านแนะนำ, นอกนั้นทั่วไป | `ShopType` = `MALL`, `PREFERRED`, `REGULAR` |
 | สถานะ | `OK` แสดงได้, `NOT_IN_LATEST` ไม่อยู่ในรอบล่าสุด, `TEST` สินค้าทดสอบ, `OUT_OF_STOCK` สินค้าหมด, `REVIEW` รอ admin ตัดสิน, `PRICE_PENDING` ราคาใน F1 เป็นตัวย่อ รอ `sale_price` จาก feed (ซ่อนจาก user) | `ProductStatus` |
+| สถานะกลุ่ม | สิ่งที่ admin เห็นในหน้ากลุ่ม คิดจากรายการในกลุ่ม ไม่ได้เก็บไว้: `ON_SITE` แสดงบนเว็บ, `HIDDEN` ไม่แสดง (ไม่มีรายการแสดงได้ หรือเป็นกลุ่ม R ที่ยังไม่ยุบรวม รายการจึงแสดงใต้กลุ่ม E), `MERGED` กลุ่ม E ที่รวมเข้ากลุ่ม R แล้ว | `AdminTypeStatus` |
 | แสดงฝั่ง user | แถวปัจจุบัน + สถานะ `OK` + (กลุ่มที่มีรายการเดียวก็แสดง) | view `public_product` |
 | ลิงก์หลัก | `affiliate_url` ถ้าว่างใช้ `product_url` | `ProductLink` |
 | พรีวิว | ผลที่การนำเข้าไฟล์จะทำ คำนวณด้วยโค้ดเดียวกับนำเข้าจริงแต่ไม่บันทึก | `ImportService.preview`, `ImportPreviewResponse` |
