@@ -23,7 +23,8 @@ describe("TablePagination", () => {
   ])("from page index %i offers the pages around it", (page, offered) => {
     render(<TablePagination href={productsHref} filters={{ ...NO_PRODUCT_FILTERS, page }} total={600} />);
     expect(numbers()).toEqual(offered);
-    expect(within(nav()).getByText(String(page + 1))).toHaveAttribute("aria-current", "page");
+    const current = within(nav()).getAllByRole("link").filter((l) => l.getAttribute("aria-current") === "page");
+    expect(current.map((l) => l.textContent)).toEqual([String(page + 1)]);
   });
 
   test("offers only the pages there are", () => {

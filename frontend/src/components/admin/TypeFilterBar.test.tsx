@@ -33,6 +33,11 @@ test("searches each field on its own, from the first page, keeping status, order
   );
 });
 
+test("the browser does not send the form itself, which would load the whole page again", () => {
+  render(<TypeFilterBar filters={FILTERED} />);
+  expect(fireEvent.submit(searchButton())).toBe(false);
+});
+
 test("clearing empties the fields and the status, but keeps the order and the page size", async () => {
   render(<TypeFilterBar filters={{ ...FILTERED, name: "sun", kind: "NAME" }} />);
   expect(field("ชื่อกลุ่ม")).toHaveValue("sun");

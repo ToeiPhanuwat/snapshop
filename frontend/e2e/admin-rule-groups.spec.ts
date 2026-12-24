@@ -89,7 +89,29 @@ test("a rule group with nothing waiting can still be merged, and the old link le
 });
 
 test("the group list shows the merge", async ({ page }) => {
-  await page.goto(`/admin/types?q=${encodeURIComponent("Aqua Gel")}`);
-  await expect(page.getByRole("row").filter({ hasText: AQUA_GEL_BOX })).toContainText("กลุ่ม E · รวมเข้า PT");
-  await expect(page.getByRole("row").filter({ hasText: AQUA_GEL }).filter({ hasText: "กลุ่ม R" })).toHaveCount(1);
+  await page.goto("/admin/types");
+  await page.getByLabel("ชื่อกลุ่ม").fill("aqua gel");
+  await page.getByRole("button", { name: "ค้นหา", exact: true }).click();
+  await expect(page).toHaveURL("/admin/types?name=aqua+gel");
+  await expect(page.getByText("พบ 3 กลุ่ม")).toBeVisible();
+  await page.getByRole("link", { name: /^รวมเข้ากลุ่มอื่นแล้ว/ }).click();
+  await expect(page.getByText("พบ 2 กลุ่ม")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: AQUA_GEL_BOX })).toContainText(/กลุ่ม E.*รวมเข้า PT/);
+});
+
+test("the headings sort the group list, and the code of a rule group leads to its items", async ({ page }) => {
+  await page.goto("/admin/types?kind=RULE");
+  const names = page.getByRole("row").getByRole("paragraph");
+  await expect(names).toHaveText([AQUA_GEL, "E2E CoQ10", TONER]);
+  await page.getByRole("columnheader", { name: "ชื่อกลุ่ม" }).getByRole("link").click();
+  await expect(names).toHaveText([TONER, "E2E CoQ10", AQUA_GEL]);
+  await expect(page).toHaveURL("/admin/types?kind=RULE&sort=NAME_DESC");
+  await expect(page.getByRole("columnheader", { name: "ชื่อกลุ่ม" })).toHaveAttribute("aria-sort", "descending");
+
+  await page.getByRole("row").filter({ hasText: AQUA_GEL }).getByRole("link", { name: /^PT/ }).click();
+  await expect(page).toHaveURL(/\/admin\/products\?typeCode=PT/);
+  const items = page.getByRole("rowgroup").filter({ has: page.getByRole("switch") });
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText(AQUA_GEL_SMALL);
+  await expect(items.nth(1)).toContainText(AQUA_GEL_BOX);
 });
