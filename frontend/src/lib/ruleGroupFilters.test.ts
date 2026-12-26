@@ -46,7 +46,13 @@ describe("listRuleGroups", () => {
     return { names: groups.map((g) => g.name), total, counts };
   };
 
-  test("puts the groups with items waiting first, each part in the order the backend sent", () => {
+  test("sorts by name whatever the letter case, as capitals come before all small letters in the backend's order", () => {
+    const names = ["Dr.PONG BEAUTY", "Dr.PONG Zinc", "Dr.PONG activeIN"];
+    const { groups } = listRuleGroups(names.map((name) => ruleGroup({ name })), NO_RULE_GROUP_FILTERS);
+    expect(groups.map((g) => g.name)).toEqual(["Dr.PONG activeIN", "Dr.PONG BEAUTY", "Dr.PONG Zinc"]);
+  });
+
+  test("puts the groups with items waiting first", () => {
     expect(list()).toEqual({ names: ["Aqua Gel", "Zinc", "Acne Cushion"], total: 3, counts: { WAITING: 2, MERGEABLE: 1 } });
   });
 

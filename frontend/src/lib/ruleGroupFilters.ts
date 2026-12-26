@@ -46,7 +46,7 @@ export function ruleGroupStatus(group: RuleGroupReview): RuleGroupStatus {
   return group.pendingCount > 0 ? "WAITING" : "MERGEABLE";
 }
 
-/** One page of the groups found, those with items waiting first; the counts are of every status the search finds. */
+/** One page of the groups found by name, those with items waiting first; the counts are of every status the search finds. */
 export function listRuleGroups(all: RuleGroupReview[], { name, code, status, page, size }: RuleGroupFilters) {
   const found = all.filter((group) => {
     const named = [group, ...group.nameGroups];
@@ -54,7 +54,7 @@ export function listRuleGroups(all: RuleGroupReview[], { name, code, status, pag
       named.some((g) => g.name.toLowerCase().includes(name.toLowerCase())) && (!code || named.some((g) => g.code === code))
     );
   });
-  const byStatus = Object.groupBy(found, ruleGroupStatus);
+  const byStatus = Object.groupBy(found.sort((a, b) => a.name.localeCompare(b.name, "th")), ruleGroupStatus);
   const waiting = byStatus.WAITING ?? [];
   const mergeable = byStatus.MERGEABLE ?? [];
   const listed = status ? { WAITING: waiting, MERGEABLE: mergeable }[status] : [...waiting, ...mergeable];
