@@ -26,7 +26,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
- * Reviewing a rule group (กลุ่ม R) against the name groups (กลุ่ม E) its items sit in.
+ * Reviewing a rule group (กลุ่มตามกฎ) against the name groups (กลุ่มตามชื่อ) its items sit in.
  *
  * <p>Catalog: R003 has items 11 (E011), 12 and 13 (E012), and 16 (E013, alone, no price); E011 also holds 15 and 33,
  * E012 also holds 14. Only 16 waits for review: the other name groups show on their own. R009 has 31 (E031, with 32)
@@ -159,7 +159,9 @@ class AdminRuleGroupApiTest {
 				.andExpect(jsonPath("$[*].name", contains("Other")))
 				.andExpect(jsonPath("$[0].nameGroups[*].mergedIntoCode",
 						containsInAnyOrder(null, code("Calmmea B5 Aqua Gel"))));
-		confirm("Other", "Aqua Gel 10 g").andExpect(status().isConflict());
+		confirm("Other", "Aqua Gel 10 g").andExpect(status().isConflict())
+				.andExpect(jsonPath("$.detail")
+						.value("กลุ่ม " + code("Aqua Gel 10 g") + " รวมเข้ากลุ่มตามกฎอื่นแล้ว"));
 	}
 
 	@Test
@@ -188,9 +190,62 @@ class AdminRuleGroupApiTest {
 
 	@Test
 	void itemCannotBeMovedIntoARuleGroupByHand() throws Exception {
-		mvc.perform(post("/api/admin/products/{itemId}/move", 14).with(ADMIN).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"productTypeCode\":\"" + code("Calmmea B5 Aqua Gel") + "\"}"))
-				.andExpect(status().isConflict());
+		move(14, "Calmmea B5 Aqua Gel").andExpect(status().isConflict())
+				.andExpect(jsonPath("$.detail")
+						.value("ย้ายเข้ากลุ่มตามกฎไม่ได้ ใช้หน้า REVIEW กลุ่มตามกฎเพื่อรวมกลุ่ม"));
+	}
+
+	@Test
+	void itemsCarryTheLinkTheAdminOpens() throws Exception {
+		jdbc.sql("UPDATE marketplace_product SET affiliate_url = NULL WHERE item_id = 15").update();
+
+		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
+				.andExpect(jsonPath("$[0].nameGroups[0].items[0].link").value("https://s.shopee.co.th/a11"))
+				.andExpect(jsonPath("$[0].nameGroups[0].items[1].link").value("https://shopee.co.th/product/77/15"));
+	}
+
+	@Test
+	void namesTheGroupsOnTheSiteWithASimilarName() throws Exception {
+		jdbc.sql("INSERT INTO product_image (item_id, format, byte_size) VALUES (13, 'JPEG', 1)").update();
+
+		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
+				.andExpect(jsonPath("$[0].similarGroups").isEmpty())
+				.andExpect(jsonPath("$[1].name").value("Other"))
+				.andExpect(jsonPath("$[1].similarGroups[*].code", contains(code("Aqua Gel x6"))))
+				.andExpect(jsonPath("$[1].similarGroups[0].name").value("Aqua Gel x6"))
+				.andExpect(jsonPath("$[1].similarGroups[0].mergedIntoCode").doesNotExist())
+				.andExpect(jsonPath("$[1].similarGroups[0].visibleCount").value(3))
+				.andExpect(jsonPath("$[1].similarGroups[0].minPrice").value(500))
+				.andExpect(jsonPath("$[1].similarGroups[0].maxPrice").value(520))
+				.andExpect(jsonPath("$[1].similarGroups[0].imageUrl").value("/product-images/13?v=1"));
+
+		confirm("Calmmea B5 Aqua Gel", "Aqua Gel x6").andExpect(status().isNoContent());
+		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
+				.andExpect(jsonPath("$[0].similarGroups[0].mergedIntoCode").value(code("Calmmea B5 Aqua Gel")));
+	}
+
+	@Test
+	void waitingItemMovedToASimilarGroupIsConfirmedThere() throws Exception {
+		upload(catalog()
+				.ruleItem(41, "60", "E041", "Night Mask 25 g", "R011", "Night Mask")
+				.item(42, "90", "E042", "Night Mask 50 g")
+				.item(43, "95", "E042", "Night Mask 50 g"));
+		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
+				.andExpect(jsonPath("$[1].name").value("Night Mask"))
+				.andExpect(jsonPath("$[1].similarGroups[*].code", contains(code("Night Mask 50 g"))));
+
+		move(41, "Night Mask 50 g").andExpect(status().isOk());
+
+		assertThat(statuses(41)).isEqualTo("41:REVIEW");
+		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
+				.andExpect(jsonPath("$[1].pendingCount").value(1))
+				.andExpect(jsonPath("$[1].nameGroups[*].code", contains(code("Night Mask 50 g"))))
+				.andExpect(jsonPath("$[1].nameGroups[0].items[*].inRule", contains(true, false, false)))
+				.andExpect(jsonPath("$[1].similarGroups").isEmpty());
+
+		confirm("Night Mask", "Night Mask 50 g").andExpect(status().isNoContent());
+		mvc.perform(get("/api/product-types/{code}", code("Night Mask")))
+				.andExpect(jsonPath("$.offers[*].itemId", contains(41, 42, 43)));
 	}
 
 	@Test
@@ -245,6 +300,11 @@ class AdminRuleGroupApiTest {
 		String codes = Arrays.stream(nameGroups).map(n -> "\"" + code(n) + "\"").collect(Collectors.joining(","));
 		return mvc.perform(post("/api/admin/rule-groups/{code}/confirm", code(ruleName)).with(ADMIN)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"mergeTypeCodes\":[" + codes + "]}"));
+	}
+
+	private ResultActions move(long itemId, String group) throws Exception {
+		return mvc.perform(post("/api/admin/products/{itemId}/move", itemId).with(ADMIN)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"productTypeCode\":\"" + code(group) + "\"}"));
 	}
 
 	private String code(String typeName) {

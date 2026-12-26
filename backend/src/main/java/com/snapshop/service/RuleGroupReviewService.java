@@ -3,6 +3,7 @@ package com.snapshop.service;
 import com.snapshop.dto.response.RuleGroupReviewResponse;
 import com.snapshop.dto.response.RuleGroupReviewResponse.Item;
 import com.snapshop.dto.response.RuleGroupReviewResponse.NameGroup;
+import com.snapshop.dto.response.RuleGroupReviewResponse.SimilarGroup;
 import com.snapshop.enums.ActiveFlag;
 import com.snapshop.enums.ProductStatus;
 import com.snapshop.enums.TypeKind;
@@ -15,15 +16,18 @@ import com.snapshop.repository.MarketplaceProductRepository;
 import com.snapshop.repository.ProductImageRepository;
 import com.snapshop.repository.ProductTypeRepository;
 import com.snapshop.service.importing.ProductName;
+import com.snapshop.service.importing.SimilarNames;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,9 +61,10 @@ public class RuleGroupReviewService {
 	public List<RuleGroupReviewResponse> pending() {
 		Set<Long> ruleTypeIds = new TreeSet<>(products.findRuleTypeIdsWithStatus(ActiveFlag.Y, ProductStatus.REVIEW));
 		ruleTypeIds.addAll(products.findUnconfirmedRuleTypeIdsSpanningNameGroups(ActiveFlag.Y));
+		Map<String, Catalog> catalogs = new HashMap<>();
 		return types.findAllById(ruleTypeIds).stream()
 				.sorted(Comparator.comparing(ProductType::getTypeName).thenComparing(ProductType::getCode))
-				.map(this::review)
+				.map(rule -> review(rule, catalogs.computeIfAbsent(rule.getCategoryCode(), this::catalog)))
 				.toList();
 	}
 
@@ -82,30 +87,54 @@ public class RuleGroupReviewService {
 		rule.markMergeReviewed(Instant.now());
 	}
 
-	private RuleGroupReviewResponse review(ProductType rule) {
-		List<MarketplaceProduct> members = products.findByRuleTypeIdAndActiveFlag(rule.getId(), ActiveFlag.Y);
+	private RuleGroupReviewResponse review(ProductType rule, Catalog catalog) {
+		List<MarketplaceProduct> members = catalog.membersOf(rule);
 		Set<Long> nameTypeIds = nameTypeIds(members);
-		List<MarketplaceProduct> items = products.findByProductTypeIdInAndActiveFlagOrderByItemId(nameTypeIds,
-				ActiveFlag.Y);
-		Map<Long, List<MarketplaceProduct>> itemsByType = items.stream()
-				.collect(Collectors.groupingBy(MarketplaceProduct::getProductTypeId));
-		Map<Long, String> uploaded = images.findUploadedUrls(items.stream().map(MarketplaceProduct::getItemId).toList());
-		List<ProductType> nameGroups = types.findAllById(nameTypeIds).stream()
-				.sorted(Comparator.comparing(ProductType::getCode)).toList();
-		Map<Long, String> codeById = codes(nameGroups);
 		int pending = (int) members.stream().filter(p -> p.getStatus() == ProductStatus.REVIEW).count();
-		return new RuleGroupReviewResponse(rule.getCode(), rule.getTypeName(), pending, nameGroups.stream()
-				.map(t -> new NameGroup(t.getCode(), t.getTypeName(), codeById.get(t.getMergedIntoTypeId()),
-						itemsByType.get(t.getId()).stream().map(p -> item(p, rule, uploaded)).toList()))
-				.toList());
+		List<NameGroup> nameGroups = catalog.nameGroups().stream().filter(t -> nameTypeIds.contains(t.getId()))
+				.map(t -> new NameGroup(t.getCode(), t.getTypeName(), catalog.mergedIntoCode(t),
+						catalog.itemsOf(t).stream().map(p -> item(p, rule, catalog.imageUrl(p))).toList()))
+				.toList();
+		return new RuleGroupReviewResponse(rule.getCode(), rule.getTypeName(), pending, nameGroups,
+				similarGroups(rule, nameTypeIds, catalog));
 	}
 
-	/** Codes of the rule groups the name groups were merged into. */
-	private Map<Long, String> codes(List<ProductType> nameGroups) {
-		Set<Long> mergedInto = nameGroups.stream().map(ProductType::getMergedIntoTypeId).filter(Objects::nonNull)
-				.collect(Collectors.toSet());
-		return types.findAllById(mergedInto).stream()
-				.collect(Collectors.toMap(ProductType::getId, ProductType::getCode));
+	/** Similar to the rule group's own name or to the name of one of its name groups. */
+	private static List<SimilarGroup> similarGroups(ProductType rule, Set<Long> nameTypeIds, Catalog catalog) {
+		List<String> names = Stream.concat(Stream.of(rule),
+				catalog.nameGroups().stream().filter(t -> nameTypeIds.contains(t.getId())))
+				.map(ProductType::getTypeName).toList();
+		return catalog.nameGroups().stream()
+				.filter(t -> !nameTypeIds.contains(t.getId()))
+				.filter(t -> names.stream().anyMatch(name -> catalog.names().similar(name, t.getTypeName())))
+				.flatMap(t -> similarGroup(t, catalog).stream())
+				.toList();
+	}
+
+	/** Empty when the user site shows none of the group's items. */
+	private static Optional<SimilarGroup> similarGroup(ProductType group, Catalog catalog) {
+		List<MarketplaceProduct> visible = catalog.itemsOf(group).stream()
+				.filter(p -> p.getStatus() == ProductStatus.OK)
+				.sorted(Comparator.comparing(MarketplaceProduct::getPrice)).toList();
+		if (visible.isEmpty()) {
+			return Optional.empty();
+		}
+		String imageUrl = visible.stream().map(catalog::imageUrl).filter(Objects::nonNull).findFirst().orElse(null);
+		return Optional.of(new SimilarGroup(group.getCode(), group.getTypeName(), catalog.mergedIntoCode(group),
+				visible.size(), visible.getFirst().getPrice(), visible.getLast().getPrice(), imageUrl));
+	}
+
+	private Catalog catalog(String categoryCode) {
+		List<ProductType> all = types.findByCategoryCode(categoryCode);
+		List<ProductType> nameGroups = all.stream().filter(t -> t.getKind() == TypeKind.NAME)
+				.sorted(Comparator.comparing(ProductType::getCode)).toList();
+		List<MarketplaceProduct> items = products.findByProductTypeIdInAndActiveFlagOrderByItemId(
+				nameGroups.stream().map(ProductType::getId).toList(), ActiveFlag.Y);
+		return new Catalog(nameGroups,
+				all.stream().collect(Collectors.toMap(ProductType::getId, ProductType::getCode)),
+				items.stream().collect(Collectors.groupingBy(MarketplaceProduct::getProductTypeId)),
+				images.findUploadedUrls(items.stream().map(MarketplaceProduct::getItemId).toList()),
+				new SimilarNames(nameGroups.stream().map(ProductType::getTypeName).toList()));
 	}
 
 	private static Set<Long> nameTypeIds(List<MarketplaceProduct> members) {
@@ -113,11 +142,33 @@ public class RuleGroupReviewService {
 				.collect(Collectors.toCollection(TreeSet::new));
 	}
 
-	/** The picture follows the user site's rule: the feed's, else the uploaded one. */
-	private static Item item(MarketplaceProduct p, ProductType rule, Map<Long, String> uploaded) {
-		String imageUrl = p.getImageUrl() != null ? p.getImageUrl() : uploaded.get(p.getItemId());
+	private static Item item(MarketplaceProduct p, ProductType rule, String imageUrl) {
 		return new Item(p.getItemId(), new ProductName(p.getNamePrefix(), p.getNameCore()).raw(), p.getShopName(),
-				p.getPrice(), p.getStatus(), rule.getId().equals(p.getRuleTypeId()), imageUrl);
+				p.getPrice(), p.getStatus(), rule.getId().equals(p.getRuleTypeId()), imageUrl, p.getLink());
+	}
+
+	/** The name groups of one search keyword and their current items, read once for all its rule groups. */
+	private record Catalog(List<ProductType> nameGroups, Map<Long, String> codeById,
+			Map<Long, List<MarketplaceProduct>> itemsByGroup, Map<Long, String> uploaded, SimilarNames names) {
+
+		List<MarketplaceProduct> itemsOf(ProductType group) {
+			return itemsByGroup.getOrDefault(group.getId(), List.of());
+		}
+
+		List<MarketplaceProduct> membersOf(ProductType rule) {
+			return itemsByGroup.values().stream().flatMap(List::stream)
+					.filter(p -> rule.getId().equals(p.getRuleTypeId())).toList();
+		}
+
+		String mergedIntoCode(ProductType group) {
+			return group.getMergedIntoTypeId() == null ? null : codeById.get(group.getMergedIntoTypeId());
+		}
+
+		/** The picture follows the user site's rule: the feed's, else the uploaded one. */
+		String imageUrl(MarketplaceProduct p) {
+			return p.getImageUrl() != null ? p.getImageUrl() : uploaded.get(p.getItemId());
+		}
+
 	}
 
 }

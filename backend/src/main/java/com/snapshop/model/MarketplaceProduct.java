@@ -51,11 +51,11 @@ public class MarketplaceProduct {
 	@Column(name = "name_core", nullable = false, updatable = false)
 	private String nameCore;
 
-	/** Name group (กลุ่ม E). */
+	/** Name group (กลุ่มตามชื่อ). */
 	@Column(name = "product_type_id", nullable = false)
 	private long productTypeId;
 
-	/** Rule group (กลุ่ม R); null when the item has none. */
+	/** Rule group (กลุ่มตามกฎ); null when the item has none. */
 	@Column(name = "rule_type_id")
 	private Long ruleTypeId;
 
@@ -360,6 +360,15 @@ public class MarketplaceProduct {
 
 	public String getAffiliateUrl() {
 		return affiliateUrl;
+	}
+
+	/** The one place that decides the link people open. */
+	public static String link(String affiliateUrl, String productUrl) {
+		return affiliateUrl != null ? affiliateUrl : productUrl;
+	}
+
+	public String getLink() {
+		return link(affiliateUrl, productUrl);
 	}
 
 	public String getImageUrl() {

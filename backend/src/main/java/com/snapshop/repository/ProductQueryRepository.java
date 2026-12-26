@@ -16,6 +16,7 @@ import com.snapshop.enums.AdminProductStatus;
 import com.snapshop.enums.AdminTypeStatus;
 import com.snapshop.enums.ShopType;
 import com.snapshop.enums.TypeKind;
+import com.snapshop.model.MarketplaceProduct;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -277,10 +278,8 @@ public class ProductQueryRepository {
 		};
 	}
 
-	/** The one place that decides the link users click. */
 	private static String link(ResultSet rs) throws SQLException {
-		String affiliate = rs.getString("affiliate_url");
-		return affiliate != null ? affiliate : rs.getString("product_url");
+		return MarketplaceProduct.link(rs.getString("affiliate_url"), rs.getString("product_url"));
 	}
 
 	private static ProductTypeSummaryResponse typeSummary(ResultSet rs, int i) throws SQLException {
