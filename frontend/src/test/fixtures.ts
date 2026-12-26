@@ -12,6 +12,7 @@ import type {
   Product,
   ProductImageTarget,
   RuleGroupReview,
+  SimilarGroup,
 } from "@/types/api";
 
 /** Two brands under beauty, one product line under gadgets and a category that is still empty. */
@@ -174,8 +175,8 @@ export function ruleGroup(fields: Partial<RuleGroupReview> = {}): RuleGroupRevie
         name: "Aqua Gel 10 g",
         mergedIntoCode: null,
         items: [
-          { itemId: 11, displayName: "Dr.PONG Aqua Gel 10 g", shopName: "Shop A", price: 100, status: "REVIEW", inRule: true, imageUrl: null },
-          { itemId: 15, displayName: "Dr.PONG Aqua Gel 10 g", shopName: "Shop B", price: 110, status: "OK", inRule: false, imageUrl: null },
+          { itemId: 11, displayName: "Dr.PONG Aqua Gel 10 g", shopName: "Shop A", price: 100, status: "REVIEW", inRule: true, imageUrl: null, link: "https://s.shopee.co.th/a11" },
+          { itemId: 15, displayName: "Dr.PONG Aqua Gel 10 g", shopName: "Shop B", price: 110, status: "OK", inRule: false, imageUrl: null, link: "https://shopee.co.th/product/77/15" },
         ],
       },
       {
@@ -183,10 +184,24 @@ export function ruleGroup(fields: Partial<RuleGroupReview> = {}): RuleGroupRevie
         name: "Aqua Gel x6",
         mergedIntoCode: null,
         items: [
-          { itemId: 13, displayName: "(x6) Dr.PONG Aqua Gel", shopName: "Shop C", price: null, status: "REVIEW", inRule: true, imageUrl: null },
+          { itemId: 13, displayName: "(x6) Dr.PONG Aqua Gel", shopName: "Shop C", price: null, status: "REVIEW", inRule: true, imageUrl: null, link: "https://s.shopee.co.th/a13" },
         ],
       },
     ],
+    similarGroups: [],
+    ...fields,
+  };
+}
+
+export function similarGroup(fields: Partial<SimilarGroup> = {}): SimilarGroup {
+  return {
+    code: "PT000021",
+    name: "Aqua Gel 30 g",
+    mergedIntoCode: null,
+    visibleCount: 3,
+    minPrice: 150,
+    maxPrice: 190,
+    imageUrl: null,
     ...fields,
   };
 }

@@ -7,6 +7,11 @@ export function formatPrice(price: number | null): string {
   return price === null ? "ไม่ทราบราคา" : baht.format(price);
 }
 
+/** The lowest and the highest price of some items, as one price when they are the same. */
+export function formatPriceRange(min: number, max: number): string {
+  return min === max ? formatPrice(min) : `${formatPrice(min)} – ${formatPrice(max)}`;
+}
+
 /** A price on the shop-facing pages: whole baht without the ".00". */
 export function formatStartingPrice(price: number): string {
   return Number.isInteger(price) ? `฿${price.toLocaleString("th-TH")}` : formatPrice(price);
@@ -29,6 +34,8 @@ export const TYPE_STATUS_LABEL: Record<AdminTypeStatus, string> = {
   HIDDEN: "ไม่แสดง",
   MERGED: "รวมเข้ากลุ่มอื่นแล้ว",
 };
+
+export const RULE_GROUP_STATUS_LABEL = { WAITING: "รอ REVIEW", MERGEABLE: "ยุบรวมได้" };
 
 export const STATUS_LABEL: Record<AdminProductStatus, string> = {
   OK: "ปกติ",

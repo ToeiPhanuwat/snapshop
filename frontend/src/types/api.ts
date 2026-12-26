@@ -180,12 +180,26 @@ export interface ImportPreview {
   skipped: (ItemLine & { keywordName: string })[];
 }
 
-/** A rule group (กลุ่มตามกฎ) with items waiting for review, and the name groups (กลุ่มตามชื่อ) its items sit in. */
+/** A rule group (กลุ่มตามกฎ) the admin still has to decide on, and the name groups (กลุ่มตามชื่อ) its items sit in. */
 export interface RuleGroupReview {
   code: string;
   name: string;
+  /** Items of the rule group waiting for review; 0 when its name groups can only be merged. */
   pendingCount: number;
   nameGroups: RuleNameGroup[];
+  similarGroups: SimilarGroup[];
+}
+
+/** A name group outside the rule group that the user site shows and whose name is similar. */
+export interface SimilarGroup {
+  code: string;
+  name: string;
+  /** The rule group the user site shows it under; null when it shows under its own name. */
+  mergedIntoCode: string | null;
+  visibleCount: number;
+  minPrice: number;
+  maxPrice: number;
+  imageUrl: string | null;
 }
 
 export interface RuleNameGroup {
@@ -206,6 +220,7 @@ export interface RuleGroupItem {
   inRule: boolean;
   /** The feed's picture, else the one an admin uploaded; null when there is neither. */
   imageUrl: string | null;
+  link: string;
 }
 
 export type FeedSyncOutcome = "RUNNING" | "DONE" | "INCOMPLETE" | "RATE_LIMITED" | "FAILED";
