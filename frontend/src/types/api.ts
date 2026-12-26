@@ -109,7 +109,7 @@ export interface AdminProduct {
   imageUrl: string | null;
 }
 
-/** NAME = กลุ่ม E (same English name); RULE = กลุ่ม R (same formula word). */
+/** NAME = กลุ่มตามชื่อ (same English name); RULE = กลุ่มตามกฎ (same formula word). */
 export type TypeKind = "NAME" | "RULE";
 
 /** Whether the user site shows a group: MERGED = its items are shown under the rule group it was merged into. */
@@ -165,7 +165,7 @@ export interface ImportPreview {
   notInLatestCount: number;
   newTypeCount: number;
   newTypes: string[];
-  /** Names of the rule groups (กลุ่ม R) the import would create. */
+  /** Names of the rule groups (กลุ่มตามกฎ) the import would create. */
   newRuleTypes: string[];
   priceChanges: (ItemLine & { oldPrice: number | null; newPrice: number })[];
   toHide: ItemLine[];
@@ -180,7 +180,7 @@ export interface ImportPreview {
   skipped: (ItemLine & { keywordName: string })[];
 }
 
-/** A rule group (กลุ่ม R) with items waiting for review, and the name groups (กลุ่ม E) its items sit in. */
+/** A rule group (กลุ่มตามกฎ) with items waiting for review, and the name groups (กลุ่มตามชื่อ) its items sit in. */
 export interface RuleGroupReview {
   code: string;
   name: string;

@@ -46,7 +46,7 @@ test("previewing the same file again shows that nothing would change, and cancel
   await page.getByLabel(/ไฟล์ CSV/).setInputFiles(sampleFile);
   await page.getByRole("button", { name: "ดูพรีวิว" }).click();
   await expect(page.getByText("ราคาเท่าเดิม").locator("+ dd")).toHaveText("15");
-  await expect(page.getByText("รอ REVIEW กลุ่ม R").locator("+ dd")).toHaveText("0");
+  await expect(page.getByText("รอ REVIEW กลุ่มตามกฎ").locator("+ dd")).toHaveText("0");
   await page.getByRole("button", { name: "ยกเลิก" }).click();
   await expect(page.getByText("ราคาเท่าเดิม")).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "e2e-import.csv" })).toHaveCount(1);

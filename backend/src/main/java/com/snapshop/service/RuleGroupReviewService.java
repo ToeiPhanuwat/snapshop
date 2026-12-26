@@ -28,7 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The admin compares a rule group (กลุ่ม R) with the name groups (กลุ่ม E) its items sit in, ticks the name groups to
+ * The admin compares a rule group (กลุ่มตามกฎ) with the name groups (กลุ่มตามชื่อ) its items sit in, ticks the name groups to
  * merge into it, and confirms. Confirming merges the ticked name groups whole, passes every item of the rule group and
  * marks it confirmed, so it leaves the list until an import adds an item to it.
  */
@@ -67,14 +67,14 @@ public class RuleGroupReviewService {
 	public void confirm(String ruleCode, List<String> mergeTypeCodes) {
 		lock.lockForThisTransaction();
 		ProductType rule = types.findByCode(ruleCode).filter(t -> t.getKind() == TypeKind.RULE)
-				.orElseThrow(() -> new NotFoundException("ไม่พบกลุ่ม R " + ruleCode));
+				.orElseThrow(() -> new NotFoundException("ไม่พบกลุ่มตามกฎ " + ruleCode));
 		List<MarketplaceProduct> members = products.findByRuleTypeIdAndActiveFlag(rule.getId(), ActiveFlag.Y);
 		Set<Long> nameTypeIds = nameTypeIds(members);
 		for (String code : mergeTypeCodes) {
 			ProductType nameGroup = types.findByCode(code)
 					.orElseThrow(() -> new NotFoundException("ไม่พบกลุ่มสินค้า " + code));
 			if (!nameTypeIds.contains(nameGroup.getId())) {
-				throw new BusinessRuleException("กลุ่ม " + code + " ไม่มีสินค้าของกลุ่ม R " + ruleCode);
+				throw new BusinessRuleException("กลุ่ม " + code + " ไม่มีสินค้าของกลุ่มตามกฎ " + ruleCode);
 			}
 			nameGroup.mergeInto(rule);
 		}

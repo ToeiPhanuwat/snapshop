@@ -82,7 +82,7 @@ describe("ImportPreviewView", () => {
     expect(screen.getByText(/Old cream/).closest("li")).toHaveTextContent("2001 Old cream");
     expect(screen.getByText(/New toner/).closest("li")).toHaveTextContent("3001 New toner");
     expect(screen.getByText("Toner 100ml")).toBeInTheDocument();
-    expect(screen.getByText("กลุ่ม R ใหม่ (1)")).toBeInTheDocument();
+    expect(screen.getByText("กลุ่มตามกฎใหม่ (1)")).toBeInTheDocument();
     expect(screen.getByText("Calmmea B5 Aqua Gel").tagName).toBe("LI");
   });
 

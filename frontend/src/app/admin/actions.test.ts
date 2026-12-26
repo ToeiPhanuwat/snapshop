@@ -305,17 +305,17 @@ describe("confirmRuleGroupAction", () => {
   });
 
   test("a refusal is shown, not thrown", async () => {
-    vi.mocked(confirmRuleGroup).mockResolvedValue(failed(409, { detail: "กลุ่ม PT000011 รวมเข้ากลุ่ม R อื่นแล้ว" }));
+    vi.mocked(confirmRuleGroup).mockResolvedValue(failed(409, { detail: "กลุ่ม PT000011 รวมเข้ากลุ่มตามกฎอื่นแล้ว" }));
     expect(await confirmRuleGroupAction(null, form({ code: "PT000003" }))).toEqual({
       ok: false,
-      message: "กลุ่ม PT000011 รวมเข้ากลุ่ม R อื่นแล้ว",
+      message: "กลุ่ม PT000011 รวมเข้ากลุ่มตามกฎอื่นแล้ว",
       errors: undefined,
     });
     expect(refresh).not.toHaveBeenCalled();
   });
 
   test("a form without the rule group code is a bug", async () => {
-    await expect(confirmRuleGroupAction(null, form({}))).rejects.toThrow("ไม่มีรหัสกลุ่ม R");
+    await expect(confirmRuleGroupAction(null, form({}))).rejects.toThrow("ไม่มีรหัสกลุ่มตามกฎ");
     expect(confirmRuleGroup).not.toHaveBeenCalled();
   });
 });

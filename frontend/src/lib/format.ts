@@ -22,7 +22,7 @@ export const SHOP_TYPE_LABEL: Record<ShopType, string> = {
   REGULAR: "ทั่วไป",
 };
 
-export const TYPE_KIND_LABEL: Record<TypeKind, string> = { NAME: "กลุ่ม E", RULE: "กลุ่ม R" };
+export const TYPE_KIND_LABEL: Record<TypeKind, string> = { NAME: "กลุ่มตามชื่อ", RULE: "กลุ่มตามกฎ" };
 
 export const TYPE_STATUS_LABEL: Record<AdminTypeStatus, string> = {
   ON_SITE: "แสดงบนเว็บ",

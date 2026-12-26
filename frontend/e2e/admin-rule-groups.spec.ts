@@ -96,7 +96,7 @@ test("the group list shows the merge", async ({ page }) => {
   await expect(page.getByText("พบ 3 กลุ่ม")).toBeVisible();
   await page.getByRole("link", { name: /^รวมเข้ากลุ่มอื่นแล้ว/ }).click();
   await expect(page.getByText("พบ 2 กลุ่ม")).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: AQUA_GEL_BOX })).toContainText(/กลุ่ม E.*รวมเข้า PT/);
+  await expect(page.getByRole("row").filter({ hasText: AQUA_GEL_BOX })).toContainText(/กลุ่มตามชื่อ.*รวมเข้า PT/);
 });
 
 test("the headings sort the group list, and the code of a rule group leads to its items", async ({ page }) => {

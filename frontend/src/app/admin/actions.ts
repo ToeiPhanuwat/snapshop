@@ -144,7 +144,7 @@ export async function saleAction(_: ActionState, formData: FormData): Promise<Ac
 export async function confirmRuleGroupAction(_: ActionState, formData: FormData): Promise<ActionState> {
   const code = String(formData.get("code") ?? "");
   if (!code) {
-    throw new Error("ไม่มีรหัสกลุ่ม R");
+    throw new Error("ไม่มีรหัสกลุ่มตามกฎ");
   }
   const merge = formData.getAll("merge").map(String);
   const result = await confirmRuleGroup(code, merge);
