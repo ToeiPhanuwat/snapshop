@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { moveAction, resolveAction, saleAction, type ActionState } from "@/app/admin/actions";
 import { adminProduct, deferred } from "@/test/fixtures";
 import type { AdminProduct } from "@/types/api";
+import { AdminNoticeProvider } from "./AdminNotice";
 import { AdminProductTable } from "./AdminProductTable";
-import { SaleNoticeProvider } from "./SaleNotice";
 
 vi.mock("@/app/admin/actions", () => ({ resolveAction: vi.fn(), moveAction: vi.fn(), saleAction: vi.fn() }));
 
@@ -14,7 +14,7 @@ const move = vi.mocked(moveAction);
 const sale = vi.mocked(saleAction);
 
 const show = (...products: Partial<AdminProduct>[]) =>
-  render(<AdminProductTable products={products.map((p, i) => adminProduct({ productId: i + 1, ...p }))} />, { wrapper: SaleNoticeProvider });
+  render(<AdminProductTable products={products.map((p, i) => adminProduct({ productId: i + 1, ...p }))} />, { wrapper: AdminNoticeProvider });
 /** The rows of one product: its own and, below it, the one for moving it and for messages. */
 const items = () => screen.getAllByRole("rowgroup").slice(1);
 const button = (name: string) => screen.getByRole("button", { name });
