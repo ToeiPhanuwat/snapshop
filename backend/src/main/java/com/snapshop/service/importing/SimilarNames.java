@@ -37,7 +37,7 @@ public final class SimilarNames {
 		Set<String> shared = new HashSet<>(wordsOfA);
 		shared.retainAll(wordsOfB);
 		double most = Math.min(weight(wordsOfA), weight(wordsOfB));
-		return most > 0 && weight(shared) / most >= ENOUGH;
+		return most > 0 && weight(shared) >= ENOUGH * most;
 	}
 
 	private double weight(Set<String> words) {

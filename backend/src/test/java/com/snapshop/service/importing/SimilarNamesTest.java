@@ -65,6 +65,13 @@ class SimilarNamesTest {
 		assertThat(similarTo("")).isEmpty();
 	}
 
+	@Test
+	void aKeywordWithOnlyAFewGroupsStillTellsThemApart() {
+		SimilarNames few = new SimilarNames(List.of("Brand Gel 10 g", "Brand Mask"));
+		assertThat(few.similar("Brand Gel 30 g", "Brand Gel 10 g")).isTrue();
+		assertThat(few.similar("Brand Gel 30 g", "Brand Mask")).isFalse();
+	}
+
 	private List<String> similarTo(String name) {
 		return CATALOG.stream().filter(other -> names.similar(name, other)).toList();
 	}
