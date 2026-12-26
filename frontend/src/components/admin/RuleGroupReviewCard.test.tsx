@@ -32,7 +32,10 @@ const nameGroup = (name: string) => within(screen.getByRole("group", { name }));
 const outcome = () => screen.getByRole("list", { name: "บนเว็บหลังยืนยัน" });
 const similar = () => within(screen.getByRole("region", { name: "กลุ่มชื่อคล้ายบนเว็บ" }));
 
-/** The card holds every other decision back until an action is done. */
+/**
+ * The card holds every other decision back until an action is done. A test must not leave one running: React keeps
+ * every action pending until all of them have settled, in the tests after it too.
+ */
 const done = () => vi.waitFor(() => screen.getAllByRole("switch").forEach((s) => expect(s).toBeEnabled()));
 
 beforeEach(() => {
@@ -61,6 +64,10 @@ describe("what the card shows", () => {
     expect(onSite).toHaveTextContent("ไม่ได้อยู่ในกลุ่มตามกฎนี้");
     expect(within(onSite).getByText("ยังไม่มีรูป")).toBeInTheDocument();
     expect(nameGroup("Aqua Gel x6").getByRole("listitem")).toHaveTextContent("ไม่ทราบราคา");
+
+    expect(nameGroup("Aqua Gel 10 g").getByText("2 รายการ · ฿100.00 – ฿110.00")).toBeInTheDocument();
+    expect(nameGroup("Aqua Gel x6").getByText("1 รายการ · ยังไม่มีราคา")).toBeInTheDocument();
+    expect(screen.queryByText(/^รวมเข้า/)).not.toBeInTheDocument();
   });
 
   test("a rule group with nothing waiting says its name groups can be merged", () => {
@@ -84,20 +91,25 @@ describe("what the card shows", () => {
 
     await userEvent.click(button("ดูรายการ"));
     expect(block.getAllByRole("listitem")).toHaveLength(6);
+    expect(block.queryByText("รอตรวจ 1 รายการ")).not.toBeInTheDocument();
     await userEvent.click(button("ซ่อนรายการ"));
     expect(block.queryByRole("listitem")).not.toBeInTheDocument();
   });
 
   test("three items or fewer are never folded", () => {
-    show(single());
+    const group = single();
+    group.nameGroups[0].items.push({ ...group.nameGroups[0].items[1], itemId: 16 });
+    show(group);
+    expect(nameGroup("Aqua Gel 10 g").getAllByRole("listitem")).toHaveLength(3);
     expect(screen.queryByRole("button", { name: /รายการ$/ })).not.toBeInTheDocument();
   });
 
-  test("a folded name group without any picture says so once", () => {
+  test("a folded name group without any picture says so once, and counts nothing that does not wait", () => {
     const group = single();
     group.nameGroups[0].items = [1, 2, 3, 4].map((itemId) => ({ ...group.nameGroups[0].items[1], itemId }));
     show(group);
     expect(screen.getAllByText("ยังไม่มีรูป")).toHaveLength(1);
+    expect(screen.queryByText(/^รอตรวจ/)).not.toBeInTheDocument();
   });
 });
 
@@ -128,7 +140,8 @@ describe("a rule group over several name groups", () => {
     expect(screen.getByText("รวมเข้า PT000009 แล้ว")).toBeInTheDocument();
     expect(checkbox("PT000012")).toBeDisabled();
     expect(checkbox("PT000012")).toBeChecked();
-    expect(screen.getByText("รวมเข้ากลุ่มนี้แล้ว")).toBeInTheDocument();
+    expect(screen.getAllByText(/^รวมเข้า/)).toHaveLength(2);
+    expect(nameGroup("Aqua Gel x6").getByText("รวมเข้ากลุ่มนี้แล้ว")).toBeInTheDocument();
   });
 
   test("merging two or more asks again first, naming them, and can be called off", async () => {
@@ -176,6 +189,9 @@ describe("a rule group over one name group", () => {
     show(single());
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(byRule()).toBeChecked();
+    expect(byRule()).toHaveAccessibleName("Calmmea B5 Aqua Gel กลุ่มตามกฎ PT000003");
+    expect(byName()).toHaveAccessibleName("Aqua Gel 10 g กลุ่มตามชื่อ PT000011");
+    expect(outcome()).not.toHaveTextContent("ยังไม่มีราคา");
     await userEvent.click(button("ยืนยันให้ขึ้นเว็บ"));
     expect(confirm.mock.calls[0][1].getAll("merge")).toEqual(["PT000011"]);
     await done();
@@ -210,6 +226,7 @@ describe("similar groups on the site", () => {
     expect(within(first).getByRole("link", { name: "PT000021" })).toHaveAttribute("href", "/admin/products?typeCode=PT000021");
     expect(first).not.toHaveTextContent("แสดงในกลุ่ม");
     expect(second).toHaveTextContent("แสดงในกลุ่ม PT000009");
+    expect(similar().queryByRole("link", { name: /หน้าสินค้า/ })).not.toBeInTheDocument();
 
     await userEvent.click(within(second).getByRole("button", { name: "ย้ายสินค้าไปกลุ่มนี้" }));
     expect(Object.fromEntries(move.mock.calls[0][1])).toEqual({ itemId: "11", productTypeCode: "PT000022" });
@@ -257,6 +274,19 @@ test("what came of confirming outlives the card", async () => {
   expect(screen.getByText(message)).toBeInTheDocument();
 });
 
+test("confirming again takes the previous outcome away first", async () => {
+  show(single());
+  await userEvent.click(button("ยืนยันให้ขึ้นเว็บ"));
+  await screen.findByText(/เสร็จแล้ว$/);
+  await done();
+  const answer = deferred<ActionState>();
+  confirm.mockReturnValue(answer.promise);
+  await userEvent.click(button("ยืนยันให้ขึ้นเว็บ"));
+  expect(screen.queryByText(/เสร็จแล้ว$/)).not.toBeInTheDocument();
+  answer.resolve(null);
+  await done();
+});
+
 describe("one decision at a time", () => {
   const group = () => single({ similarGroups: [similarGroup()] });
   test.each([
@@ -280,11 +310,14 @@ describe("one decision at a time", () => {
   });
 
   test("the ticks wait too", async () => {
-    confirm.mockReturnValue(new Promise(() => {}));
+    const answer = deferred<ActionState>();
+    confirm.mockReturnValue(answer.promise);
     show(ruleGroup());
     await userEvent.click(checkbox("PT000011"));
     await userEvent.click(button("รวม 1 กลุ่ม"));
     expect(checkbox("PT000011")).toBeDisabled();
     expect(checkbox("PT000012")).toBeDisabled();
+    answer.resolve(null);
+    await done();
   });
 });

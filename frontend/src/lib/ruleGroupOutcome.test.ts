@@ -75,6 +75,12 @@ describe("asking again", () => {
     group.nameGroups[0].mergedIntoCode = "PT000009";
     expect(outcome(group).asksAgain).toBe(false);
   });
+
+  test("is not needed when nothing joins now", () => {
+    const group = two();
+    group.nameGroups.forEach((g) => (g.mergedIntoCode = "PT000003"));
+    expect(outcome(group).asksAgain).toBe(false);
+  });
 });
 
 describe("the button says", () => {
@@ -82,6 +88,9 @@ describe("the button says", () => {
     expect(outcome(two()).button).toBe("รวม 2 กลุ่ม");
     expect(outcome(two(), "PT000011").button).toBe("รวม 1 กลุ่ม");
     expect(outcome(two(), "PT000011", "PT000012").button).toBe("ยืนยัน ไม่รวมกลุ่ม");
+    const oneMerged = two();
+    oneMerged.nameGroups[0].mergedIntoCode = "PT000003";
+    expect(outcome(oneMerged).button).toBe("รวม 1 กลุ่ม");
   });
 
   test("with one name group, whether its waiting items reach the site", () => {
