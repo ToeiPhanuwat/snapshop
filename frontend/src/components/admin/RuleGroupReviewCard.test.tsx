@@ -1,94 +1,290 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { confirmRuleGroupAction, type ActionState } from "@/app/admin/actions";
-import { deferred, ruleGroup } from "@/test/fixtures";
+import { confirmRuleGroupAction, moveAction, saleAction, type ActionState } from "@/app/admin/actions";
+import { deferred, ruleGroup, similarGroup } from "@/test/fixtures";
+import type { RuleGroupItem, RuleGroupReview } from "@/types/api";
+import { AdminNoticeProvider } from "./AdminNotice";
 import { RuleGroupReviewCard } from "./RuleGroupReviewCard";
 
-vi.mock("@/app/admin/actions", () => ({ confirmRuleGroupAction: vi.fn() }));
+vi.mock("@/app/admin/actions", () => ({ confirmRuleGroupAction: vi.fn(), moveAction: vi.fn(), saleAction: vi.fn() }));
+
+// jsdom has no modal dialogs
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+};
 
 const confirm = vi.mocked(confirmRuleGroupAction);
+const move = vi.mocked(moveAction);
+const sale = vi.mocked(saleAction);
+
+/** One name group: item 11 waits, item 15 is on the site. */
+const single = (fields: Partial<RuleGroupReview> = {}) =>
+  ruleGroup({ pendingCount: 1, nameGroups: [ruleGroup().nameGroups[0]], ...fields });
+const show = (group: RuleGroupReview) => render(<RuleGroupReviewCard group={group} />, { wrapper: AdminNoticeProvider });
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const checkbox = (code: string) => screen.getByRole("checkbox", { name: `รวม ${code}` });
+const nameGroup = (name: string) => within(screen.getByRole("group", { name }));
+const outcome = () => screen.getByRole("list", { name: "บนเว็บหลังยืนยัน" });
+const similar = () => within(screen.getByRole("region", { name: "กลุ่มชื่อคล้ายบนเว็บ" }));
+
+/** The card holds every other decision back until an action is done. */
+const done = () => vi.waitFor(() => screen.getAllByRole("switch").forEach((s) => expect(s).toBeEnabled()));
 
 beforeEach(() => {
-  confirm.mockReset();
+  for (const action of [confirm, move, sale]) action.mockReset().mockResolvedValue({ ok: true, message: "เสร็จแล้ว" });
 });
 
-describe("RuleGroupReviewCard", () => {
-  test("shows the rule group with each name group and which items belong to the rule", () => {
-    render(<RuleGroupReviewCard group={ruleGroup()} />);
-
-    expect(screen.getByRole("heading", { name: "Calmmea B5 Aqua Gel" })).toBeInTheDocument();
-    expect(screen.getByText("รอตรวจ 2 รายการ")).toBeInTheDocument();
-    const first = screen.getByRole("group", { name: "Aqua Gel 10 g" });
-    const items = within(first).getAllByRole("listitem");
-    expect(items[0]).toHaveTextContent("อยู่ในกลุ่ม R");
-    expect(items[1]).not.toHaveTextContent("อยู่ในกลุ่ม R");
-    expect(within(screen.getByRole("group", { name: "Aqua Gel x6" })).getByRole("listitem")).toHaveTextContent(
-      "ไม่ทราบราคา",
-    );
-  });
-
-  test("shows each item's picture, or says it has none", () => {
+describe("what the card shows", () => {
+  test("the rule group, its name groups and each item with what tells it apart", () => {
     const group = ruleGroup();
     group.nameGroups[0].items[0].imageUrl = "https://cf/feed-11";
-    render(<RuleGroupReviewCard group={group} />);
+    show(group);
 
-    const [withPicture, without] = within(screen.getByRole("group", { name: "Aqua Gel 10 g" })).getAllByRole("listitem");
-    expect(within(withPicture).getByRole("img", { name: "Dr.PONG Aqua Gel 10 g" })).toHaveAttribute(
-      "src",
-      "https://cf/feed-11",
-    );
-    expect(within(without).queryByRole("img")).not.toBeInTheDocument();
-    expect(within(without).getByText("ยังไม่มีรูป")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Calmmea B5 Aqua Gel" })).toBeInTheDocument();
+    expect(screen.getByText("รอ REVIEW 2 รายการ")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "PT000011" })).toHaveAttribute("href", "/admin/products?typeCode=PT000011");
+
+    const [waiting, onSite] = nameGroup("Aqua Gel 10 g").getAllByRole("listitem");
+    for (const text of ["11", "Dr.PONG Aqua Gel 10 g", "Shop A", "฿100.00", "รอตรวจ"]) {
+      expect(within(waiting).getByText(text)).toBeInTheDocument();
+    }
+    expect(within(waiting).getByRole("img")).toHaveAttribute("src", "https://cf/feed-11");
+    const shop = within(waiting).getByRole("link", { name: "เปิดลิงก์ Shopee" });
+    expect(shop).toHaveAttribute("href", "https://s.shopee.co.th/a11");
+    expect(shop).toHaveAttribute("target", "_blank");
+    expect(waiting).not.toHaveTextContent("ไม่ได้อยู่ในกลุ่มตามกฎนี้");
+    expect(onSite).toHaveTextContent("ไม่ได้อยู่ในกลุ่มตามกฎนี้");
+    expect(within(onSite).getByText("ยังไม่มีรูป")).toBeInTheDocument();
+    expect(nameGroup("Aqua Gel x6").getByRole("listitem")).toHaveTextContent("ไม่ทราบราคา");
   });
 
-  test("a rule group with nothing waiting shows no waiting count", () => {
-    render(<RuleGroupReviewCard group={ruleGroup({ pendingCount: 0 })} />);
-    expect(screen.queryByText(/รอตรวจ \d+ รายการ/)).not.toBeInTheDocument();
+  test("a rule group with nothing waiting says its name groups can be merged", () => {
+    show(ruleGroup({ pendingCount: 0 }));
+    expect(screen.getByText("ยุบรวมได้")).toBeInTheDocument();
+    expect(screen.queryByText(/รอ REVIEW/)).not.toBeInTheDocument();
   });
 
-  test("ticks every name group by default", () => {
-    render(<RuleGroupReviewCard group={ruleGroup()} />);
+  test("a name group of more than three items is folded behind up to four of its pictures", async () => {
+    const group = single();
+    const item = (itemId: number, fields: Partial<RuleGroupItem> = {}) => ({ ...group.nameGroups[0].items[1], itemId, ...fields });
+    group.nameGroups[0].items = [
+      item(1, { status: "REVIEW", inRule: true }),
+      ...[2, 3, 4, 5, 6].map((id) => item(id, { imageUrl: `https://cf/${id}` })),
+    ];
+    show(group);
+    const block = nameGroup("Aqua Gel 10 g");
+    expect(block.queryByRole("listitem")).not.toBeInTheDocument();
+    expect(block.getByText("รอตรวจ 1 รายการ")).toBeInTheDocument();
+    expect(block.getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual([2, 3, 4, 5].map((id) => `https://cf/${id}`));
+
+    await userEvent.click(button("ดูรายการ"));
+    expect(block.getAllByRole("listitem")).toHaveLength(6);
+    await userEvent.click(button("ซ่อนรายการ"));
+    expect(block.queryByRole("listitem")).not.toBeInTheDocument();
+  });
+
+  test("three items or fewer are never folded", () => {
+    show(single());
+    expect(screen.queryByRole("button", { name: /รายการ$/ })).not.toBeInTheDocument();
+  });
+
+  test("a folded name group without any picture says so once", () => {
+    const group = single();
+    group.nameGroups[0].items = [1, 2, 3, 4].map((itemId) => ({ ...group.nameGroups[0].items[1], itemId }));
+    show(group);
+    expect(screen.getAllByText("ยังไม่มีรูป")).toHaveLength(1);
+  });
+});
+
+describe("a rule group over several name groups", () => {
+  test("ticks every one, and says what the site will show as the ticks change", async () => {
+    show(ruleGroup());
     expect(checkbox("PT000011")).toBeChecked();
     expect(checkbox("PT000012")).toBeChecked();
+    expect(outcome()).toHaveTextContent("Calmmea B5 Aqua Gel 2 รายการ ฿100.00 – ฿110.00");
+    expect(outcome()).toHaveTextContent("1 รายการยังไม่มีราคา");
+
+    await userEvent.click(checkbox("PT000012"));
+    expect(button("รวม 1 กลุ่ม")).toBeInTheDocument();
+    expect(outcome()).toHaveTextContent("Aqua Gel x6 ยังไม่ขึ้นเว็บ");
+    await userEvent.click(checkbox("PT000012"));
+    expect(checkbox("PT000012")).toBeChecked();
+    expect(button("รวม 2 กลุ่ม")).toBeInTheDocument();
   });
 
   test("a name group already merged cannot be ticked, and says where it went", () => {
     const group = ruleGroup();
     group.nameGroups[0].mergedIntoCode = "PT000009";
     group.nameGroups[1].mergedIntoCode = "PT000003";
-    render(<RuleGroupReviewCard group={group} />);
+    show(group);
 
     expect(checkbox("PT000011")).toBeDisabled();
     expect(checkbox("PT000011")).not.toBeChecked();
     expect(screen.getByText("รวมเข้า PT000009 แล้ว")).toBeInTheDocument();
     expect(checkbox("PT000012")).toBeDisabled();
+    expect(checkbox("PT000012")).toBeChecked();
     expect(screen.getByText("รวมเข้ากลุ่มนี้แล้ว")).toBeInTheDocument();
   });
 
-  test("sends the rule group and the ticked name groups, and keeps the button disabled until done", async () => {
-    const answer = deferred<ActionState>();
-    confirm.mockReturnValue(answer.promise);
-    render(<RuleGroupReviewCard group={ruleGroup()} />);
+  test("merging two or more asks again first, naming them, and can be called off", async () => {
+    show(ruleGroup());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await userEvent.click(button("รวม 2 กลุ่ม"));
+    const dialog = screen.getByRole("dialog", { name: "รวม 2 กลุ่มเข้า Calmmea B5 Aqua Gel?" });
+    expect(within(dialog).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Aqua Gel 10 g PT000011 · 2 รายการ",
+      "Aqua Gel x6 PT000012 · 1 รายการ",
+    ]);
+    expect(dialog).toHaveTextContent("ยกเลิกไม่ได้");
 
-    await userEvent.click(checkbox("PT000011"));
-    await userEvent.click(screen.getByRole("button", { name: "ยืนยัน" }));
-    const sent = confirm.mock.calls[0][1];
-    expect(sent.get("code")).toBe("PT000003");
-    expect(sent.getAll("merge")).toEqual(["PT000012"]);
-    expect(screen.getByRole("button", { name: "กำลังยืนยัน…" })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "กลับไปแก้" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
 
-    answer.resolve({ ok: true, message: "ยืนยัน PT000003 แล้ว: รวม 1 กลุ่ม" });
-    expect(await screen.findByText("ยืนยัน PT000003 แล้ว: รวม 1 กลุ่ม")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "ยืนยัน" })).toBeEnabled();
+    await userEvent.click(button("รวม 2 กลุ่ม"));
+    await userEvent.click(button("รวมเลย"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect([...confirm.mock.calls[0][1]]).toEqual([
+      ["code", "PT000003"],
+      ["merge", "PT000011"],
+      ["merge", "PT000012"],
+    ]);
   });
 
-  test("shows why the backend refused", async () => {
-    confirm.mockResolvedValue({ ok: false, message: "กลุ่ม PT000011 รวมเข้ากลุ่ม R อื่นแล้ว" });
-    render(<RuleGroupReviewCard group={ruleGroup()} />);
+  test("merging one or none does not ask", async () => {
+    show(ruleGroup());
+    await userEvent.click(checkbox("PT000011"));
+    await userEvent.click(button("รวม 1 กลุ่ม"));
+    expect(confirm.mock.calls[0][1].getAll("merge")).toEqual(["PT000012"]);
+    await done();
+    await userEvent.click(checkbox("PT000012"));
+    await userEvent.click(button("ยืนยัน ไม่รวมกลุ่ม"));
+    expect(confirm.mock.calls[1][1].getAll("merge")).toEqual([]);
+  });
+});
 
-    await userEvent.click(screen.getByRole("button", { name: "ยืนยัน" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("กลุ่ม PT000011 รวมเข้ากลุ่ม R อื่นแล้ว");
+describe("a rule group over one name group", () => {
+  const byRule = () => screen.getByRole("radio", { name: /^Calmmea B5 Aqua Gel/ });
+  const byName = () => screen.getByRole("radio", { name: /^Aqua Gel 10 g/ });
+
+  test("asks which name the site shows instead of what to merge", async () => {
+    show(single());
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(byRule()).toBeChecked();
+    await userEvent.click(button("ยืนยันให้ขึ้นเว็บ"));
+    expect(confirm.mock.calls[0][1].getAll("merge")).toEqual(["PT000011"]);
+    await done();
+
+    await userEvent.click(byName());
+    expect(byName()).toBeChecked();
+    expect(outcome()).toHaveTextContent("Aqua Gel 10 g 2 รายการ");
+    await userEvent.click(button("ยืนยันให้ขึ้นเว็บ"));
+    expect(confirm.mock.calls[1][1].getAll("merge")).toEqual([]);
+
+    await done();
+    await userEvent.click(byRule());
+    expect(byRule()).toBeChecked();
+  });
+
+  test("has no name to choose once it was merged", () => {
+    const group = single();
+    group.nameGroups[0].mergedIntoCode = "PT000003";
+    show(group);
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.getByText("รวมเข้ากลุ่มนี้แล้ว")).toBeInTheDocument();
+  });
+});
+
+describe("similar groups on the site", () => {
+  test("show what the admin compares, and take the one item that waits", async () => {
+    show(single({ similarGroups: [similarGroup({ imageUrl: "https://cf/21" }), similarGroup({ code: "PT000022", mergedIntoCode: "PT000009" })] }));
+    const [first, second] = similar().getAllByRole("listitem");
+    expect(first).toHaveTextContent("Aqua Gel 30 g");
+    expect(first).toHaveTextContent("3 รายการ · ฿150.00 – ฿190.00");
+    expect(within(first).getByRole("img", { name: "Aqua Gel 30 g" })).toHaveAttribute("src", "https://cf/21");
+    expect(within(first).getByRole("link", { name: "PT000021" })).toHaveAttribute("href", "/admin/products?typeCode=PT000021");
+    expect(first).not.toHaveTextContent("แสดงในกลุ่ม");
+    expect(second).toHaveTextContent("แสดงในกลุ่ม PT000009");
+
+    await userEvent.click(within(second).getByRole("button", { name: "ย้ายสินค้าไปกลุ่มนี้" }));
+    expect(Object.fromEntries(move.mock.calls[0][1])).toEqual({ itemId: "11", productTypeCode: "PT000022" });
+    expect(await screen.findByText("สินค้า 11: เสร็จแล้ว")).toBeInTheDocument();
+  });
+
+  test("with several items waiting, the admin moves each on the item page", () => {
+    show(ruleGroup({ similarGroups: [similarGroup()] }));
+    expect(similar().queryByRole("button")).not.toBeInTheDocument();
+    expect(similar().getByRole("link", { name: "เลือกสินค้าที่จะย้ายในหน้าสินค้า" })).toHaveAttribute(
+      "href",
+      "/admin/products?typeCode=PT000003&status=REVIEW",
+    );
+  });
+
+  test("with nothing waiting they are only for comparing", () => {
+    const group = ruleGroup({ pendingCount: 0, similarGroups: [similarGroup()] });
+    group.nameGroups.flatMap((g) => g.items).forEach((item) => (item.status = "OK"));
+    show(group);
+    expect(similar().getByText("Aqua Gel 30 g")).toBeInTheDocument();
+    expect(similar().queryByRole("button")).not.toBeInTheDocument();
+    expect(similar().getAllByRole("link")).toHaveLength(1);
+  });
+
+  test("says when there is none", () => {
+    show(single());
+    expect(similar().getByText("ไม่พบกลุ่มชื่อคล้าย")).toBeInTheDocument();
+  });
+});
+
+test("the switch takes an item off sale", async () => {
+  show(single());
+  await userEvent.click(screen.getAllByRole("switch", { name: "เปิดขาย" })[1]);
+  expect(Object.fromEntries(sale.mock.calls[0][1])).toEqual({ itemId: "15", onSale: "false" });
+  expect(await screen.findByText("สินค้า 15: เสร็จแล้ว")).toBeInTheDocument();
+});
+
+test("what came of confirming outlives the card", async () => {
+  confirm.mockResolvedValue({ ok: false, message: "กลุ่ม PT000011 รวมเข้ากลุ่มตามกฎอื่นแล้ว" });
+  const { rerender } = show(single());
+  await userEvent.click(button("ยืนยันให้ขึ้นเว็บ"));
+  const message = "Calmmea B5 Aqua Gel: กลุ่ม PT000011 รวมเข้ากลุ่มตามกฎอื่นแล้ว";
+  expect(await screen.findByText(message)).toBeInTheDocument();
+  rerender(<p>ไม่มีกลุ่ม</p>);
+  expect(screen.getByText(message)).toBeInTheDocument();
+});
+
+describe("one decision at a time", () => {
+  const group = () => single({ similarGroups: [similarGroup()] });
+  test.each([
+    ["confirming", confirm, () => button("ยืนยันให้ขึ้นเว็บ"), "กำลังยืนยัน…"],
+    ["moving", move, () => button("ย้ายสินค้าไปกลุ่มนี้"), "กำลังย้าย…"],
+    ["the switch", sale, () => screen.getAllByRole("switch")[0], null],
+  ] as const)("while %s runs, nothing else on the card can be decided", async (_, action, control, running) => {
+    const answer = deferred<ActionState>();
+    action.mockReturnValue(answer.promise);
+    show(group());
+    const decisions = () => [...screen.getAllByRole("switch"), ...screen.getAllByRole("radio"), ...screen.getAllByRole("button")];
+
+    await userEvent.click(control());
+    expect(decisions()).toHaveLength(6);
+    for (const decision of decisions()) expect(decision).toBeDisabled();
+    if (running) expect(button(running)).toBeInTheDocument();
+
+    answer.resolve({ ok: true, message: "เสร็จแล้ว" });
+    expect(await screen.findByText(/เสร็จแล้ว$/)).toBeInTheDocument();
+    await vi.waitFor(() => decisions().forEach((decision) => expect(decision).toBeEnabled()));
+  });
+
+  test("the ticks wait too", async () => {
+    confirm.mockReturnValue(new Promise(() => {}));
+    show(ruleGroup());
+    await userEvent.click(checkbox("PT000011"));
+    await userEvent.click(button("รวม 1 กลุ่ม"));
+    expect(checkbox("PT000011")).toBeDisabled();
+    expect(checkbox("PT000012")).toBeDisabled();
   });
 });

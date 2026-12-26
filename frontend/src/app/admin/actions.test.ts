@@ -293,9 +293,16 @@ describe("confirmRuleGroupAction", () => {
     data.append("merge", "PT000011");
     data.append("merge", "PT000012");
 
-    expect(await confirmRuleGroupAction(null, data)).toEqual({ ok: true, message: "ยืนยัน PT000003 แล้ว: รวม 2 กลุ่ม" });
+    expect(await confirmRuleGroupAction(null, data)).toEqual({ ok: true, message: "ยืนยันแล้ว รวม 2 กลุ่ม" });
     expect(confirmRuleGroup).toHaveBeenCalledWith("PT000003", ["PT000011", "PT000012"]);
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  test("a single name group is not called a merge", async () => {
+    vi.mocked(confirmRuleGroup).mockResolvedValue(okResult(undefined));
+    const state = await confirmRuleGroupAction(null, form({ code: "PT000003", merge: "PT000011" }));
+    expect(state?.message).toBe("ยืนยันแล้ว");
+    expect(confirmRuleGroup).toHaveBeenCalledWith("PT000003", ["PT000011"]);
   });
 
   test("nothing ticked still confirms the rule group", async () => {

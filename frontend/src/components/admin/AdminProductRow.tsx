@@ -4,14 +4,13 @@ import { Check, Copy, ExternalLink, FolderInput } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { moveAction, resolveAction, saleAction } from "@/app/admin/actions";
-import { ProductImage } from "@/components/product/ProductImage";
 import { CopyButton } from "@/components/ui/CopyButton";
-import { picturePlaceholder } from "@/components/ui/styles";
 import { SHOP_TYPE_LABEL, STATUS_LABEL } from "@/lib/format";
 import { NO_PRODUCT_FILTERS, productsHref } from "@/lib/productFilters";
 import type { AdminProduct } from "@/types/api";
 import { ActionMessage } from "./ActionMessage";
 import { itemSubject, useAnnouncedAction } from "./AdminNotice";
+import { ItemThumbnail } from "./ItemThumbnail";
 import { codeChip, inputBox, mutedText, pill, primaryButton, rowIcon, SHOP_TONE, STATUS_LOOK, TONE } from "./productLook";
 import { SaleSwitch } from "./SaleSwitch";
 
@@ -34,9 +33,7 @@ export function AdminProductRow({ product, price, lastSeen }: { product: AdminPr
       <tr className="hover:bg-slate-800/40 light:hover:bg-orange-50/40">
         <td className={cell}>
           <div className="flex min-w-64 items-start gap-3">
-            <div className="size-16 shrink-0 overflow-hidden rounded-xl border border-slate-700 bg-white light:border-slate-200">
-              <ProductImage src={product.imageUrl} alt={product.displayName} placeholderClassName={picturePlaceholder} />
-            </div>
+            <ItemThumbnail src={product.imageUrl} alt={product.displayName} themed />
             <div className="min-w-0">
               <div className="mb-0.5 flex items-center gap-1.5 font-[family-name:var(--font-jetbrains),monospace]">
                 <span className={`text-[11px] ${mutedText}`}>{product.itemId}</span>

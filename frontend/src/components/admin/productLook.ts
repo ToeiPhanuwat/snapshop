@@ -1,6 +1,7 @@
 // Looks of the admin's item and group lists, in both themes.
 
 import { CircleCheck, CircleOff, Clock, Eye, EyeOff, FlaskConical, GitMerge, Globe, History, PackageX, type LucideIcon } from "lucide-react";
+import type { RuleGroupStatus } from "@/lib/ruleGroupFilters";
 import type { AdminProductStatus, AdminTypeStatus, ShopType, TypeKind } from "@/types/api";
 
 export const panel = "rounded-2xl border border-slate-800 bg-slate-900 light:border-slate-200 light:bg-white light:shadow-sm";
@@ -43,6 +44,12 @@ export const TYPE_STATUS_LOOK: Record<AdminTypeStatus, { tone: keyof typeof TONE
   ON_SITE: { tone: "emerald", icon: Globe },
   HIDDEN: { tone: "slate", icon: EyeOff },
   MERGED: { tone: "violet", icon: GitMerge },
+};
+
+/** Colour and icon of each review status, in the order of the cards. */
+export const RULE_GROUP_STATUS_LOOK: Record<RuleGroupStatus, { tone: keyof typeof TONE; icon: LucideIcon }> = {
+  WAITING: { tone: "amber", icon: Eye },
+  MERGEABLE: { tone: "violet", icon: GitMerge },
 };
 
 export const KIND_TONE: Record<TypeKind, keyof typeof TONE> = { NAME: "sky", RULE: "orange" };

@@ -20,7 +20,8 @@ export interface RuleGroupOutcome {
   button: string;
 }
 
-const waits = (item: RuleGroupItem) => item.inRule && item.status === "REVIEW";
+/** Whether confirming the rule group passes this item. */
+export const waits = (item: RuleGroupItem) => item.inRule && item.status === "REVIEW";
 const showsAfter = (item: RuleGroupItem) => item.status === "OK" || (waits(item) && item.price !== null);
 
 function siteGroup(code: string, name: string, items: RuleGroupItem[]): SiteGroup {

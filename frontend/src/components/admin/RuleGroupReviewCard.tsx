@@ -1,82 +1,81 @@
 "use client";
 
-import { useActionState } from "react";
-import { confirmRuleGroupAction } from "@/app/admin/actions";
-import { Badge } from "@/components/ui/Badge";
-import { formatPrice } from "@/lib/format";
-import type { RuleGroupReview, RuleNameGroup } from "@/types/api";
-import { ActionMessage } from "./ActionMessage";
-import { ItemThumbnail } from "./ItemThumbnail";
-import { StatusBadge } from "./StatusBadge";
+import { useState } from "react";
+import { confirmRuleGroupAction, moveAction, saleAction } from "@/app/admin/actions";
+import { RULE_GROUP_STATUS_LABEL } from "@/lib/format";
+import { ruleGroupStatus } from "@/lib/ruleGroupFilters";
+import { ruleGroupOutcome } from "@/lib/ruleGroupOutcome";
+import type { RuleGroupReview } from "@/types/api";
+import { itemSubject, useAnnouncedAction } from "./AdminNotice";
+import { mutedText, panel, pill, RULE_GROUP_STATUS_LOOK, TONE } from "./productLook";
+import { GroupCode, itemsAndPrices, NameGroupBlock } from "./RuleGroupItems";
+import { RuleGroupConfirm } from "./RuleGroupConfirm";
+import { ShownNameChoice } from "./ShownNameChoice";
+import { SimilarGroups } from "./SimilarGroups";
 
 /**
- * One rule group (กลุ่ม R) next to the name groups (กลุ่ม E) its items sit in. Ticked name groups merge into it whole;
- * confirming passes every item of the rule group, ticked or not.
+ * One rule group (กลุ่มตามกฎ) with everything the admin needs to decide on it: the name groups (กลุ่มตามชื่อ) its items
+ * sit in, similar groups already on the site, and what the site shows after confirming. Confirming passes every item
+ * of the rule group, and merges the chosen name groups into it whole.
  */
 export function RuleGroupReviewCard({ group }: { group: RuleGroupReview }) {
-  const [state, confirm, confirming] = useActionState(confirmRuleGroupAction, null);
-  return (
-    <form action={confirm} className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-zinc-200">
-      <input type="hidden" name="code" value={group.code} />
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="font-semibold">{group.name}</h3>
-        <span className="text-xs text-zinc-500">{group.code}</span>
-        {group.pendingCount > 0 ? <Badge tone="warn">รอตรวจ {group.pendingCount} รายการ</Badge> : null}
-      </div>
-      <p className="text-xs text-zinc-500">ติ๊กกลุ่ม E ที่จะรวมเข้ากลุ่มนี้ (รวมทั้งกลุ่ม) แล้วกดยืนยัน</p>
-      <div className="space-y-3">
-        {group.nameGroups.map((nameGroup) => (
-          <NameGroupBlock key={nameGroup.code} ruleCode={group.code} nameGroup={nameGroup} />
-        ))}
-      </div>
-      <div className="flex items-center gap-3">
-        <button
-          disabled={confirming}
-          className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
-        >
-          {confirming ? "กำลังยืนยัน…" : "ยืนยัน"}
-        </button>
-        <ActionMessage state={state} />
-      </div>
-    </form>
-  );
-}
+  const [keptApart, setKeptApart] = useState<ReadonlySet<string>>(new Set());
+  const [confirmForm, confirming] = useAnnouncedAction(confirmRuleGroupAction, () => group.name);
+  const [moveForm, moving] = useAnnouncedAction(moveAction, itemSubject);
+  const [saleForm, settingSale] = useAnnouncedAction(saleAction, itemSubject);
+  // One decision at a time: while any runs, none of the others can be made.
+  const busy = confirming || moving || settingSale;
 
-function NameGroupBlock({ ruleCode, nameGroup }: { ruleCode: string; nameGroup: RuleNameGroup }) {
-  const mergedHere = nameGroup.mergedIntoCode === ruleCode;
-  const mergedElsewhere = nameGroup.mergedIntoCode !== null && !mergedHere;
+  const { nameGroups, pendingCount } = group;
+  const status = ruleGroupStatus(group);
+  const onlyGroup = nameGroups.length === 1 ? nameGroups[0] : null;
+  const setMerged = (code: string, merged: boolean) => {
+    const next = new Set(keptApart);
+    if (merged) next.delete(code);
+    else next.add(code);
+    setKeptApart(next);
+  };
+
   return (
-    <fieldset className="rounded-lg ring-1 ring-zinc-200">
-      <legend className="sr-only">{nameGroup.name}</legend>
-      <label className="flex flex-wrap items-center gap-2 border-b border-zinc-100 p-2 text-sm">
-        <input
-          type="checkbox"
-          name="merge"
-          value={nameGroup.code}
-          defaultChecked={!mergedElsewhere}
-          disabled={nameGroup.mergedIntoCode !== null}
-          aria-label={`รวม ${nameGroup.code}`}
-        />
-        <span className="font-medium">{nameGroup.name}</span>
-        <span className="text-xs text-zinc-500">{nameGroup.code}</span>
-        {mergedHere ? <Badge tone="ok">รวมเข้ากลุ่มนี้แล้ว</Badge> : null}
-        {mergedElsewhere ? <Badge>รวมเข้า {nameGroup.mergedIntoCode} แล้ว</Badge> : null}
-      </label>
-      <ul className="divide-y divide-zinc-100 text-sm">
-        {nameGroup.items.map((item) => (
-          <li key={item.itemId} className="flex items-center gap-3 p-2">
-            <ItemThumbnail src={item.imageUrl} alt={item.displayName} />
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-xs text-zinc-500">{item.itemId}</span>
-              <span className={item.inRule ? "" : "text-zinc-500"}>{item.displayName}</span>
-              <span className="text-xs text-zinc-500">{item.shopName}</span>
-              <span>{formatPrice(item.price)}</span>
-              <StatusBadge status={item.status} />
-              {item.inRule ? <Badge tone="info">อยู่ในกลุ่ม R</Badge> : null}
-            </div>
-          </li>
+    <article className={`space-y-4 p-4 ${panel}`}>
+      <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+        <div className="min-w-0">
+          <div className="mb-1 flex flex-wrap items-center gap-2">
+            <GroupCode code={group.code} />
+            <span className={`${pill} ${TONE[RULE_GROUP_STATUS_LOOK[status].tone]}`}>
+              {RULE_GROUP_STATUS_LABEL[status]}
+              {pendingCount > 0 ? ` ${pendingCount} รายการ` : null}
+            </span>
+          </div>
+          <h2 className="font-semibold leading-snug">{group.name}</h2>
+        </div>
+        <p className={`text-xs ${mutedText}`}>
+          กลุ่มตามชื่อ {nameGroups.length} กลุ่ม · {itemsAndPrices(nameGroups.flatMap((g) => g.items))}
+        </p>
+      </header>
+      <div className="space-y-2">
+        {nameGroups.map((nameGroup) => (
+          <NameGroupBlock
+            key={nameGroup.code}
+            ruleCode={group.code}
+            nameGroup={nameGroup}
+            merge={onlyGroup ? null : { chosen: !keptApart.has(nameGroup.code), choose: (merged) => setMerged(nameGroup.code, merged) }}
+            busy={busy}
+            saleForm={saleForm}
+          />
         ))}
-      </ul>
-    </fieldset>
+      </div>
+      <SimilarGroups group={group} busy={busy} moveForm={moveForm} />
+      {onlyGroup && onlyGroup.mergedIntoCode === null ? (
+        <ShownNameChoice
+          ruleGroup={group}
+          nameGroup={onlyGroup}
+          byRule={!keptApart.has(onlyGroup.code)}
+          choose={(byRule) => setMerged(onlyGroup.code, byRule)}
+          disabled={busy}
+        />
+      ) : null}
+      <RuleGroupConfirm group={group} outcome={ruleGroupOutcome(group, keptApart)} busy={busy} confirming={confirming} form={confirmForm} />
+    </article>
   );
 }
