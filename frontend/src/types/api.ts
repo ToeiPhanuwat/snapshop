@@ -109,7 +109,7 @@ export interface AdminProduct {
   imageUrl: string | null;
 }
 
-/** NAME = กลุ่ม E (same English name); RULE = กลุ่ม R (same formula word). */
+/** NAME = กลุ่มตามชื่อ (same English name); RULE = กลุ่มตามกฎ (same formula word). */
 export type TypeKind = "NAME" | "RULE";
 
 /** Whether the user site shows a group: MERGED = its items are shown under the rule group it was merged into. */
@@ -165,7 +165,7 @@ export interface ImportPreview {
   notInLatestCount: number;
   newTypeCount: number;
   newTypes: string[];
-  /** Names of the rule groups (กลุ่ม R) the import would create. */
+  /** Names of the rule groups (กลุ่มตามกฎ) the import would create. */
   newRuleTypes: string[];
   priceChanges: (ItemLine & { oldPrice: number | null; newPrice: number })[];
   toHide: ItemLine[];
@@ -180,12 +180,39 @@ export interface ImportPreview {
   skipped: (ItemLine & { keywordName: string })[];
 }
 
-/** A rule group (กลุ่ม R) with items waiting for review, and the name groups (กลุ่ม E) its items sit in. */
+/** A rule group (กลุ่มตามกฎ) the admin still has to decide on, and the name groups (กลุ่มตามชื่อ) its items sit in. */
 export interface RuleGroupReview {
   code: string;
   name: string;
+  /** Items of the rule group waiting for review; 0 when its name groups can only be merged. */
   pendingCount: number;
   nameGroups: RuleNameGroup[];
+  /** Name groups merged into it before that hold current items, but none of its own. */
+  alreadyMerged: OffCardGroup[];
+  /** Other rule groups that its name groups were merged into. */
+  otherRuleGroups: OffCardGroup[];
+  similarGroups: SimilarGroup[];
+}
+
+/** What the user site shows of a group besides the items listed here; it may be nothing. */
+export interface OffCardGroup {
+  code: string;
+  name: string;
+  visibleCount: number;
+  minPrice: number | null;
+  maxPrice: number | null;
+}
+
+/** A name group outside the rule group that the user site shows and whose name is similar. */
+export interface SimilarGroup {
+  code: string;
+  name: string;
+  /** The rule group the user site shows it under; null when it shows under its own name. */
+  mergedIntoCode: string | null;
+  visibleCount: number;
+  minPrice: number;
+  maxPrice: number;
+  imageUrl: string | null;
 }
 
 export interface RuleNameGroup {
@@ -206,6 +233,7 @@ export interface RuleGroupItem {
   inRule: boolean;
   /** The feed's picture, else the one an admin uploaded; null when there is neither. */
   imageUrl: string | null;
+  link: string;
 }
 
 export type FeedSyncOutcome = "RUNNING" | "DONE" | "INCOMPLETE" | "RATE_LIMITED" | "FAILED";

@@ -22,7 +22,7 @@ test("searches each field on its own, from the first page, keeping status, order
   render(<TypeFilterBar filters={FILTERED} />);
   await userEvent.type(field("ชื่อกลุ่ม"), "lip mask");
   await userEvent.type(field("รหัสกลุ่ม"), " pt000113 ");
-  await userEvent.selectOptions(field("ชนิด"), "กลุ่ม R");
+  await userEvent.selectOptions(field("ชนิด"), "กลุ่มตามกฎ");
   expect(push).not.toHaveBeenCalled();
 
   await userEvent.click(searchButton());

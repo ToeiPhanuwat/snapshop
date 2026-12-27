@@ -144,7 +144,7 @@ export async function saleAction(_: ActionState, formData: FormData): Promise<Ac
 export async function confirmRuleGroupAction(_: ActionState, formData: FormData): Promise<ActionState> {
   const code = String(formData.get("code") ?? "");
   if (!code) {
-    throw new Error("ไม่มีรหัสกลุ่ม R");
+    throw new Error("ไม่มีรหัสกลุ่มตามกฎ");
   }
   const merge = formData.getAll("merge").map(String);
   const result = await confirmRuleGroup(code, merge);
@@ -152,7 +152,7 @@ export async function confirmRuleGroupAction(_: ActionState, formData: FormData)
     return failure(result);
   }
   refresh();
-  return { ok: true, message: `ยืนยัน ${code} แล้ว: รวม ${merge.length} กลุ่ม` };
+  return { ok: true, message: merge.length > 1 ? `ยืนยันแล้ว รวม ${merge.length} กลุ่ม` : "ยืนยันแล้ว" };
 }
 
 /** Reloads the page also after a refusal: it was refused because the state is no longer the one on the page. */

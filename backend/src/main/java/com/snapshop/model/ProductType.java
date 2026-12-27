@@ -94,10 +94,10 @@ public class ProductType {
 	/** The admin merges this whole name group into a rule group; merging into the same one again changes nothing. */
 	public void mergeInto(ProductType ruleGroup) {
 		if (kind != TypeKind.NAME || ruleGroup.kind != TypeKind.RULE) {
-			throw new BusinessRuleException("รวมได้เฉพาะกลุ่ม E เข้ากลุ่ม R");
+			throw new BusinessRuleException("รวมได้เฉพาะกลุ่มตามชื่อเข้ากลุ่มตามกฎ");
 		}
 		if (mergedIntoTypeId != null && !mergedIntoTypeId.equals(ruleGroup.id)) {
-			throw new BusinessRuleException("กลุ่ม " + code + " รวมเข้ากลุ่ม R อื่นแล้ว");
+			throw new BusinessRuleException("กลุ่ม " + code + " รวมเข้ากลุ่มตามกฎอื่นแล้ว");
 		}
 		this.mergedIntoTypeId = ruleGroup.id;
 	}
@@ -109,7 +109,7 @@ public class ProductType {
 	/** The admin confirmed this rule group; confirming again keeps the first time. */
 	public void markMergeReviewed(Instant at) {
 		if (kind != TypeKind.RULE) {
-			throw new BusinessRuleException("ยืนยันได้เฉพาะกลุ่ม R");
+			throw new BusinessRuleException("ยืนยันได้เฉพาะกลุ่มตามกฎ");
 		}
 		if (mergeReviewedAt == null) {
 			mergeReviewedAt = at;

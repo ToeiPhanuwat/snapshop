@@ -19,9 +19,9 @@ test("shows each group with its kind, its counts and whether the user site has i
       ]}
     />,
   );
-  expect(cells("Cushion")).toEqual(["PT000130Cushion", "กลุ่ม R", "1,159", "0", "ไม่แสดง"]);
-  expect(cells("Serum")).toEqual(["PT000007Serum 15C", "กลุ่ม E", "3", "2", "รวมเข้ากลุ่มอื่นแล้วรวมเข้า PT000096"]);
-  expect(cells("Sunscreen")).toEqual(["PT000001Sunscreen", "กลุ่ม E", "3", "2", "แสดงบนเว็บ"]);
+  expect(cells("Cushion")).toEqual(["PT000130Cushion", "กลุ่มตามกฎ", "1,159", "0", "ไม่แสดง"]);
+  expect(cells("Serum")).toEqual(["PT000007Serum 15C", "กลุ่มตามชื่อ", "3", "2", "รวมเข้ากลุ่มอื่นแล้วรวมเข้า PT000096"]);
+  expect(cells("Sunscreen")).toEqual(["PT000001Sunscreen", "กลุ่มตามชื่อ", "3", "2", "แสดงบนเว็บ"]);
 });
 
 test("the code leads to the items of the group", () => {

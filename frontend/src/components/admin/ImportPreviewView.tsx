@@ -34,8 +34,8 @@ export function ImportPreviewView({ preview }: { preview: ImportPreview }) {
     ["จะถูกซ่อน", preview.notInLatestCount],
     ["กลุ่มใหม่", preview.newTypeCount],
     ["รอเช็คกับ feed", preview.feedItemCount],
-    ["รอ REVIEW กลุ่ม R", preview.ruleReviewCount],
-    ["กลุ่ม R ผ่านอัตโนมัติ", preview.autoPassedCount],
+    ["รอ REVIEW กลุ่มตามกฎ", preview.ruleReviewCount],
+    ["กลุ่มตามกฎผ่านอัตโนมัติ", preview.autoPassedCount],
     ["ข้าม", preview.skipped.length],
   ] as const;
   return (
@@ -80,7 +80,7 @@ export function ImportPreviewView({ preview }: { preview: ImportPreview }) {
           ))}
         </ul>
       </Section>
-      <Section title="กลุ่ม R ใหม่" count={preview.newRuleTypes.length}>
+      <Section title="กลุ่มตามกฎใหม่" count={preview.newRuleTypes.length}>
         <ul className="list-disc space-y-1 pl-5">
           {preview.newRuleTypes.map((name) => (
             <li key={name}>{name}</li>

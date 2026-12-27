@@ -9,7 +9,7 @@ test("the admin previews the sample file, imports it and sees what changed", asy
   await page.getByRole("combobox", { name: "คำค้นของไฟล์นี้" }).selectOption("Dr. PONG");
   await page.getByLabel(/ไฟล์ CSV/).setInputFiles(sampleFile);
   await page.getByRole("button", { name: "ดูพรีวิว" }).click();
-  await expect(page.getByText("รอเช็คกับ feed").locator("+ dd")).toHaveText("15");
+  await expect(page.getByText("รอเช็คกับ feed").locator("+ dd")).toHaveText("18");
   // Only a preview so far: nothing is in the import history.
   await expect(page.getByRole("cell", { name: "e2e-import.csv" })).toHaveCount(0);
 
@@ -30,13 +30,13 @@ test("the admin previews the sample file, imports it and sees what changed", asy
   release();
 
   await expect(page.getByText("นำเข้าสำเร็จ")).toBeVisible();
-  await expect(page.getByText("แถวในไฟล์").locator("+ dd")).toHaveText("15");
-  await expect(page.getByText("รายการใหม่").locator("+ dd")).toHaveText("15");
-  await expect(page.getByText("กลุ่มใหม่").locator("+ dd")).toHaveText("8");
+  await expect(page.getByText("แถวในไฟล์").locator("+ dd")).toHaveText("18");
+  await expect(page.getByText("รายการใหม่").locator("+ dd")).toHaveText("18");
+  await expect(page.getByText("กลุ่มใหม่").locator("+ dd")).toHaveText("10");
   await expect(page.getByRole("button", { name: "ดูพรีวิว" })).toBeDisabled();
   await expect(page.getByRole("cell", { name: "e2e-import.csv" })).toBeVisible();
 
-  await page.getByRole("link", { name: "มี 15 รายการรอข้อมูลจาก feed — ไปเช็คข้อมูล →" }).click();
+  await page.getByRole("link", { name: "มี 18 รายการรอข้อมูลจาก feed — ไปเช็คข้อมูล →" }).click();
   await expect(page).toHaveURL(/\/admin#feed$/);
 });
 
@@ -45,8 +45,8 @@ test("previewing the same file again shows that nothing would change, and cancel
   await page.getByRole("combobox", { name: "คำค้นของไฟล์นี้" }).selectOption("Dr. PONG");
   await page.getByLabel(/ไฟล์ CSV/).setInputFiles(sampleFile);
   await page.getByRole("button", { name: "ดูพรีวิว" }).click();
-  await expect(page.getByText("ราคาเท่าเดิม").locator("+ dd")).toHaveText("15");
-  await expect(page.getByText("รอ REVIEW กลุ่ม R").locator("+ dd")).toHaveText("0");
+  await expect(page.getByText("ราคาเท่าเดิม").locator("+ dd")).toHaveText("18");
+  await expect(page.getByText("รอ REVIEW กลุ่มตามกฎ").locator("+ dd")).toHaveText("0");
   await page.getByRole("button", { name: "ยกเลิก" }).click();
   await expect(page.getByText("ราคาเท่าเดิม")).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "e2e-import.csv" })).toHaveCount(1);

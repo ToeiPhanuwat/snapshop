@@ -3,16 +3,16 @@
 import { Check, Copy, ExternalLink, FolderInput } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { moveAction, resolveAction, saleAction, type ActionState } from "@/app/admin/actions";
-import { ProductImage } from "@/components/product/ProductImage";
+import { moveAction, resolveAction, saleAction } from "@/app/admin/actions";
 import { CopyButton } from "@/components/ui/CopyButton";
-import { picturePlaceholder } from "@/components/ui/styles";
 import { SHOP_TYPE_LABEL, STATUS_LABEL } from "@/lib/format";
 import { NO_PRODUCT_FILTERS, productsHref } from "@/lib/productFilters";
 import type { AdminProduct } from "@/types/api";
 import { ActionMessage } from "./ActionMessage";
+import { itemSubject, useAnnouncedAction } from "./AdminNotice";
+import { ItemThumbnail } from "./ItemThumbnail";
 import { codeChip, inputBox, mutedText, pill, primaryButton, rowIcon, SHOP_TONE, STATUS_LOOK, TONE } from "./productLook";
-import { useSaleNotice } from "./SaleNotice";
+import { SaleSwitch } from "./SaleSwitch";
 
 const cell = "px-4 py-3.5";
 
@@ -20,12 +20,7 @@ const cell = "px-4 py-3.5";
 export function AdminProductRow({ product, price, lastSeen }: { product: AdminProduct; price: string; lastSeen: string }) {
   const [resolveState, resolve, resolving] = useActionState(resolveAction, null);
   const [moveState, move, moving] = useActionState(moveAction, null);
-  const announce = useSaleNotice();
-  const [, setSale, settingSale] = useActionState(async (before: ActionState, form: FormData) => {
-    const state = await saleAction(before, form);
-    if (state) announce({ itemId: product.itemId, state });
-    return state;
-  }, null);
+  const [saleForm, settingSale] = useAnnouncedAction(saleAction, itemSubject);
   const [moveOpen, setMoveOpen] = useState(false);
   // One decision at a time: while any runs, none of the others can be made.
   const busy = resolving || moving || settingSale;
@@ -38,9 +33,7 @@ export function AdminProductRow({ product, price, lastSeen }: { product: AdminPr
       <tr className="hover:bg-slate-800/40 light:hover:bg-orange-50/40">
         <td className={cell}>
           <div className="flex min-w-64 items-start gap-3">
-            <div className="size-16 shrink-0 overflow-hidden rounded-xl border border-slate-700 bg-white light:border-slate-200">
-              <ProductImage src={product.imageUrl} alt={product.displayName} placeholderClassName={picturePlaceholder} />
-            </div>
+            <ItemThumbnail src={product.imageUrl} alt={product.displayName} themed />
             <div className="min-w-0">
               <div className="mb-0.5 flex items-center gap-1.5 font-[family-name:var(--font-jetbrains),monospace]">
                 <span className={`text-[11px] ${mutedText}`}>{product.itemId}</span>
@@ -86,22 +79,7 @@ export function AdminProductRow({ product, price, lastSeen }: { product: AdminPr
           </div>
         </td>
         <td className={cell}>
-          <form action={setSale} onSubmit={() => announce(null)} className="flex">
-            {itemId}
-            <input type="hidden" name="onSale" value={String(!onSale)} />
-            <button
-              role="switch"
-              aria-checked={onSale}
-              aria-label="เปิดขาย"
-              title={onSale ? "กดเพื่อเลิกขาย" : "กดเพื่อกลับมาขาย"}
-              disabled={busy}
-              className={`relative inline-flex h-5 w-9 cursor-pointer items-center rounded-full transition-colors disabled:cursor-default disabled:opacity-50 ${
-                onSale ? "bg-emerald-500" : "bg-slate-600 light:bg-slate-300"
-              }`}
-            >
-              <span className={`size-3.5 rounded-full bg-white transition-transform ${onSale ? "translate-x-4.5" : "translate-x-1"}`} />
-            </button>
-          </form>
+          <SaleSwitch itemId={product.itemId} onSale={onSale} disabled={busy} form={saleForm} />
         </td>
         <td className={`${cell} whitespace-nowrap text-xs ${mutedText}`}>{lastSeen}</td>
         <td className={`${cell} whitespace-nowrap`}>

@@ -83,7 +83,7 @@ public class AdminProductService {
 		ProductType target = types.findByCode(productTypeCode)
 				.orElseThrow(() -> new NotFoundException("ไม่พบกลุ่มสินค้า " + productTypeCode));
 		if (target.getKind() != TypeKind.NAME) {
-			throw new BusinessRuleException("ย้ายเข้ากลุ่ม R ไม่ได้ ใช้หน้า REVIEW กลุ่ม R เพื่อรวมกลุ่ม");
+			throw new BusinessRuleException("ย้ายเข้ากลุ่มตามกฎไม่ได้ ใช้หน้า REVIEW กลุ่มตามกฎเพื่อรวมกลุ่ม");
 		}
 		if (!target.getCategoryCode().equals(from.getCategoryCode())) {
 			throw new BusinessRuleException("ย้ายข้ามคำค้นไม่ได้ เลือกกลุ่มที่อยู่ในคำค้นเดียวกับสินค้า");

@@ -15,7 +15,7 @@ export default function AdminTypesPage({ searchParams }: PageProps<"/admin/types
         <div>
           <h1 className="text-lg font-semibold">กลุ่มสินค้าทั้งหมด</h1>
           <p className="mt-1 text-sm text-slate-400 light:text-slate-500">
-            กลุ่มที่ไม่มีรายการแสดงได้ และกลุ่ม R ที่ยังไม่ยุบรวม จะไม่แสดงฝั่ง user ย้ายรายการเข้ากลุ่มด้วยรหัสกลุ่มในหน้าสินค้า
+            กลุ่มที่ไม่มีรายการแสดงได้ และกลุ่มตามกฎที่ยังไม่ยุบรวม จะไม่แสดงฝั่ง user ย้ายรายการเข้ากลุ่มด้วยรหัสกลุ่มในหน้าสินค้า
           </p>
         </div>
         <RefreshButton />

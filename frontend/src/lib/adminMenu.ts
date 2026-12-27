@@ -10,7 +10,7 @@ export const ADMIN_MENU: { title: string; items: AdminMenuItem[] }[] = [
     items: [
       { href: "/admin/products", label: "สินค้า", icon: Package },
       { href: "/admin/types", label: "กลุ่ม", icon: Boxes },
-      { href: "/admin/rule-groups", label: "REVIEW กลุ่ม R", icon: ListChecks },
+      { href: "/admin/rule-groups", label: "REVIEW กลุ่มตามกฎ", icon: ListChecks },
     ],
   },
   {
