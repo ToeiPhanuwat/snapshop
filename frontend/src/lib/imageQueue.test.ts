@@ -64,6 +64,12 @@ describe("queueOf", () => {
     expect(rows.map((row) => row.sameItem)).toEqual([2, 1, 2]);
   });
 
+  test("does not take pictures without a known item for pictures of one item", () => {
+    const rows = queueOf([queued("888", { name: "checking" }), queued("999", { name: "checking" }), done(111), done(111)]);
+    expect(rows.map((row) => row.group)).toEqual(["checking", "checking", "done", "done"]);
+    expect(rows.map((row) => row.sameItem)).toEqual([0, 0, 0, 0]);
+  });
+
   test("lets an item get another picture after one was imported", () => {
     expect(groupsOf(done(111), found(111))).toEqual(["done", "ready"]);
   });
@@ -75,6 +81,11 @@ describe("rivalsOf", () => {
     const rival = failed(111);
     const pictures = [done(111), chosen, rival, found(222), queued("999", { name: "unknown" })];
     expect(rivalsOf(chosen, pictures)).toEqual([rival]);
+  });
+
+  test("are none for a picture whose item is not known", () => {
+    const unknown = queued("999", { name: "unknown" });
+    expect(rivalsOf(unknown, [unknown, queued("888", { name: "unknown" }), done(111)])).toEqual([]);
   });
 });
 
