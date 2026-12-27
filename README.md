@@ -4,7 +4,7 @@
 - **ฝั่ง user** (`/`) แสดงกลุ่มสินค้าที่มีรายการแสดงได้ พร้อมรูป ค้นหา กรอง และเรียงได้ มีธีมมืด/ขาว (เลือกหมวดใหญ่และแบรนด์ได้ แสดงเฉพาะที่มีสินค้าขึ้นเว็บ; การ์ดใช้รูปของรายการถูกสุดที่มีรูป บอกชื่อร้าน และคลิกรูปไปร้านนั้น; หน้าเปรียบเทียบข้อเสนอ (`/types/<รหัส>`) เรียงราคาน้อยไปมาก ติดป้าย "ราคาถูกที่สุด" และ "ขายดีที่สุด" และแสดงรูปของแต่ละร้านคู่กับลิงก์ร้านนั้น; ไม่มีรูปแสดง "ยังไม่มีรูป") ราคาแต่ละร้าน และลิงก์ affiliate (ไม่มีให้ใช้ลิงก์สินค้า)
 - **ฝั่ง admin** (`/admin`, ล็อกอินแบบ HTTP Basic) นำเข้าไฟล์, ดูทุกรายการ, ตรวจ REVIEW, REVIEW กลุ่ม R (รวมกลุ่ม E เข้ากลุ่ม R), โหลด/เช็ค/ลบไฟล์ feed และดูรายการรอราคา, ย้ายกลุ่ม, บันทึกเลิกขาย, ส่งออกรหัสสินค้าที่ไม่มีรูป
 
-Flow ข้อมูลตั้งแต่ F1 ถึงเว็บ: [docs/DATA-FLOW.md](docs/DATA-FLOW.md) · ศัพท์ที่ใช้: [docs/GLOSSARY.md](docs/GLOSSARY.md) · บันทึกการทำงาน: [docs/WORKLOG.md](docs/WORKLOG.md)
+Flow ของทั้งระบบ: [docs/SYSTEM-FLOW.md](docs/SYSTEM-FLOW.md) · Flow ข้อมูลตั้งแต่ F1 ถึงเว็บ: [docs/DATA-FLOW.md](docs/DATA-FLOW.md) · ศัพท์ที่ใช้: [docs/GLOSSARY.md](docs/GLOSSARY.md) · บันทึกการทำงาน: [docs/WORKLOG.md](docs/WORKLOG.md)
 
 ## โครงสร้าง
 
@@ -20,7 +20,7 @@ backend/    Spring Boot 4.1 · Java 25 · Maven · Flyway
     enums/            ค่าคงที่ของโดเมน
     dto/request|response
     exception/  config/
-  src/main/resources/db/migration/   V1–V9 (+ view public_product = กฎแสดงฝั่ง user)
+  src/main/resources/db/migration/   V1–V10 (+ view public_product = กฎแสดงฝั่ง user)
 frontend/   Next.js 16 · Tailwind 4.3 · App Router
   src/app/(site)/     หน้า user (หน้าแรก และหน้าเปรียบเทียบข้อเสนอ ใช้โครงและธีมเดียวกัน)
   src/app/admin/      หน้า admin + Server Actions (actions.ts); เมนูข้างอยู่ใน src/lib/adminMenu.ts
