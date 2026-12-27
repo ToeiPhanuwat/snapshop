@@ -2,8 +2,8 @@ package com.snapshop.service;
 
 import com.snapshop.dto.response.RuleGroupReviewResponse;
 import com.snapshop.dto.response.RuleGroupReviewResponse.Item;
-import com.snapshop.dto.response.RuleGroupReviewResponse.MergedGroup;
 import com.snapshop.dto.response.RuleGroupReviewResponse.NameGroup;
+import com.snapshop.dto.response.RuleGroupReviewResponse.OffCardGroup;
 import com.snapshop.dto.response.RuleGroupReviewResponse.SimilarGroup;
 import com.snapshop.enums.ActiveFlag;
 import com.snapshop.enums.ProductStatus;
@@ -27,6 +27,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
@@ -97,20 +98,35 @@ public class RuleGroupReviewService {
 						catalog.itemsOf(t).stream().map(p -> item(p, rule, catalog.imageUrl(p))).toList()))
 				.toList();
 		return new RuleGroupReviewResponse(rule.getCode(), rule.getTypeName(), pending, nameGroups,
-				alreadyMerged(rule, nameTypeIds, catalog), similarGroups(rule, nameTypeIds, catalog));
+				alreadyMerged(rule, nameTypeIds, catalog), otherRuleGroups(rule, nameTypeIds, catalog),
+				similarGroups(rule, nameTypeIds, catalog));
 	}
 
-	private static List<MergedGroup> alreadyMerged(ProductType rule, Set<Long> nameTypeIds, Catalog catalog) {
-		return catalog.nameGroups().stream()
-				.filter(t -> rule.getId().equals(t.getMergedIntoTypeId()) && !nameTypeIds.contains(t.getId()))
+	private static List<OffCardGroup> alreadyMerged(ProductType rule, Set<Long> nameTypeIds, Catalog catalog) {
+		return mergedOffCard(rule.getId(), nameTypeIds, catalog)
 				.filter(t -> !catalog.itemsOf(t).isEmpty())
-				.map(t -> mergedGroup(t, catalog.cheapestFirst(t)))
+				.map(t -> offCardGroup(t, catalog.cheapestFirst(Stream.of(t))))
 				.toList();
 	}
 
-	private static MergedGroup mergedGroup(ProductType group, List<MarketplaceProduct> visible) {
-		return visible.isEmpty() ? new MergedGroup(group.getCode(), group.getTypeName(), 0, null, null)
-				: new MergedGroup(group.getCode(), group.getTypeName(), visible.size(), visible.getFirst().getPrice(),
+	private static List<OffCardGroup> otherRuleGroups(ProductType rule, Set<Long> nameTypeIds, Catalog catalog) {
+		return catalog.nameGroups().stream().filter(t -> nameTypeIds.contains(t.getId()))
+				.map(ProductType::getMergedIntoTypeId)
+				.filter(id -> id != null && !id.equals(rule.getId())).distinct()
+				.map(id -> offCardGroup(catalog.byId().get(id),
+						catalog.cheapestFirst(mergedOffCard(id, nameTypeIds, catalog))))
+				.toList();
+	}
+
+	/** The name groups merged into a rule group, without those the card lists. */
+	private static Stream<ProductType> mergedOffCard(Long ruleTypeId, Set<Long> nameTypeIds, Catalog catalog) {
+		return catalog.nameGroups().stream()
+				.filter(t -> ruleTypeId.equals(t.getMergedIntoTypeId()) && !nameTypeIds.contains(t.getId()));
+	}
+
+	private static OffCardGroup offCardGroup(ProductType group, List<MarketplaceProduct> visible) {
+		return visible.isEmpty() ? new OffCardGroup(group.getCode(), group.getTypeName(), 0, null, null)
+				: new OffCardGroup(group.getCode(), group.getTypeName(), visible.size(), visible.getFirst().getPrice(),
 						visible.getLast().getPrice());
 	}
 
@@ -128,7 +144,7 @@ public class RuleGroupReviewService {
 
 	/** Empty when the user site shows none of the group's items. */
 	private static Optional<SimilarGroup> similarGroup(ProductType group, Catalog catalog) {
-		List<MarketplaceProduct> visible = catalog.cheapestFirst(group);
+		List<MarketplaceProduct> visible = catalog.cheapestFirst(Stream.of(group));
 		if (visible.isEmpty()) {
 			return Optional.empty();
 		}
@@ -144,7 +160,7 @@ public class RuleGroupReviewService {
 		List<MarketplaceProduct> items = products.findByProductTypeIdInAndActiveFlagOrderByItemId(
 				nameGroups.stream().map(ProductType::getId).toList(), ActiveFlag.Y);
 		return new Catalog(nameGroups,
-				all.stream().collect(Collectors.toMap(ProductType::getId, ProductType::getCode)),
+				all.stream().collect(Collectors.toMap(ProductType::getId, Function.identity())),
 				items.stream().collect(Collectors.groupingBy(MarketplaceProduct::getProductTypeId)),
 				images.findUploadedUrls(items.stream().map(MarketplaceProduct::getItemId).toList()),
 				new SimilarNames(nameGroups.stream().map(ProductType::getTypeName).toList()));
@@ -161,16 +177,16 @@ public class RuleGroupReviewService {
 	}
 
 	/** The name groups of one search keyword and their current items, read once for all its rule groups. */
-	private record Catalog(List<ProductType> nameGroups, Map<Long, String> codeById,
+	private record Catalog(List<ProductType> nameGroups, Map<Long, ProductType> byId,
 			Map<Long, List<MarketplaceProduct>> itemsByGroup, Map<Long, String> uploaded, SimilarNames names) {
 
 		List<MarketplaceProduct> itemsOf(ProductType group) {
 			return itemsByGroup.getOrDefault(group.getId(), List.of());
 		}
 
-		/** The group's items that the user site shows. */
-		List<MarketplaceProduct> cheapestFirst(ProductType group) {
-			return itemsOf(group).stream().filter(p -> p.getStatus() == ProductStatus.OK)
+		/** The groups' items that the user site shows. */
+		List<MarketplaceProduct> cheapestFirst(Stream<ProductType> groups) {
+			return groups.flatMap(t -> itemsOf(t).stream()).filter(p -> p.getStatus() == ProductStatus.OK)
 					.sorted(Comparator.comparing(MarketplaceProduct::getPrice)).toList();
 		}
 
@@ -180,7 +196,7 @@ public class RuleGroupReviewService {
 		}
 
 		String mergedIntoCode(ProductType group) {
-			return group.getMergedIntoTypeId() == null ? null : codeById.get(group.getMergedIntoTypeId());
+			return group.getMergedIntoTypeId() == null ? null : byId.get(group.getMergedIntoTypeId()).getCode();
 		}
 
 		/** The picture follows the user site's rule: the feed's, else the uploaded one. */

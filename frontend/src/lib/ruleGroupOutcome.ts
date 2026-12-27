@@ -1,4 +1,4 @@
-import type { MergedGroup, RuleGroupItem, RuleGroupReview, RuleNameGroup } from "@/types/api";
+import type { OffCardGroup, RuleGroupItem, RuleGroupReview, RuleNameGroup } from "@/types/api";
 
 /** A group of the user site as confirming leaves it; no items = the site does not show it. */
 export interface SiteGroup {
@@ -35,8 +35,8 @@ export function mergesByDefault({ nameGroups }: RuleGroupReview, nameGroup: Rule
   return nameGroups.length > 1 || !nameGroup.items.some(onSite);
 }
 
-/** @param shown groups the site shows under this one that hold none of the items */
-function siteGroup(code: string, name: string, items: RuleGroupItem[], shown: MergedGroup[]): SiteGroup {
+/** @param shown what the site shows under this group besides the items */
+function siteGroup(code: string, name: string, items: RuleGroupItem[], shown: OffCardGroup[]): SiteGroup {
   const own = items.filter(showsAfter).flatMap((item) => item.price ?? []);
   const prices = [...own, ...shown.flatMap((g) => [g.minPrice, g.maxPrice])].filter((price) => price !== null);
   const known = prices.length > 0;
@@ -55,16 +55,16 @@ function siteGroup(code: string, name: string, items: RuleGroupItem[], shown: Me
  * @param keptApart codes of the name groups the admin does not want to merge
  */
 export function ruleGroupOutcome(group: RuleGroupReview, keptApart: ReadonlySet<string>): RuleGroupOutcome {
-  const { nameGroups, alreadyMerged } = group;
+  const { nameGroups, alreadyMerged, otherRuleGroups } = group;
   const joining = nameGroups.filter((g) => g.mergedIntoCode === null && !keptApart.has(g.code));
   const shownAs = (g: RuleNameGroup) => g.mergedIntoCode ?? (keptApart.has(g.code) ? g.code : group.code);
   const mergedBefore = [...nameGroups.filter((g) => g.mergedIntoCode === group.code), ...alreadyMerged];
   const shownBefore = alreadyMerged.filter((g) => g.visibleCount > 0);
   const siteCodes = new Set([...nameGroups.map(shownAs), ...shownBefore.map(() => group.code)]);
   const site = [...siteCodes].map((code) => {
-    const name = [group, ...nameGroups].find((g) => g.code === code)?.name ?? `กลุ่ม ${code}`;
+    const name = [group, ...nameGroups, ...otherRuleGroups].find((g) => g.code === code)?.name ?? code;
     const items = nameGroups.filter((g) => shownAs(g) === code).flatMap((g) => g.items);
-    return siteGroup(code, name, items, code === group.code ? shownBefore : []);
+    return siteGroup(code, name, items, code === group.code ? shownBefore : otherRuleGroups.filter((g) => g.code === code));
   });
   const passing = nameGroups.flatMap((g) => g.items).filter(waits);
   return {

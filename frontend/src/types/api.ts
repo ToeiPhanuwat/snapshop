@@ -188,12 +188,14 @@ export interface RuleGroupReview {
   pendingCount: number;
   nameGroups: RuleNameGroup[];
   /** Name groups merged into it before that hold current items, but none of its own. */
-  alreadyMerged: MergedGroup[];
+  alreadyMerged: OffCardGroup[];
+  /** Other rule groups that its name groups were merged into. */
+  otherRuleGroups: OffCardGroup[];
   similarGroups: SimilarGroup[];
 }
 
-/** The count and prices are of the items the user site shows; it may show none. */
-export interface MergedGroup {
+/** What the user site shows of a group besides the items listed here; it may be nothing. */
+export interface OffCardGroup {
   code: string;
   name: string;
   visibleCount: number;

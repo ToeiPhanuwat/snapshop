@@ -1,18 +1,26 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import { ruleGroup } from "@/test/fixtures";
-import type { MergedGroup, RuleGroupReview, RuleNameGroup } from "@/types/api";
+import type { OffCardGroup, RuleGroupReview, RuleNameGroup } from "@/types/api";
 import { mergesByDefault, ruleGroupOutcome } from "./ruleGroupOutcome";
 
 /** Name groups PT000011 (item 11 waits at 100, item 15 is on the site at 110) and PT000012 (item 13 waits, no price). */
 const two = () => ruleGroup();
 const single = (nameGroup: Partial<RuleNameGroup> = {}): RuleGroupReview => ruleGroup({ nameGroups: [{ ...two().nameGroups[0], ...nameGroup }] });
-const mergedBefore = (fields: Partial<MergedGroup> = {}): MergedGroup => ({
+const mergedBefore = (fields: Partial<OffCardGroup> = {}): OffCardGroup => ({
   code: "PT000013",
   name: "Aqua Gel 80 g",
   visibleCount: 3,
   minPrice: 90,
   maxPrice: 105,
+  ...fields,
+});
+const otherRuleGroup = (fields: Partial<OffCardGroup> = {}): OffCardGroup => ({
+  code: "PT000009",
+  name: "Aqua Gel all sizes",
+  visibleCount: 8,
+  minPrice: 90,
+  maxPrice: 250,
   ...fields,
 });
 const outcome = (group: RuleGroupReview, ...keptApart: string[]) => ruleGroupOutcome(group, new Set(keptApart));
@@ -31,12 +39,28 @@ describe("what the user site shows after confirming", () => {
   });
 
   test("a name group merged before stays where it went, whatever is chosen now", () => {
-    const group = two();
+    const group = { ...two(), otherRuleGroups: [otherRuleGroup()] };
     group.nameGroups[0].mergedIntoCode = "PT000009";
     group.nameGroups[1].mergedIntoCode = "PT000003";
     expect(outcome(group, "PT000011", "PT000012").site).toEqual([
-      { code: "PT000009", name: "กลุ่ม PT000009", count: 2, min: 100, max: 110 },
+      { code: "PT000009", name: "Aqua Gel all sizes", count: 10, min: 90, max: 250 },
       { code: "PT000003", name: "Calmmea B5 Aqua Gel", count: 0, min: null, max: null },
+    ]);
+  });
+
+  test("another rule group shows only what the card lists while it has nothing else on the site", () => {
+    const nothingElse = otherRuleGroup({ visibleCount: 0, minPrice: null, maxPrice: null });
+    const group = { ...single({ mergedIntoCode: "PT000009" }), otherRuleGroups: [nothingElse] };
+    expect(outcome(group).site).toEqual([{ code: "PT000009", name: "Aqua Gel all sizes", count: 2, min: 100, max: 110 }]);
+  });
+
+  test("each other rule group is counted on its own", () => {
+    const group = { ...two(), otherRuleGroups: [otherRuleGroup(), otherRuleGroup({ code: "PT000010", name: "Packs", visibleCount: 1, minPrice: 700, maxPrice: 700 })] };
+    group.nameGroups[0].mergedIntoCode = "PT000009";
+    group.nameGroups[1].mergedIntoCode = "PT000010";
+    expect(outcome(group).site).toEqual([
+      { code: "PT000009", name: "Aqua Gel all sizes", count: 10, min: 90, max: 250 },
+      { code: "PT000010", name: "Packs", count: 1, min: 700, max: 700 },
     ]);
   });
 

@@ -243,6 +243,7 @@ class AdminRuleGroupApiTest {
 				.andExpect(jsonPath("$[0].alreadyMerged[0].visibleCount").value(1))
 				.andExpect(jsonPath("$[0].alreadyMerged[0].minPrice").value(520))
 				.andExpect(jsonPath("$[0].alreadyMerged[0].maxPrice").value(520))
+				.andExpect(jsonPath("$[0].otherRuleGroups").isEmpty())
 				.andExpect(jsonPath("$[1].name").value("Other"))
 				.andExpect(jsonPath("$[1].alreadyMerged").isEmpty());
 
@@ -254,6 +255,29 @@ class AdminRuleGroupApiTest {
 		takeOffSale(14);
 		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
 				.andExpect(jsonPath("$[0].alreadyMerged").isEmpty());
+	}
+
+	@Test
+	void tellsWhatElseTheSiteShowsInAnotherRuleGroupOneOfItsNameGroupsWentInto() throws Exception {
+		confirm("Calmmea B5 Aqua Gel", "Aqua Gel 10 g", "Aqua Gel x6").andExpect(status().isNoContent());
+
+		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
+				.andExpect(jsonPath("$[0].name").value("Other"))
+				.andExpect(jsonPath("$[0].nameGroups[0].items[*].itemId", contains(11, 15, 33)))
+				.andExpect(jsonPath("$[0].alreadyMerged").isEmpty())
+				.andExpect(jsonPath("$[0].otherRuleGroups[*].code", contains(code("Calmmea B5 Aqua Gel"))))
+				.andExpect(jsonPath("$[0].otherRuleGroups[0].name").value("Calmmea B5 Aqua Gel"))
+				.andExpect(jsonPath("$[0].otherRuleGroups[0].visibleCount").value(3))
+				.andExpect(jsonPath("$[0].otherRuleGroups[0].minPrice").value(500))
+				.andExpect(jsonPath("$[0].otherRuleGroups[0].maxPrice").value(520));
+
+		takeOffSale(12);
+		takeOffSale(13);
+		takeOffSale(14);
+		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
+				.andExpect(jsonPath("$[0].otherRuleGroups[0].name").value("Calmmea B5 Aqua Gel"))
+				.andExpect(jsonPath("$[0].otherRuleGroups[0].visibleCount").value(0))
+				.andExpect(jsonPath("$[0].otherRuleGroups[0].minPrice").doesNotExist());
 	}
 
 	@Test

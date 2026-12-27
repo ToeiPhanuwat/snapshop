@@ -140,7 +140,8 @@ describe("a rule group over several name groups", () => {
   });
 
   test("a name group already merged cannot be ticked, and says where it went", () => {
-    const group = ruleGroup();
+    const elsewhere = { code: "PT000009", name: "Aqua Gel all sizes", visibleCount: 8, minPrice: 90, maxPrice: 250 };
+    const group = ruleGroup({ otherRuleGroups: [elsewhere] });
     group.nameGroups[0].mergedIntoCode = "PT000009";
     group.nameGroups[1].mergedIntoCode = "PT000003";
     show(group);
@@ -152,6 +153,7 @@ describe("a rule group over several name groups", () => {
     expect(checkbox("PT000012")).toBeChecked();
     expect(screen.getAllByText(/^รวมเข้า/)).toHaveLength(2);
     expect(nameGroup("Aqua Gel x6").getByText("รวมเข้ากลุ่มนี้แล้ว")).toBeInTheDocument();
+    expect(outcome()).toHaveTextContent("Aqua Gel all sizes 10 รายการ ฿90.00 – ฿250.00");
   });
 
   test("merging two or more asks again first, naming them, and can be called off", async () => {

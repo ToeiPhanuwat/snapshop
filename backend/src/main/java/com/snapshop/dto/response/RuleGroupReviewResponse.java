@@ -9,10 +9,11 @@ import java.util.List;
  *
  * @param pendingCount  items of this rule group still in REVIEW
  * @param alreadyMerged name groups merged into this rule group before that hold current items, but none of its own
+ * @param otherRuleGroups other rule groups that its name groups were merged into
  * @param similarGroups name groups outside this rule group that the user site shows and whose name is similar
  */
 public record RuleGroupReviewResponse(String code, String name, int pendingCount, List<NameGroup> nameGroups,
-		List<MergedGroup> alreadyMerged, List<SimilarGroup> similarGroups) {
+		List<OffCardGroup> alreadyMerged, List<OffCardGroup> otherRuleGroups, List<SimilarGroup> similarGroups) {
 
 	/**
 	 * @param mergedIntoCode the rule group this name group was already merged into; null when not merged
@@ -32,10 +33,12 @@ public record RuleGroupReviewResponse(String code, String name, int pendingCount
 	}
 
 	/**
-	 * @param visibleCount items the user site shows under the rule group's name; the prices are of these
-	 * @param minPrice     null when it shows none, like maxPrice
+	 * What the user site shows of a group besides the items of the name groups listed here.
+	 *
+	 * @param visibleCount how many items that is; the prices are of these
+	 * @param minPrice     null when it is none, like maxPrice
 	 */
-	public record MergedGroup(String code, String name, int visibleCount, BigDecimal minPrice, BigDecimal maxPrice) {
+	public record OffCardGroup(String code, String name, int visibleCount, BigDecimal minPrice, BigDecimal maxPrice) {
 	}
 
 	/**

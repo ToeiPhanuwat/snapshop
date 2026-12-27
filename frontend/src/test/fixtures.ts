@@ -189,6 +189,7 @@ export function ruleGroup(fields: Partial<RuleGroupReview> = {}): RuleGroupRevie
       },
     ],
     alreadyMerged: [],
+    otherRuleGroups: [],
     similarGroups: [],
     ...fields,
   };
