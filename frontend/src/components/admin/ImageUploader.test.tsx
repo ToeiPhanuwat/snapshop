@@ -317,6 +317,19 @@ describe("ImageUploader: correcting the list", () => {
 });
 
 describe("ImageUploader: importing", () => {
+  test("waits until every id is checked, as one more picture may turn out to be for the same item", async () => {
+    await listed(picture("111.jpg"));
+    const answer = deferred<ReturnType<typeof imageTarget>[]>();
+    lookup.mockReturnValueOnce(answer.promise);
+    drop(folderOf("more", picture("111.jpg")));
+    expect(await screen.findByText("กำลังตรวจรหัส 1 รูป")).toBeInTheDocument();
+    expect(button("นำเข้า 1 รูป")).toBeDisabled();
+
+    answer.resolve([imageTarget({ itemId: 111 })]);
+    expect(await screen.findAllByText("รหัสซ้ำ 2 รูป")).toHaveLength(2);
+    expect(button("นำเข้า")).toBeDisabled();
+  });
+
   test("imports only the matched pictures, and they stay until they are cleared", async () => {
     await listed(picture("111.jpg"), picture("999.jpg"));
     await userEvent.click(button("นำเข้า 1 รูป"));

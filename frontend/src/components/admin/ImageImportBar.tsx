@@ -37,6 +37,7 @@ export function ImageImportBar({
   const ready = count("ready");
   const failed = count("failed");
   const done = count("done");
+  const checking = count("checking");
   const waiting = ready + failed;
   return (
     <div className="sticky bottom-3 z-20 rounded-2xl border border-slate-700 bg-slate-900 p-3 shadow-xl sm:px-4 light:border-slate-300 light:bg-white">
@@ -47,7 +48,7 @@ export function ImageImportBar({
           ) : (
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {result ? <Result {...result} /> : <span>นำเข้าได้ <strong>{waiting}</strong>{` จาก ${rows.length} รูป`}</span>}
-              <Unready checking={count("checking")} fix={count("fix")} />
+              <Unready checking={checking} fix={count("fix")} />
             </p>
           )}
         </div>
@@ -71,7 +72,8 @@ export function ImageImportBar({
           {progress || waiting || !done ? (
             <button
               type="button"
-              disabled={disabled || waiting === 0}
+              // a picture still being checked may be for the same item as one that is ready
+              disabled={disabled || waiting === 0 || checking > 0}
               onClick={onImport}
               className={`flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm sm:flex-none ${primaryButton}`}
             >
