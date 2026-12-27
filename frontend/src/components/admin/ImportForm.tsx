@@ -8,7 +8,7 @@ import { keywordName } from "@/lib/keywords";
 import { useFileDrop } from "@/lib/useFileDrop";
 import type { Category, ImportPreview } from "@/types/api";
 import { CsvDropZone } from "./CsvDropZone";
-import { FileDropOverlay, type ImportStep } from "./FileDropOverlay";
+import { FileDropOverlay, type ImportStep, type PageTask } from "./FileDropOverlay";
 import { ImportConfirm } from "./ImportConfirm";
 import { ImportDone, ImportRefusal, type DoneImport } from "./ImportOutcome";
 import { ImportPreviewView } from "./ImportPreviewView";
@@ -27,7 +27,7 @@ export function ImportForm({ categories }: { categories: Category[] }) {
   const [addingKeyword, setAddingKeyword] = useState(false);
   const [addedKeyword, setAddedKeyword] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState<ImportStep | null>(null);
+  const [busy, setBusy] = useState<PageTask | null>(null);
   // Shown where its step was started: a refused import leaves the preview for another try.
   const [refused, setRefused] = useState<{ step: ImportStep; state: NonNullable<ActionState> } | null>(null);
   // It belongs to the keyword it was computed for and shows only while that one is chosen.
@@ -130,7 +130,9 @@ export function ImportForm({ categories }: { categories: Category[] }) {
         {addingKeyword ? (
           <KeywordForm
             categories={categories}
+            adding={busy === "keyword"}
             disabled={locked}
+            onAdding={(adding) => setBusy(adding ? "keyword" : null)}
             onAdded={(code, message) => {
               chooseKeyword(code, message);
               setAddingKeyword(false);
@@ -169,7 +171,8 @@ export function ImportForm({ categories }: { categories: Category[] }) {
           <ImportConfirm
             fileName={file.name}
             keywordName={chosenName}
-            busy={locked}
+            importing={busy === "import"}
+            disabled={locked}
             refused={refused?.step === "import" ? refused.state : null}
             onCancel={() => hold(null)}
             onImport={() => send("import", file)}

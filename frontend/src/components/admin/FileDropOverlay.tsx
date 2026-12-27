@@ -1,16 +1,20 @@
 import { Ban, Files, Upload, type LucideIcon } from "lucide-react";
 import { mutedText, TONE } from "./productLook";
 
-/** What the page is doing with the current file, during which it takes no other. */
+/** What the page can do with a file. */
 export type ImportStep = "preview" | "import";
 
-const WAIT_FOR: Record<ImportStep, string> = {
+/** What the page is busy with, one thing at a time; it takes no file meanwhile. */
+export type PageTask = ImportStep | "keyword";
+
+const WAIT_FOR: Record<PageTask, string> = {
   preview: "รอให้คำนวณพรีวิวเสร็จก่อน",
   import: "รอให้นำเข้าเสร็จก่อน",
+  keyword: "รอให้เพิ่มคำค้นเสร็จก่อน",
 };
 const EDGE = { amber: "border-amber-500", rose: "border-rose-500", orange: "border-orange-500" };
 
-function outcomeOf(count: number, busy: ImportStep | null, keywordName: string) {
+function outcomeOf(count: number, busy: PageTask | null, keywordName: string) {
   if (busy) {
     return { tone: "amber", icon: Ban, title: "ตอนนี้วางไฟล์ไม่ได้", text: WAIT_FOR[busy] } as const;
   }
@@ -27,7 +31,7 @@ function outcomeOf(count: number, busy: ImportStep | null, keywordName: string) 
  * @param count how many files are being dragged
  * @param keywordName the chosen keyword, empty when none is
  */
-export function FileDropOverlay({ count, busy, keywordName }: { count: number; busy: ImportStep | null; keywordName: string }) {
+export function FileDropOverlay({ count, busy, keywordName }: { count: number; busy: PageTask | null; keywordName: string }) {
   if (count === 0) {
     return null;
   }

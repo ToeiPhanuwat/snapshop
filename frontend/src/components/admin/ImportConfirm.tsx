@@ -7,14 +7,16 @@ import { mutedText, outlineButton, primaryButton } from "./productLook";
 export function ImportConfirm({
   fileName,
   keywordName,
-  busy,
+  importing,
+  disabled,
   refused,
   onCancel,
   onImport,
 }: {
   fileName: string;
   keywordName: string;
-  busy: boolean;
+  importing: boolean;
+  disabled: boolean;
   refused: ActionState;
   onCancel: () => void;
   onImport: () => void;
@@ -27,16 +29,16 @@ export function ImportConfirm({
           <span className={`break-all ${mutedText}`}>{fileName}</span> เข้าคำค้น <strong>{keywordName}</strong>
         </p>
         <div className="flex shrink-0 gap-2">
-          <button type="button" disabled={busy} onClick={onCancel} className={`h-10 flex-1 px-4 text-sm sm:flex-none ${outlineButton}`}>
+          <button type="button" disabled={disabled} onClick={onCancel} className={`h-10 flex-1 px-4 text-sm sm:flex-none ${outlineButton}`}>
             ยกเลิก
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={disabled}
             onClick={onImport}
             className={`flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm sm:flex-none ${primaryButton}`}
           >
-            {busy ? (
+            {importing ? (
               <>
                 <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                 กำลังนำเข้า…

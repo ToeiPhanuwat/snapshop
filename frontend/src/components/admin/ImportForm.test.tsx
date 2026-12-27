@@ -22,6 +22,7 @@ const importButton = () => screen.getByRole("button", { name: /นำเข้�
 const queryImportButton = () => screen.queryByRole("button", { name: /นำเข้า/ });
 const cancelButton = () => screen.getByRole("button", { name: "ยกเลิก" });
 const addKeywordToggle = () => screen.getByRole("button", { name: "เพิ่มคำค้นใหม่" });
+const closeKeywordForm = () => screen.getByRole("button", { name: "ปิดฟอร์มเพิ่มคำค้น" });
 const card = () => screen.getByRole("region", { name: "เลือกคำค้นและไฟล์" });
 const previewed = () => screen.getByRole("region", { name: "พรีวิว" });
 const drop = (...files: File[]) => fireEvent.drop(document.body, { dataTransfer: dragOf(...files) });
@@ -290,15 +291,19 @@ describe("ImportForm: previewing and importing", () => {
   });
 });
 
+async function addCeraVe() {
+  await userEvent.click(addKeywordToggle());
+  await userEvent.type(screen.getByLabelText(/^รหัส/), "cerave");
+  await userEvent.type(screen.getByLabelText(/^ชื่อที่แสดง/), "CeraVe");
+  await userEvent.click(screen.getByRole("button", { name: "เพิ่มคำค้น" }));
+}
+
 describe("ImportForm: a new keyword", () => {
   test("a keyword just added is chosen for the file and its form closes", async () => {
     vi.mocked(addKeywordAction).mockResolvedValue({ ok: true, message: "เพิ่ม CeraVe แล้ว" });
     const { rerender } = render(<ImportForm categories={CATEGORIES} />);
     expect(screen.queryByLabelText(/^รหัส/)).not.toBeInTheDocument();
-    await userEvent.click(addKeywordToggle());
-    await userEvent.type(screen.getByLabelText(/^รหัส/), "cerave");
-    await userEvent.type(screen.getByLabelText(/^ชื่อที่แสดง/), "CeraVe");
-    await userEvent.click(screen.getByRole("button", { name: "เพิ่มคำค้น" }));
+    await addCeraVe();
     expect(await screen.findByText("เพิ่ม CeraVe แล้ว และเลือกให้ไฟล์นี้")).toBeInTheDocument();
     expect(screen.queryByLabelText(/^รหัส/)).not.toBeInTheDocument();
 
@@ -314,12 +319,35 @@ describe("ImportForm: a new keyword", () => {
     expect(screen.queryByText(/เลือกให้ไฟล์นี้/)).not.toBeInTheDocument();
   });
 
+  test("while it is being added everything else waits, and a refusal is shown with the preview still there", async () => {
+    const answer = deferred<ActionState>();
+    vi.mocked(addKeywordAction).mockReturnValue(answer.promise);
+    await previewFile();
+    await addCeraVe();
+
+    for (const control of [closeKeywordForm(), keyword(), input(), importButton(), cancelButton()]) {
+      expect(control).toBeDisabled();
+    }
+    expect(importButton()).toHaveTextContent(/^นำเข้าไฟล์นี้$/);
+    fireEvent.dragOver(document.body, { dataTransfer: dragOf(other) });
+    expect(screen.getByText("รอให้เพิ่มคำค้นเสร็จก่อน")).toBeInTheDocument();
+    drop(other);
+    expect(preview).toHaveBeenCalledOnce();
+
+    answer.resolve({ ok: false, message: "มีคำค้นรหัส CERAVE แล้ว" });
+    expect(await screen.findByText("มีคำค้นรหัส CERAVE แล้ว")).toBeInTheDocument();
+    expect(screen.getByText("192")).toBeInTheDocument();
+    expect(keyword()).toHaveValue("EUCERIN");
+    expect(closeKeywordForm()).toBeEnabled();
+    expect(importButton()).toBeEnabled();
+  });
+
   test("the form for it can be closed again, and is locked while a file is on its way", async () => {
     preview.mockReturnValue(deferred<ActionState>().promise);
     render(<ImportForm categories={CATEGORIES} />);
     await userEvent.selectOptions(keyword(), "EUCERIN");
     await userEvent.click(addKeywordToggle());
-    await userEvent.click(screen.getByRole("button", { name: "ปิดฟอร์มเพิ่มคำค้น" }));
+    await userEvent.click(closeKeywordForm());
     expect(screen.queryByLabelText(/^รหัส/)).not.toBeInTheDocument();
 
     await userEvent.click(addKeywordToggle());

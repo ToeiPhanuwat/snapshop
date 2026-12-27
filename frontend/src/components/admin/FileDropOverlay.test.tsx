@@ -28,7 +28,8 @@ describe("FileDropOverlay", () => {
   test.each([
     ["preview", "รอให้คำนวณพรีวิวเสร็จก่อน"],
     ["import", "รอให้นำเข้าเสร็จก่อน"],
-  ] as const)("takes no file during the %s, however many are dragged", (busy, why) => {
+    ["keyword", "รอให้เพิ่มคำค้นเสร็จก่อน"],
+  ] as const)("takes no file while busy with the %s, however many are dragged", (busy, why) => {
     render(<FileDropOverlay count={2} busy={busy} keywordName="Dr. PONG" />);
     expect(screen.getByText("ตอนนี้วางไฟล์ไม่ได้")).toBeInTheDocument();
     expect(screen.getByText(why)).toBeInTheDocument();
