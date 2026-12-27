@@ -371,7 +371,7 @@ describe("image actions", () => {
     vi.mocked(uploadProductImage).mockResolvedValue(failed(500));
     expect(await uploadImageAction(form({ itemId: "1", file: picture }))).toEqual({
       ok: false,
-      message: "อัปโหลดไม่สำเร็จ (500)",
+      message: "นำเข้าไม่สำเร็จ (500)",
     });
     expect(refresh).not.toHaveBeenCalled();
   });
