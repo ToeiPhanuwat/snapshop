@@ -229,7 +229,54 @@ export function imageTarget(fields: Partial<ProductImageTarget> = {}): ProductIm
   };
 }
 
-/** What a drag of these files carries; jsdom has no DataTransfer of its own. */
-export function dragOf(...files: File[]) {
-  return { types: ["Files"], items: files.map(() => ({ kind: "file" })), files, dropEffect: "none" };
+/** A folder on the pretended disk, with the files and folders in it. */
+export interface SampleFolder {
+  name: string;
+  content: (File | SampleFolder)[];
+  /** The browser cannot read it, as when it was moved away meanwhile. */
+  broken?: boolean;
+}
+
+export const folderOf = (name: string, ...content: (File | SampleFolder)[]): SampleFolder => ({ name, content });
+
+/** An entry as browsers give it: a folder hands out its content 100 entries at a time, and nothing once it is through. */
+function entryOf(thing: File | SampleFolder, parent = ""): FileSystemEntry {
+  const fullPath = `${parent}/${thing.name}`;
+  const entry =
+    thing instanceof File
+      ? { isFile: true, isDirectory: false, name: thing.name, fullPath, file: (done: FileCallback) => done(thing) }
+      : {
+          isFile: false,
+          isDirectory: true,
+          name: thing.name,
+          fullPath,
+          createReader() {
+            const rest = thing.content.map((inner) => entryOf(inner, fullPath));
+            return {
+              readEntries(done: FileSystemEntriesCallback, failed: ErrorCallback) {
+                if (thing.broken) {
+                  failed(new DOMException("gone", "NotFoundError"));
+                } else {
+                  done(rest.splice(0, 100));
+                }
+              },
+            };
+          },
+        };
+  return entry as unknown as FileSystemEntry;
+}
+
+/** What a drag of these files and folders carries; jsdom has no DataTransfer of its own. */
+export function dragOf(...things: (File | SampleFolder)[]) {
+  // A folder is listed among the files too, as an empty file with the folder's name
+  const files = things.map((thing) => (thing instanceof File ? thing : new File([], thing.name)));
+  const items = things.map((thing, i) => ({ kind: "file", webkitGetAsEntry: () => entryOf(thing), getAsFile: () => files[i] }));
+  return { types: ["Files"], items, files, dropEffect: "none" };
+}
+
+/** A file as the folder button gives it: `path` starts with the chosen folder's name. */
+export function fileInFolder(path: string, type = "image/jpeg"): File {
+  const file = new File(["x"], path.split("/").at(-1)!, { type });
+  Object.defineProperty(file, "webkitRelativePath", { value: path });
+  return file;
 }
