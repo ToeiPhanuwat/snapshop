@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { AdminProductTable } from "@/components/admin/AdminProductTable";
 import { FeedPanel } from "@/components/admin/FeedPanel";
 import { ImportHistory } from "@/components/admin/ImportHistory";
-import { getAdminProducts, getFeedState, getRecentImports } from "@/lib/api/admin";
+import { getAdminProducts, getFeedState, getKeywords, getRecentImports } from "@/lib/api/admin";
 
 const loading = <p className="text-sm text-zinc-500">กำลังโหลด…</p>;
 
@@ -68,5 +68,6 @@ async function Feed() {
 }
 
 async function RecentImports() {
-  return <ImportHistory imports={(await getRecentImports()).slice(0, 5)} />;
+  const [imports, categories] = await Promise.all([getRecentImports(), getKeywords()]);
+  return <ImportHistory imports={imports.slice(0, 5)} categories={categories} />;
 }

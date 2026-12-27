@@ -1,38 +1,48 @@
 import { formatDateTime } from "@/lib/format";
-import type { ImportResult } from "@/types/api";
+import { keywordName } from "@/lib/keywords";
+import type { Category, ImportResult } from "@/types/api";
+import { AdminTable, EmptyList, headingCell } from "./AdminTable";
+import { mutedText, pill, TONE } from "./productLook";
 
-export function ImportHistory({ imports }: { imports: ImportResult[] }) {
+const cell = "px-4 py-3 text-sm";
+const HEADINGS = ["เวลา", "คำค้น", "ไฟล์", "แถว", "ใหม่", "ราคาเปลี่ยน", "ซ่อน", "กลุ่มใหม่"];
+
+function Count({ value }: { value: number }) {
+  return <td className={`${cell} text-right ${value === 0 ? mutedText : "font-medium"}`}>{value.toLocaleString("th-TH")}</td>;
+}
+
+/** @param categories where the names of the imports' keywords are looked up */
+export function ImportHistory({ imports, categories }: { imports: ImportResult[]; categories: Category[] }) {
   if (imports.length === 0) {
-    return <p className="text-sm text-zinc-500">ยังไม่เคยนำเข้า</p>;
+    return <EmptyList text="ยังไม่เคยนำเข้า" />;
   }
   return (
-    <div className="overflow-x-auto rounded-xl bg-white ring-1 ring-zinc-200">
-      <table className="w-full text-left text-sm">
-        <thead className="text-xs text-zinc-500">
-          <tr>
-            <th className="p-3">เวลา</th>
-            <th className="p-3">ไฟล์</th>
-            <th className="p-3 text-right">แถว</th>
-            <th className="p-3 text-right">ใหม่</th>
-            <th className="p-3 text-right">ราคาเปลี่ยน</th>
-            <th className="p-3 text-right">ซ่อน</th>
-            <th className="p-3 text-right">กลุ่มใหม่</th>
+    <AdminTable
+      headings={HEADINGS.map((heading) => (
+        <th key={heading} className={headingCell}>
+          {heading}
+        </th>
+      ))}
+    >
+      <tbody>
+        {imports.map((i) => (
+          <tr
+            key={i.batchId}
+            className="border-b border-slate-800 last:border-0 hover:bg-slate-800/40 light:border-slate-100 light:hover:bg-orange-50/40"
+          >
+            <td className={`${cell} whitespace-nowrap`}>{formatDateTime(i.importedAt)}</td>
+            <td className={cell}>
+              <span className={`${pill} ${TONE.orange}`}>{keywordName(categories, i.categoryCode)}</span>
+            </td>
+            <td className={`${cell} min-w-52 break-all`}>{i.sourceFiles}</td>
+            <Count value={i.rowCount} />
+            <Count value={i.insertedCount} />
+            <Count value={i.priceChangedCount} />
+            <Count value={i.notInLatestCount} />
+            <Count value={i.newTypeCount} />
           </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-100">
-          {imports.map((i) => (
-            <tr key={i.batchId}>
-              <td className="whitespace-nowrap p-3">{formatDateTime(i.importedAt)}</td>
-              <td className="p-3">{i.sourceFiles}</td>
-              <td className="p-3 text-right">{i.rowCount}</td>
-              <td className="p-3 text-right">{i.insertedCount}</td>
-              <td className="p-3 text-right">{i.priceChangedCount}</td>
-              <td className="p-3 text-right">{i.notInLatestCount}</td>
-              <td className="p-3 text-right">{i.newTypeCount}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </AdminTable>
   );
 }
