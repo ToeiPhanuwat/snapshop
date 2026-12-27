@@ -1,136 +1,306 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { addKeywordAction, importAction, previewImportAction, type ActionState } from "@/app/admin/actions";
-import { CATEGORIES, deferred, importPreview, importResult } from "@/test/fixtures";
+import { MAX_CSV_BYTES } from "@/lib/csvFile";
+import { CATEGORIES, deferred, dragOf, importPreview, importResult } from "@/test/fixtures";
 import { ImportForm } from "./ImportForm";
 
 vi.mock("@/app/admin/actions", () => ({ addKeywordAction: vi.fn(), importAction: vi.fn(), previewImportAction: vi.fn() }));
 
 const importFile = vi.mocked(importAction);
 const preview = vi.mocked(previewImportAction);
-const csv = new File(["รหัสสินค้า\n1"], "drpong.csv", { type: "text/csv" });
+const scrollIntoView = vi.fn();
+const csvFile = (name: string) => new File(["รหัสสินค้า\n1"], name, { type: "text/csv" });
+const csv = csvFile("drpong.csv");
+const other = csvFile("other.csv");
+
 const input = () => screen.getByLabelText<HTMLInputElement>(/ไฟล์ CSV/);
 const keyword = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "คำค้นของไฟล์นี้" });
 const previewButton = () => screen.getByRole("button", { name: /พรีวิว/ });
 const importButton = () => screen.getByRole("button", { name: /นำเข้า/ });
+const queryImportButton = () => screen.queryByRole("button", { name: /นำเข้า/ });
 const cancelButton = () => screen.getByRole("button", { name: "ยกเลิก" });
+const addKeywordToggle = () => screen.getByRole("button", { name: "เพิ่มคำค้นใหม่" });
+const card = () => screen.getByRole("region", { name: "เลือกคำค้นและไฟล์" });
+const previewed = () => screen.getByRole("region", { name: "พรีวิว" });
+const drop = (...files: File[]) => fireEvent.drop(document.body, { dataTransfer: dragOf(...files) });
+const sent = (action: typeof preview, call = 0) => Object.fromEntries(action.mock.calls[call][1]);
 
 beforeEach(() => {
   importFile.mockReset();
   preview.mockReset();
   preview.mockResolvedValue({ ok: true, message: "", preview: importPreview({ rowCount: 192 }) });
+  scrollIntoView.mockReset();
+  Element.prototype.scrollIntoView = scrollIntoView;
 });
 
+/** A file chosen once the keyword is known; its preview starts by itself. */
 async function previewFile() {
   render(<ImportForm categories={CATEGORIES} />);
   await userEvent.selectOptions(keyword(), "EUCERIN");
   await userEvent.upload(input(), csv);
-  await userEvent.click(previewButton());
 }
 
-describe("ImportForm", () => {
-  test("asks for a file first and cannot import without a preview", () => {
+describe("ImportForm: choosing a file", () => {
+  test("asks for a file first, says what it must hold, and cannot import without a preview", () => {
     render(<ImportForm categories={CATEGORIES} />);
     expect(previewButton()).toBeDisabled();
     expect(previewButton()).toHaveTextContent(/^ดูพรีวิว$/);
-    expect(screen.queryByRole("button", { name: /นำเข้า/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/รหัสกลุ่มตามกฎ, ชื่อกลุ่มตามกฎ/)).not.toHaveTextContent("วิธีจัดกลุ่ม");
+    expect(queryImportButton()).not.toBeInTheDocument();
+    expect(screen.getByText("คอลัมน์ที่ต้องมี 14 คอลัมน์")).toBeInTheDocument();
+    expect(screen.getByText("namePrefix")).toBeInTheDocument();
+    expect(screen.getByText("ชื่อกลุ่มตามกฎ")).toBeInTheDocument();
+    expect(screen.queryByText("วิธีจัดกลุ่ม")).not.toBeInTheDocument();
   });
 
-  test("previews the chosen file; everything is locked meanwhile and nothing is imported", async () => {
+  test("a chosen file is previewed at once; everything is locked meanwhile and nothing is imported", async () => {
     const answer = deferred<ActionState>();
     preview.mockReturnValue(answer.promise);
     await previewFile();
 
+    expect(screen.getByText("drpong.csv")).toBeInTheDocument();
     expect(previewButton()).toBeDisabled();
     expect(previewButton()).toHaveTextContent("กำลังคำนวณพรีวิว…");
     expect(input()).toBeDisabled();
     expect(keyword()).toBeDisabled();
-    expect(preview.mock.calls[0][1].get("file")).toBe(csv);
-    expect(preview.mock.calls[0][1].get("category")).toBe("EUCERIN");
+    expect(addKeywordToggle()).toBeDisabled();
+    expect(screen.getByRole("button", { name: "เอาไฟล์ออก" })).toBeDisabled();
+    expect(preview).toHaveBeenCalledOnce();
+    expect(sent(preview)).toEqual({ file: csv, category: "EUCERIN" });
 
     answer.resolve({ ok: true, message: "", preview: importPreview({ rowCount: 192 }) });
     expect(await screen.findByText("192")).toBeInTheDocument();
-    expect(screen.getByText(/ยังไม่มีอะไรถูกบันทึก/)).toBeInTheDocument();
+    expect(within(previewed()).getByRole("heading", { name: "พรีวิว Eucerin" })).toBeInTheDocument();
+    expect(within(previewed()).getByText("drpong.csv").closest("p")).toHaveTextContent("drpong.csv เข้าคำค้น Eucerin");
+    expect(input()).toBeEnabled();
     expect(importFile).not.toHaveBeenCalled();
   });
 
-  test("imports the same file after the preview, shows the counts and is ready for the next file", async () => {
+  test("a file dropped anywhere on the page is taken and previewed", async () => {
+    render(<ImportForm categories={CATEGORIES} />);
+    await userEvent.selectOptions(keyword(), "Dr. PONG");
+    drop(csv);
+    expect(await screen.findByText("192")).toBeInTheDocument();
+    expect(sent(preview)).toEqual({ file: csv, category: "DRPONG" });
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(scrollIntoView.mock.contexts[0]).toBe(card());
+  });
+
+  test("a drag over the page says what the drop would do", async () => {
+    render(<ImportForm categories={CATEGORIES} />);
+    await userEvent.selectOptions(keyword(), "Dr. PONG");
+    expect(screen.queryByText("วางไฟล์ CSV ได้เลย")).not.toBeInTheDocument();
+    fireEvent.dragOver(document.body, { dataTransfer: dragOf(csv) });
+    expect(screen.getByText("วางไฟล์ CSV ได้เลย")).toBeInTheDocument();
+    expect(screen.getByText("จะคำนวณพรีวิวของ Dr. PONG ให้ทันที")).toBeInTheDocument();
+  });
+
+  test("no keyword is chosen for the admin; without one nothing is sent, and choosing one waits for the button", async () => {
+    render(<ImportForm categories={CATEGORIES} />);
+    expect(keyword()).toHaveValue("");
+    expect(keyword()).not.toHaveAccessibleDescription();
+    expect([...keyword().querySelectorAll("optgroup")].map((group) => group.label)).toEqual([
+      "สกินแคร์และความงาม",
+      "แก็ดเจ็ตและไอที",
+    ]);
+
+    drop(csv);
+    expect(previewButton()).toBeDisabled();
+    expect(keyword()).toHaveAccessibleDescription("เลือกคำค้นก่อน จึงจะดูพรีวิวได้");
+
+    await userEvent.selectOptions(keyword(), "Dr. PONG");
+    expect(keyword()).not.toHaveAccessibleDescription();
+    expect(preview).not.toHaveBeenCalled();
+    await userEvent.click(previewButton());
+    expect(sent(preview)).toEqual({ file: csv, category: "DRPONG" });
+  });
+
+  test("another file takes the place of the first and its preview", async () => {
+    await previewFile();
+    const answer = deferred<ActionState>();
+    preview.mockReturnValue(answer.promise);
+    drop(other);
+    expect(screen.queryByText("192")).not.toBeInTheDocument();
+    expect(queryImportButton()).not.toBeInTheDocument();
+    expect(screen.queryByText("drpong.csv")).not.toBeInTheDocument();
+    expect(sent(preview, 1)).toEqual({ file: other, category: "EUCERIN" });
+    answer.resolve({ ok: true, message: "", preview: importPreview({ rowCount: 77 }) });
+    expect(await screen.findByText("77")).toBeInTheDocument();
+  });
+
+  test("choosing another keyword drops the preview but keeps the file, and waits for the button", async () => {
+    await previewFile();
+    await userEvent.selectOptions(keyword(), "IPHONE");
+    expect(screen.queryByText("192")).not.toBeInTheDocument();
+    expect(screen.getByText("drpong.csv")).toBeInTheDocument();
+    expect(preview).toHaveBeenCalledOnce();
+    await userEvent.click(previewButton());
+    expect(sent(preview, 1)).toEqual({ file: csv, category: "IPHONE" });
+  });
+
+  test.each([
+    ["another kind of file", [csvFile("drpong.xlsx")], /"drpong\.xlsx" ไม่ใช่ \.csv/],
+    ["several files", [other, csv], /วางได้ครั้งละ 1 ไฟล์ \(วางมา 2 ไฟล์\)/],
+    ["a file too large to send", [new File([new Uint8Array(MAX_CSV_BYTES + 1)], "big.csv")], /"big\.csv" ใหญ่ 5\.0 MB เกิน 5 MB/],
+  ])("refuses %s, says why and leaves the preview as it was", async (_, files, why) => {
+    await previewFile();
+    scrollIntoView.mockReset();
+    drop(...files);
+    expect(within(card()).getByRole("status")).toHaveTextContent(why);
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(preview).toHaveBeenCalledOnce();
+    expect(within(card()).getByText("drpong.csv")).toBeInTheDocument();
+    expect(screen.getByText("192")).toBeInTheDocument();
+    expect(importButton()).toBeEnabled();
+  });
+
+  test("closing the file dialog without a file changes nothing", async () => {
+    await previewFile();
+    fireEvent.change(input(), { target: { files: [] } });
+    expect(screen.getByText("192")).toBeInTheDocument();
+    expect(preview).toHaveBeenCalledOnce();
+  });
+
+  test("the file can be taken out again", async () => {
+    render(<ImportForm categories={CATEGORIES} />);
+    drop(csv);
+    await userEvent.click(screen.getByRole("button", { name: "เอาไฟล์ออก" }));
+    expect(screen.queryByText("drpong.csv")).not.toBeInTheDocument();
+    expect(screen.getByText("ลากไฟล์ CSV มาวางตรงไหนก็ได้ในหน้านี้")).toBeInTheDocument();
+  });
+});
+
+describe("ImportForm: previewing and importing", () => {
+  test("imports the previewed file, shows the counts and is ready for a file of any keyword", async () => {
     const answer = deferred<ActionState>();
     importFile.mockReturnValue(answer.promise);
     await previewFile();
+    expect(importButton()).toHaveTextContent(/^นำเข้าไฟล์นี้$/);
     await userEvent.click(importButton());
 
     expect(importButton()).toBeDisabled();
     expect(importButton()).toHaveTextContent("กำลังนำเข้า…");
     expect(cancelButton()).toBeDisabled();
     expect(input()).toBeDisabled();
-    expect(importFile.mock.calls[0][1].get("file")).toBe(csv);
-    expect(importFile.mock.calls[0][1].get("category")).toBe("EUCERIN");
+    expect(keyword()).toBeDisabled();
+    expect(sent(importFile)).toEqual({ file: csv, category: "EUCERIN" });
 
+    scrollIntoView.mockReset();
     answer.resolve({
       ok: true,
       message: "นำเข้าสำเร็จ",
       result: importResult({
-        rowCount: 192, insertedCount: 12, priceChangedCount: 3, unchangedCount: 170, notInLatestCount: 7, newTypeCount: 2,
+        rowCount: 1192, insertedCount: 12, priceChangedCount: 3, unchangedCount: 170, notInLatestCount: 7, newTypeCount: 2,
       }),
     });
     expect(await screen.findByText("นำเข้าสำเร็จ")).toBeInTheDocument();
-    expect(screen.getAllByRole("definition").map((dd) => dd.textContent)).toEqual(["192", "12", "3", "170", "7", "2"]);
-    expect(importFile).toHaveBeenCalledTimes(1);
-    expect(input().files).toHaveLength(0);
-    expect(previewButton()).toBeDisabled();
-    expect(screen.queryByRole("button", { name: /นำเข้า/ })).not.toBeInTheDocument();
-  });
-
-  test("a rejected file shows its row errors and cannot be imported", async () => {
-    preview.mockResolvedValue({ ok: false, message: "ไฟล์นำเข้าไม่ถูกต้อง", errors: ["แถว 3: ไม่มีราคา"] });
-    await previewFile();
-    expect(await screen.findByText("แถว 3: ไม่มีราคา")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /นำเข้า/ })).not.toBeInTheDocument();
-  });
-
-  test("choosing another file drops the preview of the first", async () => {
-    await previewFile();
-    expect(importButton()).toBeEnabled();
-    expect(importButton()).toHaveTextContent(/^นำเข้าไฟล์นี้$/);
-    await userEvent.upload(input(), new File(["x"], "other.csv", { type: "text/csv" }));
-    expect(screen.queryByText("192")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /นำเข้า/ })).not.toBeInTheDocument();
-    expect(previewButton()).toBeEnabled();
-  });
-
-  test("no keyword is chosen for the admin, and without one there is no preview", async () => {
-    render(<ImportForm categories={CATEGORIES} />);
+    expect(screen.getByText("drpong.csv เข้าคำค้น Eucerin")).toBeInTheDocument();
+    expect(screen.getAllByRole("definition").map((dd) => dd.textContent)).toEqual(["1,192", "12", "3", "170", "7", "2"]);
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(importFile).toHaveBeenCalledOnce();
     expect(keyword()).toHaveValue("");
-    expect([...keyword().querySelectorAll("optgroup")].map((group) => group.label)).toEqual([
-      "สกินแคร์และความงาม",
-      "แก็ดเจ็ตและไอที",
-    ]);
-    await userEvent.upload(input(), csv);
+    expect(screen.queryByText("drpong.csv")).not.toBeInTheDocument();
     expect(previewButton()).toBeDisabled();
-    await userEvent.selectOptions(keyword(), "Dr. PONG");
-    expect(previewButton()).toBeEnabled();
+    expect(queryImportButton()).not.toBeInTheDocument();
+
+    drop(other);
+    expect(screen.queryByText("นำเข้าสำเร็จ")).not.toBeInTheDocument();
+    expect(preview).toHaveBeenCalledOnce();
   });
 
-  test("choosing another keyword drops the preview but keeps the file", async () => {
+  test("a file dropped while one is being previewed or imported is not taken", async () => {
+    const previewing = deferred<ActionState>();
+    preview.mockReturnValue(previewing.promise);
     await previewFile();
-    await userEvent.selectOptions(keyword(), "IPHONE");
-    expect(screen.queryByText("192")).not.toBeInTheDocument();
-    expect(input().files).toHaveLength(1);
-    await userEvent.click(previewButton());
-    expect(preview.mock.lastCall![1].get("category")).toBe("IPHONE");
+    fireEvent.dragOver(document.body, { dataTransfer: dragOf(other) });
+    expect(screen.getByText("รอให้คำนวณพรีวิวเสร็จก่อน")).toBeInTheDocument();
+    drop(other);
+    previewing.resolve({ ok: true, message: "", preview: importPreview({ rowCount: 192 }) });
+    expect(await screen.findByText("192")).toBeInTheDocument();
+
+    const importing = deferred<ActionState>();
+    importFile.mockReturnValue(importing.promise);
+    await userEvent.click(importButton());
+    fireEvent.dragOver(document.body, { dataTransfer: dragOf(other) });
+    expect(screen.getByText("รอให้นำเข้าเสร็จก่อน")).toBeInTheDocument();
+    drop(other);
+    importing.resolve({ ok: true, message: "นำเข้าสำเร็จ", result: importResult() });
+    expect(await screen.findByText("นำเข้าสำเร็จ")).toBeInTheDocument();
+
+    expect(preview).toHaveBeenCalledOnce();
+    expect(importFile).toHaveBeenCalledOnce();
+    expect(screen.queryByText("other.csv")).not.toBeInTheDocument();
   });
 
-  test("a keyword just added is chosen for the file", async () => {
+  test("a rejected file lists its problems and cannot be imported", async () => {
+    preview.mockResolvedValue({
+      ok: false,
+      message: "ไฟล์นำเข้าไม่ถูกต้อง",
+      errors: ["แถว 3: รหัสสินค้าไม่ใช่ตัวเลข ''", "แถว 9: รหัสสินค้าซ้ำกับแถว 8"],
+    });
+    await previewFile();
+    expect(await screen.findByText("แถว 3: รหัสสินค้าไม่ใช่ตัวเลข ''")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("ไฟล์นำเข้าไม่ถูกต้อง — พบ 2 จุด แก้ในไฟล์ให้ครบ แล้ววางไฟล์ใหม่");
+    expect(queryImportButton()).not.toBeInTheDocument();
+  });
+
+  test("cancelling drops the preview and the file but keeps the keyword", async () => {
+    await previewFile();
+    await userEvent.click(cancelButton());
+    expect(screen.queryByText("192")).not.toBeInTheDocument();
+    expect(screen.queryByText("drpong.csv")).not.toBeInTheDocument();
+    expect(keyword()).toHaveValue("EUCERIN");
+    expect(previewButton()).toBeDisabled();
+    expect(importFile).not.toHaveBeenCalled();
+  });
+
+  test("a refused import says why beside its button and keeps the preview for another try", async () => {
+    importFile.mockResolvedValue({ ok: false, message: "มีการนำเข้าอื่นอยู่" });
+    await previewFile();
+    await userEvent.click(importButton());
+    expect(await within(previewed()).findByRole("status")).toHaveTextContent(/^มีการนำเข้าอื่นอยู่$/);
+    expect(within(card()).queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByText("192")).toBeInTheDocument();
+    expect(keyword()).toHaveValue("EUCERIN");
+    expect(importButton()).toBeEnabled();
+
+    importFile.mockReturnValue(deferred<ActionState>().promise);
+    await userEvent.click(importButton());
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  test("a file that cannot be sent is reported and the form works again", async () => {
+    preview.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await previewFile();
+    expect(await screen.findByText(/ส่งไฟล์ไม่ได้/)).toBeInTheDocument();
+    expect(previewButton()).toBeEnabled();
+
+    await userEvent.click(previewButton());
+    expect(await screen.findByRole("button", { name: "นำเข้าไฟล์นี้" })).toBeEnabled();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  test("the reason for a refusal goes away with the keyword it was about", async () => {
+    preview.mockResolvedValueOnce({ ok: false, message: "ทุกแถวอยู่กับคำค้นอื่นแล้ว" });
+    await previewFile();
+    expect(await screen.findByText("ทุกแถวอยู่กับคำค้นอื่นแล้ว")).toBeInTheDocument();
+    await userEvent.selectOptions(keyword(), "IPHONE");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("ImportForm: a new keyword", () => {
+  test("a keyword just added is chosen for the file and its form closes", async () => {
     vi.mocked(addKeywordAction).mockResolvedValue({ ok: true, message: "เพิ่ม CeraVe แล้ว" });
     const { rerender } = render(<ImportForm categories={CATEGORIES} />);
-    await userEvent.click(screen.getByText("เพิ่มคำค้นใหม่"));
+    expect(screen.queryByLabelText(/^รหัส/)).not.toBeInTheDocument();
+    await userEvent.click(addKeywordToggle());
     await userEvent.type(screen.getByLabelText(/^รหัส/), "cerave");
     await userEvent.type(screen.getByLabelText(/^ชื่อที่แสดง/), "CeraVe");
     await userEvent.click(screen.getByRole("button", { name: "เพิ่มคำค้น" }));
-    expect(await screen.findByText("เพิ่ม CeraVe แล้ว")).toBeInTheDocument();
+    expect(await screen.findByText("เพิ่ม CeraVe แล้ว และเลือกให้ไฟล์นี้")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^รหัส/)).not.toBeInTheDocument();
 
     const [beauty, ...rest] = CATEGORIES;
     rerender(
@@ -139,43 +309,21 @@ describe("ImportForm", () => {
       />,
     );
     expect(keyword()).toHaveValue("CERAVE");
+
+    await userEvent.selectOptions(keyword(), "EUCERIN");
+    expect(screen.queryByText(/เลือกให้ไฟล์นี้/)).not.toBeInTheDocument();
   });
 
-  test("cancelling drops the preview and the file", async () => {
-    await previewFile();
-    await userEvent.click(cancelButton());
-    expect(screen.queryByText("192")).not.toBeInTheDocument();
-    expect(input().files).toHaveLength(0);
-    expect(previewButton()).toBeDisabled();
-    expect(importFile).not.toHaveBeenCalled();
-  });
+  test("the form for it can be closed again, and is locked while a file is on its way", async () => {
+    preview.mockReturnValue(deferred<ActionState>().promise);
+    render(<ImportForm categories={CATEGORIES} />);
+    await userEvent.selectOptions(keyword(), "EUCERIN");
+    await userEvent.click(addKeywordToggle());
+    await userEvent.click(screen.getByRole("button", { name: "ปิดฟอร์มเพิ่มคำค้น" }));
+    expect(screen.queryByLabelText(/^รหัส/)).not.toBeInTheDocument();
 
-  test("a refused import keeps the preview so the admin can try again", async () => {
-    importFile.mockResolvedValue({ ok: false, message: "มีการนำเข้าอื่นอยู่" });
-    await previewFile();
-    await userEvent.click(importButton());
-    expect(await screen.findByText("มีการนำเข้าอื่นอยู่")).toBeInTheDocument();
-    expect(importButton()).toBeEnabled();
-  });
-
-  test("a file that cannot be sent is reported and the form works again", async () => {
-    preview.mockRejectedValue(new TypeError("Failed to fetch"));
-    await previewFile();
-    expect(await screen.findByText(/ส่งไฟล์ไม่ได้/)).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveClass("text-rose-700");
-    expect(previewButton()).toBeEnabled();
-  });
-
-  test("the last message goes away as soon as the file is sent again", async () => {
-    preview.mockResolvedValueOnce({ ok: false, message: "ไฟล์นำเข้าไม่ถูกต้อง" });
-    await previewFile();
-    expect(await screen.findByText("ไฟล์นำเข้าไม่ถูกต้อง")).toBeInTheDocument();
-
-    const answer = deferred<ActionState>();
-    preview.mockReturnValue(answer.promise);
-    await userEvent.click(previewButton());
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    answer.resolve({ ok: true, message: "", preview: importPreview() });
-    expect(await screen.findByRole("button", { name: "นำเข้าไฟล์นี้" })).toBeEnabled();
+    await userEvent.click(addKeywordToggle());
+    drop(csv);
+    expect(screen.getByLabelText(/^รหัส/)).toBeDisabled();
   });
 });

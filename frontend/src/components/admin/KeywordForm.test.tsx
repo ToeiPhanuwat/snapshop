@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { addKeywordAction, type ActionState } from "@/app/admin/actions";
@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 
 async function fillIn() {
-  render(<KeywordForm categories={CATEGORIES} onAdded={onAdded} />);
+  render(<KeywordForm categories={CATEGORIES} disabled={false} onAdded={onAdded} />);
   await userEvent.type(code(), "iphone_case");
   await userEvent.type(name(), "เคส iPhone");
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "หมวดใหญ่" }), "แก็ดเจ็ตและไอที");
@@ -27,7 +27,7 @@ async function fillIn() {
 
 describe("KeywordForm", () => {
   test("offers every category, also one without keywords, and needs both texts", async () => {
-    render(<KeywordForm categories={CATEGORIES} onAdded={onAdded} />);
+    render(<KeywordForm categories={CATEGORIES} disabled={false} onAdded={onAdded} />);
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(CATEGORIES.map((c) => c.name));
     expect(button()).toBeDisabled();
     await userEvent.type(code(), "A");
@@ -39,13 +39,13 @@ describe("KeywordForm", () => {
   });
 
   test("keeps the code to what the backend accepts", async () => {
-    render(<KeywordForm categories={CATEGORIES} onAdded={onAdded} />);
+    render(<KeywordForm categories={CATEGORIES} disabled={false} onAdded={onAdded} />);
     await userEvent.type(code(), "dr. pong-ไทย_2");
     expect(code()).toHaveValue("DRPONG_2");
     expect(code()).toHaveAttribute("maxlength", "32");
   });
 
-  test("adds the keyword, locked meanwhile, then is empty for the next one", async () => {
+  test("adds the keyword, locked meanwhile, and hands over its code and the answer", async () => {
     const answer = deferred<ActionState>();
     add.mockReturnValue(answer.promise);
     await fillIn();
@@ -61,10 +61,18 @@ describe("KeywordForm", () => {
     expect(onAdded).not.toHaveBeenCalled();
 
     answer.resolve({ ok: true, message: "เพิ่ม เคส iPhone แล้ว" });
-    expect(await screen.findByText("เพิ่ม เคส iPhone แล้ว")).toBeInTheDocument();
-    expect(onAdded).toHaveBeenCalledWith("IPHONE_CASE");
-    expect(code()).toHaveValue("");
-    expect(name()).toHaveValue("");
+    await waitFor(() => expect(onAdded).toHaveBeenCalledExactlyOnceWith("IPHONE_CASE", "เพิ่ม เคส iPhone แล้ว"));
+  });
+
+  test("is locked from outside while a file is on its way", async () => {
+    const { rerender } = render(<KeywordForm categories={CATEGORIES} disabled={false} onAdded={onAdded} />);
+    await userEvent.type(code(), "A");
+    await userEvent.type(name(), "B");
+    expect(button()).toBeEnabled();
+    rerender(<KeywordForm categories={CATEGORIES} disabled onAdded={onAdded} />);
+    for (const field of [code(), name(), screen.getByRole("combobox"), button()]) {
+      expect(field).toBeDisabled();
+    }
   });
 
   test("a refusal says why and keeps what was typed", async () => {

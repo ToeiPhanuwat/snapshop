@@ -1,50 +1,84 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { ChevronDown, LoaderCircle, Plus, X } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { importAction, previewImportAction, type ActionState } from "@/app/admin/actions";
-import type { Category, ImportPreview, ImportResult } from "@/types/api";
-import { ActionMessage } from "./ActionMessage";
+import { csvFileProblem } from "@/lib/csvFile";
+import { keywordName } from "@/lib/keywords";
+import { useFileDrop } from "@/lib/useFileDrop";
+import type { Category, ImportPreview } from "@/types/api";
+import { CsvDropZone } from "./CsvDropZone";
+import { FileDropOverlay, type ImportStep } from "./FileDropOverlay";
+import { ImportConfirm } from "./ImportConfirm";
+import { ImportDone, ImportRefusal, type DoneImport } from "./ImportOutcome";
 import { ImportPreviewView } from "./ImportPreviewView";
 import { KeywordForm } from "./KeywordForm";
-
-type Step = "preview" | "import";
+import { inputBox, mutedText, panel, pill, primaryButton, TONE } from "./productLook";
 
 /**
  * Upload in two steps: preview what the file would change, then import it. The browser keeps the file and sends it
  * again for the import, so nothing waits on the server in between. A file holds the items of one search keyword, and
  * no keyword is chosen beforehand: the wrong one would file the items under the wrong brand.
+ *
+ * Only a new file starts its preview by itself. A keyword does not: the arrow keys change it at every press.
  */
 export function ImportForm({ categories }: { categories: Category[] }) {
   const [keyword, setKeyword] = useState("");
+  const [addingKeyword, setAddingKeyword] = useState(false);
+  const [addedKeyword, setAddedKeyword] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState<Step | null>(null);
-  const [state, setState] = useState<ActionState>(null);
-  // Kept apart from `state`: a refused import shows its reason and leaves the preview for another try.
+  const [busy, setBusy] = useState<ImportStep | null>(null);
+  // Shown where its step was started: a refused import leaves the preview for another try.
+  const [refused, setRefused] = useState<{ step: ImportStep; state: NonNullable<ActionState> } | null>(null);
   // It belongs to the keyword it was computed for and shows only while that one is chosen.
-  const [computed, setComputed] = useState<{ keyword: string; preview: ImportPreview }>();
-  const preview = computed?.keyword === keyword ? computed.preview : undefined;
-  const input = useRef<HTMLInputElement>(null);
+  const [computed, setComputed] = useState<{ keyword: string; preview: ImportPreview } | null>(null);
+  const [done, setDone] = useState<DoneImport | null>(null);
+  const card = useRef<HTMLElement>(null);
+  const dragged = useFileDrop({ busy: busy !== null, onFiles: receive });
 
-  function choose(next: File | null, answer: ActionState = null) {
+  const locked = busy !== null;
+  const chosenName = keywordName(categories, keyword);
+  const preview = computed?.keyword === keyword ? computed.preview : null;
+
+  function chooseKeyword(code: string, added = "") {
+    setKeyword(code);
+    setAddedKeyword(added);
+    setRefused(null);
+  }
+
+  function hold(next: File | null) {
     setFile(next);
-    setComputed(undefined);
-    setState(answer);
-    if (!next && input.current) {
-      input.current.value = "";
+    setComputed(null);
+    setRefused(null);
+    setDone(null);
+  }
+
+  /** A file may be dropped with the card scrolled away, and what comes of it shows there. */
+  const showCard = () => card.current?.scrollIntoView({ block: "nearest" });
+
+  function receive(files: File[]) {
+    const [next] = files;
+    if (!next) {
+      return;
+    }
+    showCard();
+    const problem = csvFileProblem(files);
+    if (problem) {
+      setRefused({ step: "preview", state: { ok: false, message: problem } });
+      return;
+    }
+    hold(next);
+    if (keyword) {
+      void send("preview", next);
     }
   }
 
-  function chooseKeyword(code: string) {
-    setKeyword(code);
-    setState(null);
-  }
-
-  async function send(step: Step, chosen: File) {
+  async function send(step: ImportStep, chosen: File) {
     const body = new FormData();
     body.set("file", chosen);
     body.set("category", keyword);
     setBusy(step);
-    setState(null);
+    setRefused(null);
     let answer: ActionState;
     try {
       answer = await (step === "preview" ? previewImportAction : importAction)(null, body);
@@ -52,111 +86,182 @@ export function ImportForm({ categories }: { categories: Category[] }) {
       answer = { ok: false, message: "ส่งไฟล์ไม่ได้ ลองใหม่อีกครั้ง ถ้าแก้ไฟล์หลังเลือกไว้ ให้เลือกไฟล์ใหม่" };
     }
     setBusy(null);
-    if (step === "import" && answer?.ok) {
-      choose(null, answer);
-    } else {
-      setState(answer);
-      const next = answer?.preview;
-      if (next) {
-        setComputed({ keyword, preview: next });
-      }
+    if (answer?.result) {
+      hold(null);
+      chooseKeyword("");
+      setDone({ fileName: chosen.name, keywordName: chosenName, result: answer.result });
+      showCard();
+    } else if (answer?.preview) {
+      setComputed({ keyword, preview: answer.preview });
+    } else if (answer) {
+      setRefused({ step, state: answer });
     }
   }
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-zinc-200">
-        <label className="block space-y-1 text-sm">
-          <span className="block font-medium">คำค้นของไฟล์นี้</span>
-          <select
-            value={keyword}
-            disabled={busy !== null}
-            onChange={(event) => chooseKeyword(event.target.value)}
-            className="rounded-lg border border-zinc-300 bg-white px-2 py-2 disabled:opacity-50"
-          >
-            <option value="">— เลือกคำค้น —</option>
-            {categories
-              .filter((category) => category.keywords.length > 0)
-              .map((category) => (
-                <optgroup key={category.code} label={category.name}>
-                  {category.keywords.map((k) => (
-                    <option key={k.code} value={k.code}>
-                      {k.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-          </select>
-        </label>
-        <details className="text-sm">
-          <summary className="cursor-pointer text-zinc-600">เพิ่มคำค้นใหม่</summary>
-          <KeywordForm categories={categories} onAdded={chooseKeyword} />
-        </details>
-        <label className="block space-y-1 text-sm">
-          <span className="font-medium">ไฟล์ CSV ที่จัดกลุ่มแล้ว</span>
-          <input
-            ref={input}
-            type="file"
-            accept=".csv,text/csv"
-            disabled={busy !== null}
-            onChange={(event) => choose(event.target.files?.[0] ?? null)}
-            className="block w-full text-sm"
-          />
-        </label>
-        <p className="text-xs text-zinc-500">
-          ต้องมีคอลัมน์ รหัสสินค้า, namePrefix, ชื่อสินค้า, ราคา, …, รหัสกลุ่ม, ชื่อกลุ่ม, รหัสกลุ่มตามกฎ, ชื่อกลุ่มตามกฎ —
-          ทั้งไฟล์นำเข้าในครั้งเดียว ถ้ามีแถวผิดจะไม่บันทึกอะไรเลย
-        </p>
-        {preview ? null : (
-          <button
-            type="button"
-            disabled={file === null || keyword === "" || busy !== null}
-            onClick={() => file && send("preview", file)}
-            className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50"
-          >
-            {busy === "preview" ? "กำลังคำนวณพรีวิว…" : "ดูพรีวิว"}
-          </button>
-        )}
-        {state?.message ? <ActionMessage state={state} /> : null}
-        {state?.result ? <Counts result={state.result} /> : null}
-      </div>
-      {file && preview ? (
-        <>
-          <p className="text-sm text-zinc-500">พรีวิว: ยังไม่มีอะไรถูกบันทึก ตัวเลขคำนวณด้วยกฎเดียวกับการนำเข้าจริง</p>
-          <ImportPreviewView preview={preview} />
-          <div className="flex flex-wrap gap-2">
+    <>
+      <FileDropOverlay count={dragged} busy={busy} keywordName={chosenName} />
+      <section ref={card} aria-label="เลือกคำค้นและไฟล์" className={`scroll-mt-4 space-y-4 p-4 sm:p-5 ${panel}`}>
+        <div className="grid gap-5 lg:grid-cols-[17rem_1fr]">
+          <div>
+            <KeywordField
+              categories={categories}
+              value={keyword}
+              disabled={locked}
+              missing={file !== null && keyword === ""}
+              onChoose={chooseKeyword}
+            />
             <button
               type="button"
-              disabled={busy !== null}
-              onClick={() => send("import", file)}
-              className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50"
+              disabled={locked}
+              aria-expanded={addingKeyword}
+              onClick={() => setAddingKeyword(!addingKeyword)}
+              className="mt-2 inline-flex cursor-pointer items-center gap-1 rounded-lg py-1 text-xs text-orange-400 hover:underline disabled:cursor-default disabled:opacity-40 light:text-orange-700"
             >
-              {busy === "import" ? "กำลังนำเข้า…" : "นำเข้าไฟล์นี้"}
-            </button>
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => choose(null)}
-              className="rounded-lg px-4 py-2 text-sm ring-1 ring-inset ring-zinc-300 disabled:opacity-50"
-            >
-              ยกเลิก
+              {addingKeyword ? <X className="size-3.5" aria-hidden="true" /> : <Plus className="size-3.5" aria-hidden="true" />}
+              {addingKeyword ? "ปิดฟอร์มเพิ่มคำค้น" : "เพิ่มคำค้นใหม่"}
             </button>
           </div>
-        </>
+          <div className="min-w-0">
+            <p className="mb-2 text-sm font-medium">ไฟล์ CSV ที่จัดกลุ่มแล้ว</p>
+            <CsvDropZone file={file} disabled={locked} onFiles={receive} onRemove={() => hold(null)} />
+          </div>
+        </div>
+        {addingKeyword ? (
+          <KeywordForm
+            categories={categories}
+            disabled={locked}
+            onAdded={(code, message) => {
+              chooseKeyword(code, message);
+              setAddingKeyword(false);
+            }}
+          />
+        ) : null}
+        {addedKeyword ? (
+          <p role="status" className="text-xs text-emerald-400 light:text-emerald-700">{`${addedKeyword} และเลือกให้ไฟล์นี้`}</p>
+        ) : null}
+        {refused?.step === "preview" ? <ImportRefusal state={refused.state} /> : null}
+        {done ? <ImportDone {...done} /> : null}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <RequiredColumns />
+          {preview ? null : (
+            <button
+              type="button"
+              disabled={file === null || keyword === "" || locked}
+              onClick={() => file && send("preview", file)}
+              className={`flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm ${primaryButton}`}
+            >
+              {busy === "preview" ? (
+                <>
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  กำลังคำนวณพรีวิว…
+                </>
+              ) : (
+                "ดูพรีวิว"
+              )}
+            </button>
+          )}
+        </div>
+      </section>
+      {file && preview ? (
+        <section aria-label="พรีวิว" className="space-y-3">
+          <ImportPreviewView preview={preview} keywordName={chosenName} />
+          <ImportConfirm
+            fileName={file.name}
+            keywordName={chosenName}
+            busy={locked}
+            refused={refused?.step === "import" ? refused.state : null}
+            onCancel={() => hold(null)}
+            onImport={() => send("import", file)}
+          />
+        </section>
       ) : null}
-    </div>
+    </>
   );
 }
 
-function Counts({ result }: { result: ImportResult }) {
+function KeywordField({
+  categories,
+  value,
+  disabled,
+  missing,
+  onChoose,
+}: {
+  categories: Category[];
+  value: string;
+  disabled: boolean;
+  missing: boolean;
+  onChoose: (code: string) => void;
+}) {
+  const id = useId();
+  const hintId = `${id}-hint`;
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
-      <dt className="text-zinc-500">แถวในไฟล์</dt><dd>{result.rowCount}</dd>
-      <dt className="text-zinc-500">รายการใหม่</dt><dd>{result.insertedCount}</dd>
-      <dt className="text-zinc-500">ราคาเปลี่ยน</dt><dd>{result.priceChangedCount}</dd>
-      <dt className="text-zinc-500">ราคาเท่าเดิม</dt><dd>{result.unchangedCount}</dd>
-      <dt className="text-zinc-500">ไม่อยู่ในรอบนี้ (ซ่อน)</dt><dd>{result.notInLatestCount}</dd>
-      <dt className="text-zinc-500">กลุ่มใหม่</dt><dd>{result.newTypeCount}</dd>
-    </dl>
+    <>
+      <label htmlFor={id} className="block text-sm font-medium">
+        คำค้นของไฟล์นี้
+      </label>
+      <select
+        id={id}
+        value={value}
+        disabled={disabled}
+        aria-describedby={missing ? hintId : undefined}
+        onChange={(event) => onChoose(event.target.value)}
+        className={`mt-2 block h-10 w-full disabled:opacity-50 ${inputBox} ${missing ? "ring-1 ring-amber-500" : ""}`}
+      >
+        <option value="">— เลือกคำค้น —</option>
+        {categories
+          .filter((category) => category.keywords.length > 0)
+          .map((category) => (
+            <optgroup key={category.code} label={category.name}>
+              {category.keywords.map((k) => (
+                <option key={k.code} value={k.code}>
+                  {k.name}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+      </select>
+      {missing ? (
+        <p id={hintId} className="mt-2 text-xs text-amber-400 light:text-amber-700">
+          เลือกคำค้นก่อน จึงจะดูพรีวิวได้
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+const COLUMNS = [
+  "รหัสสินค้า",
+  "namePrefix",
+  "ชื่อสินค้า",
+  "ราคา",
+  "ขาย",
+  "ชื่อร้านค้า",
+  "อัตราค่าคอมมิชชัน",
+  "คอมมิชชัน",
+  "ลิงก์สินค้า",
+  "ลิงก์ข้อเสนอ",
+  "รหัสกลุ่ม",
+  "ชื่อกลุ่ม",
+  "รหัสกลุ่มตามกฎ",
+  "ชื่อกลุ่มตามกฎ",
+];
+
+function RequiredColumns() {
+  return (
+    <details className={`group min-w-0 text-xs ${mutedText}`}>
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 py-2">
+        <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
+        {`คอลัมน์ที่ต้องมี ${COLUMNS.length} คอลัมน์`}
+      </summary>
+      <ul className="flex flex-wrap gap-1.5 py-1">
+        {COLUMNS.map((column) => (
+          <li key={column} className={`${pill} ${TONE.slate}`}>
+            {column}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2">ทั้งไฟล์นำเข้าในครั้งเดียว ถ้ามีแถวผิดจะไม่บันทึกอะไรเลย</p>
+    </details>
   );
 }

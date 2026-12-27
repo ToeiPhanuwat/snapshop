@@ -20,14 +20,13 @@ test("a second brand is added, imported beside the first, found on the site and 
   await page.getByText("เพิ่มคำค้นใหม่").click();
   await page.getByLabel(/^รหัส/).fill("eucerin");
   await page.getByLabel(/^ชื่อที่แสดง/).fill("Eucerin");
-  await page.getByRole("button", { name: "เพิ่มคำค้น" }).click();
+  await page.getByRole("button", { name: "เพิ่มคำค้น", exact: true }).click();
   await expect(page.getByText("เพิ่ม Eucerin แล้ว")).toBeVisible();
   await expect(page.getByRole("combobox", { name: "คำค้นของไฟล์นี้" })).toHaveValue("EUCERIN");
 
   await page.getByLabel(/ไฟล์ CSV/).setInputFiles(eucerinFile());
-  await page.getByRole("button", { name: "ดูพรีวิว" }).click();
   await expect(page.getByText("ข้าม (อยู่กับคำค้นอื่นแล้ว) (1)")).toBeVisible();
-  await expect(page.getByText(/^900000000001 .* — อยู่กับ Dr\. PONG$/)).toBeVisible();
+  await expect(page.getByText(/^900000000001 .* อยู่กับ Dr\. PONG$/)).toBeVisible();
   await expect(page.getByText("จะถูกซ่อน", { exact: true }).locator("+ dd")).toHaveText("0");
   await page.getByRole("button", { name: "นำเข้าไฟล์นี้" }).click();
   await expect(page.getByText("นำเข้าสำเร็จ")).toBeVisible();
