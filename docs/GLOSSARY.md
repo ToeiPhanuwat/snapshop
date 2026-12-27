@@ -40,7 +40,7 @@
 | เวลาพัก 429 | เวลาที่ Shopee ให้รอก่อนโหลดใหม่ ลบไฟล์แล้วก็ยังต้องรอ | `feed_file.retry_at`, `RetryAfter` |
 | เช็คข้อมูลจาก feed | การหารายการที่รอในไฟล์ feed ไม่ติดต่อ Shopee; รายการที่ไม่เจอเช็คใหม่เมื่อมีไฟล์ใหม่ | `FeedRunner.check`, `feed_sync_run`, `feed_missed_file_id` |
 | ไฟล์นำเข้า | ไฟล์ F1 ที่แยก namePrefix และกลุ่มแล้ว (14 คอลัมน์) ที่ admin อัปโหลด | `CsvImportParser`, `Columns` |
-| รูปที่อัปโหลด | รูปที่ admin อัปโหลดเองที่ `/admin/images` 1 รูปต่อรายการ ชื่อไฟล์ = รหัสสินค้า เว็บใช้เมื่อ feed ไม่มีรูป | `product_image`, `ProductImageService`, `PRODUCT_IMAGE_DIR` |
+| รูปที่อัปโหลด | รูปที่ admin นำเข้าเองที่ `/admin/images` (เมนู "นำเข้ารูปสินค้า") 1 รูปต่อรายการ ชื่อไฟล์ = รหัสสินค้า เว็บใช้เมื่อ feed ไม่มีรูป | `product_image`, `ProductImageService`, `PRODUCT_IMAGE_DIR` |
 | รูปที่แสดง | รูปจาก feed ถ้ามี ไม่เช่นนั้นรูปที่อัปโหลด | `public_product.shown_image_url` |
 | ราคาถูกที่สุด | ข้อเสนอที่ราคาต่ำสุดในชนิดเดียวกัน เสมอกันนับทุกร้าน (มีข้อเสนอเดียวไม่นับ) | `frontend/src/lib/offers.ts` |
 | ขายดีที่สุด | ข้อเสนอที่ `soldCount` สูงสุดในชนิดเดียวกันและมากกว่า 0 เสมอกันนับทุกร้าน | `frontend/src/lib/offers.ts` |
