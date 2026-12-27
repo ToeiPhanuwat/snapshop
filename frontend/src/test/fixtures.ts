@@ -228,3 +228,8 @@ export function imageTarget(fields: Partial<ProductImageTarget> = {}): ProductIm
     ...fields,
   };
 }
+
+/** What a drag of these files carries; jsdom has no DataTransfer of its own. */
+export function dragOf(...files: File[]) {
+  return { types: ["Files"], items: files.map(() => ({ kind: "file" })), files, dropEffect: "none" };
+}

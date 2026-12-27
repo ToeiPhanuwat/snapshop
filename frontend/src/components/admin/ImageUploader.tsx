@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { lookupImageTargetsAction, uploadImageAction } from "@/app/admin/actions";
 import { ProductImage } from "@/components/product/ProductImage";
 import { formatBytes, IMAGE_TYPES, imageFileProblem, itemIdTextOf, parseItemId } from "@/lib/imageFile";
+import { useFileDrop } from "@/lib/useFileDrop";
 import type { ProductImageTarget } from "@/types/api";
 
 type Status = "checking" | "matched" | "unmatched" | "uploading" | "success" | "error";
@@ -32,10 +33,10 @@ let nextKey = 0;
 export function ImageUploader() {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const itemsRef = useRef(items);
+  const dragging = useFileDrop({ busy: uploading, onFiles: addFiles }) > 0 && !uploading;
 
   // the previews are freed when the page is left; rows removed earlier free their own
   useEffect(() => {
@@ -68,10 +69,10 @@ export function ImageUploader() {
     );
   }
 
-  function addFiles(files: FileList | File[]) {
+  function addFiles(files: File[]) {
     const problems: string[] = [];
     const added: QueueItem[] = [];
-    for (const file of Array.from(files)) {
+    for (const file of files) {
       const problem = imageFileProblem(file);
       if (problem) {
         problems.push(problem);
@@ -153,14 +154,6 @@ export function ImageUploader() {
     setItems((current) => current.map((item) => (item.key === key ? { ...item, ...change } : item)));
   }
 
-  function onDrop(event: DragEvent) {
-    event.preventDefault();
-    setDragging(false);
-    if (!uploading && event.dataTransfer.files.length) {
-      addFiles(event.dataTransfer.files);
-    }
-  }
-
   const count = (status: Status) => items.filter((item) => item.status === status).length;
   const ready = count("matched") + count("error");
 
@@ -174,12 +167,6 @@ export function ImageUploader() {
       </p>
 
       <label
-        onDragOver={(event) => {
-          event.preventDefault();
-          if (!uploading) setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={onDrop}
         className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed bg-white p-8 text-center transition ${
           dragging ? "border-orange-500 bg-orange-50" : "border-zinc-300 hover:border-orange-400"
         } ${uploading ? "pointer-events-none opacity-60" : ""}`}
@@ -200,7 +187,7 @@ export function ImageUploader() {
           aria-label="เลือกไฟล์รูปสินค้า"
           className="sr-only"
           onChange={(event) => {
-            if (event.target.files?.length) addFiles(event.target.files);
+            addFiles([...(event.target.files ?? [])]);
             event.target.value = "";
           }}
         />

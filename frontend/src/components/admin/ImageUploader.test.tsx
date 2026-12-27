@@ -1,8 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { lookupImageTargetsAction, uploadImageAction } from "@/app/admin/actions";
-import { imageTarget } from "@/test/fixtures";
+import { deferred, dragOf, imageTarget } from "@/test/fixtures";
 import { ImageUploader } from "./ImageUploader";
 
 vi.mock("@/app/admin/actions", () => ({ lookupImageTargetsAction: vi.fn(), uploadImageAction: vi.fn() }));
@@ -53,6 +53,31 @@ describe("ImageUploader", () => {
     expect(screen.getByRole("status")).toHaveTextContent('ไฟล์ "111.jpg" มีขนาดใหญ่เกิน 5MB');
     expect(screen.getByText("ยังไม่มีรูปที่รออัปโหลด")).toBeInTheDocument();
     expect(lookup).not.toHaveBeenCalled();
+  });
+
+  test("pictures dropped beside the box join the list too", async () => {
+    render(<ImageUploader />);
+    fireEvent.drop(document.body, { dataTransfer: dragOf(picture("111.jpg"), picture("notes.txt", "text/plain")) });
+
+    await waitFor(() => expect(within(row("111.jpg")).getByText("พบรหัสสินค้า")).toBeInTheDocument());
+    expect(screen.getByRole("status")).toHaveTextContent('ไฟล์ "notes.txt" ไม่รองรับ');
+  });
+
+  test("takes no picture while the others are being uploaded", async () => {
+    const answer = deferred<Awaited<ReturnType<typeof uploadImageAction>>>();
+    upload.mockReturnValue(answer.promise);
+    render(<ImageUploader />);
+    await choose(picture("111.jpg"));
+    await waitFor(() => expect(uploadButton()).toBeEnabled());
+    await userEvent.click(uploadButton());
+
+    fireEvent.drop(document.body, { dataTransfer: dragOf(picture("222.jpg")) });
+    expect(screen.queryByText("222.jpg")).not.toBeInTheDocument();
+
+    answer.resolve({ ok: true, target: imageTarget({ itemId: 111 }) });
+    await waitFor(() => expect(within(row("111.jpg")).getByText("อัปเดตสำเร็จ")).toBeInTheDocument());
+    fireEvent.drop(document.body, { dataTransfer: dragOf(picture("222.jpg")) });
+    expect(screen.getByText("222.jpg")).toBeInTheDocument();
   });
 
   test("an edited item id is looked up again", async () => {
