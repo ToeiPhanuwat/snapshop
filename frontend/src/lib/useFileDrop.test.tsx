@@ -3,12 +3,12 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { dragOf } from "@/test/fixtures";
 import { useFileDrop } from "./useFileDrop";
 
-const onFiles = vi.fn();
+const onDrop = vi.fn();
 const csv = new File(["x"], "a.csv");
 const png = new File(["x"], "b.png");
 
 function Page({ busy = false }: { busy?: boolean }) {
-  const count = useFileDrop({ busy, onFiles });
+  const count = useFileDrop({ busy, onDrop });
   return (
     <div>
       <p data-testid="count">{count}</p>
@@ -20,10 +20,10 @@ function Page({ busy = false }: { busy?: boolean }) {
 const count = () => screen.getByTestId("count");
 const picture = () => screen.getByRole("img");
 
-afterEach(() => onFiles.mockReset());
+afterEach(() => onDrop.mockReset());
 
 describe("useFileDrop", () => {
-  test("counts the files dragged over any part of the page and hands them over when dropped", () => {
+  test("counts the files dragged over any part of the page and hands the drag over when dropped", () => {
     render(<Page />);
     expect(count()).toHaveTextContent("0");
 
@@ -34,7 +34,7 @@ describe("useFileDrop", () => {
     expect(count()).toHaveTextContent("2");
 
     expect(fireEvent.drop(picture(), { dataTransfer: drag })).toBe(false);
-    expect(onFiles).toHaveBeenCalledExactlyOnceWith([csv, png]);
+    expect(onDrop).toHaveBeenCalledExactlyOnceWith(drag);
     expect(count()).toHaveTextContent("0");
   });
 
@@ -58,7 +58,7 @@ describe("useFileDrop", () => {
     expect(count()).toHaveTextContent("1");
 
     expect(fireEvent.drop(document.body, { dataTransfer: drag })).toBe(false);
-    expect(onFiles).not.toHaveBeenCalled();
+    expect(onDrop).not.toHaveBeenCalled();
     expect(count()).toHaveTextContent("0");
   });
 
@@ -81,7 +81,7 @@ describe("useFileDrop", () => {
     expect(fireEvent.dragOver(document.body, { dataTransfer: text })).toBe(true);
     expect(fireEvent.drop(document.body, { dataTransfer: text })).toBe(true);
     expect(count()).toHaveTextContent("0");
-    expect(onFiles).not.toHaveBeenCalled();
+    expect(onDrop).not.toHaveBeenCalled();
   });
 
   test("a picture dragged from the page itself is not a new file, the next one from outside is", () => {
@@ -90,11 +90,11 @@ describe("useFileDrop", () => {
     fireEvent.dragOver(document.body, { dataTransfer: dragOf(png) });
     expect(count()).toHaveTextContent("0");
     fireEvent.drop(document.body, { dataTransfer: dragOf(png) });
-    expect(onFiles).not.toHaveBeenCalled();
+    expect(onDrop).not.toHaveBeenCalled();
     fireEvent.dragEnd(picture());
 
     fireEvent.drop(document.body, { dataTransfer: dragOf(png) });
-    expect(onFiles).toHaveBeenCalledOnce();
+    expect(onDrop).toHaveBeenCalledOnce();
   });
 
   // A picture taken off the page during its own drag never tells the window that the drag has ended
@@ -102,8 +102,9 @@ describe("useFileDrop", () => {
     render(<Page />);
     fireEvent.dragStart(picture());
     fireEvent[pointer](document.body);
-    expect(fireEvent.drop(document.body, { dataTransfer: dragOf(csv) })).toBe(false);
-    expect(onFiles).toHaveBeenCalledExactlyOnceWith([csv]);
+    const drag = dragOf(csv);
+    expect(fireEvent.drop(document.body, { dataTransfer: drag })).toBe(false);
+    expect(onDrop).toHaveBeenCalledExactlyOnceWith(drag);
   });
 
   test("stops listening when the page is left", () => {
@@ -112,6 +113,6 @@ describe("useFileDrop", () => {
       expect(fireEvent.dragOver(document.body, { dataTransfer: dragOf(csv) })).toBe(true);
       expect(fireEvent.drop(document.body, { dataTransfer: dragOf(csv) })).toBe(true);
     });
-    expect(onFiles).not.toHaveBeenCalled();
+    expect(onDrop).not.toHaveBeenCalled();
   });
 });

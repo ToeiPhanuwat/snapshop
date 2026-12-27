@@ -36,7 +36,7 @@ export function ImageUploader() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const itemsRef = useRef(items);
-  const dragging = useFileDrop({ busy: uploading, onFiles: addFiles }) > 0 && !uploading;
+  const dragging = useFileDrop({ busy: uploading, onDrop: (drag) => addFiles([...drag.files]) }) > 0 && !uploading;
 
   // the previews are freed when the page is left; rows removed earlier free their own
   useEffect(() => {
