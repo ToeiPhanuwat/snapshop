@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 /**
  * The sample file every run imports: ten name groups, one price written as "1.0พัน", one item without a pair,
@@ -40,6 +40,22 @@ export function compareLink(page: Page, name: string) {
 /** The offer cards of a comparison page. Only they have a button with exactly this name, so none match elsewhere. */
 export function offerCards(page: Page) {
   return page.getByRole("article").filter({ has: page.getByRole("link", { name: "ไปที่ร้านค้า", exact: true }) });
+}
+
+/** Drops files from the computer on an element the way a person does: the browser itself acts on the drop. */
+export async function dropFiles(page: Page, target: Locator, files: string[]) {
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  if (!box) {
+    throw new Error("The drop target is not on the page");
+  }
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const data = { items: [], files, dragOperationsMask: 1 };
+  const browser = await page.context().newCDPSession(page);
+  for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+    await browser.send("Input.dispatchDragEvent", { type, ...at, data });
+  }
+  await browser.detach();
 }
 
 /** The test stack's admin login from .env.test, for `test.use({ httpCredentials: adminLogin() })`. */

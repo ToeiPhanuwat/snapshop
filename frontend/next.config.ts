@@ -6,7 +6,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   experimental: {
     serverActions: {
-      // one product picture (up to 5MB, checked again by the backend) plus the multipart overhead
+      // one product picture (up to 5MB, checked again by the backend) or one import file (up to 5MB, lib/csvFile.ts)
+      // plus the multipart overhead
       bodySizeLimit: "6mb",
     },
   },
