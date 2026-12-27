@@ -109,6 +109,7 @@ describe("useFileDrop", () => {
   test("stops listening when the page is left", () => {
     render(<Page />).unmount();
     act(() => {
+      expect(fireEvent.dragOver(document.body, { dataTransfer: dragOf(csv) })).toBe(true);
       expect(fireEvent.drop(document.body, { dataTransfer: dragOf(csv) })).toBe(true);
     });
     expect(onFiles).not.toHaveBeenCalled();

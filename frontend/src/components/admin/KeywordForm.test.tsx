@@ -54,6 +54,15 @@ describe("KeywordForm", () => {
     expect(code()).toHaveAttribute("maxlength", "32");
   });
 
+  test("files the keyword under the category that is shown when none was chosen", async () => {
+    add.mockReturnValue(deferred<ActionState>().promise);
+    render(<Page />);
+    await userEvent.type(code(), "A");
+    await userEvent.type(name(), "B");
+    await userEvent.click(button());
+    expect(Object.fromEntries(add.mock.calls[0][1])).toEqual({ code: "A", name: "B", categoryCode: "BEAUTY" });
+  });
+
   test("adds the keyword, locked meanwhile, and hands over its code and the answer", async () => {
     const answer = deferred<ActionState>();
     add.mockReturnValue(answer.promise);
@@ -93,6 +102,10 @@ describe("KeywordForm", () => {
     expect(code()).toHaveValue("IPHONE_CASE");
     expect(onAdded).not.toHaveBeenCalled();
     expect(button()).toBeEnabled();
+
+    add.mockReturnValue(deferred<ActionState>().promise);
+    await userEvent.click(button());
+    expect(screen.queryByText("มีคำค้นรหัส IPHONE_CASE แล้ว")).not.toBeInTheDocument();
   });
 
   test("an answer that never comes is reported and the form works again", async () => {

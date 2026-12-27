@@ -49,9 +49,13 @@ describe("ImportForm: choosing a file", () => {
     expect(previewButton()).toBeDisabled();
     expect(previewButton()).toHaveTextContent(/^ดูพรีวิว$/);
     expect(queryImportButton()).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.getByText("คอลัมน์ที่ต้องมี 14 คอลัมน์")).toBeInTheDocument();
-    expect(screen.getByText("namePrefix")).toBeInTheDocument();
-    expect(screen.getByText("ชื่อกลุ่มตามกฎ")).toBeInTheDocument();
+    // The columns that the backend's CsvImportParser refuses a file without
+    expect([...screen.getByText("namePrefix").closest("ul")!.children].map((column) => column.textContent)).toEqual([
+      "รหัสสินค้า", "namePrefix", "ชื่อสินค้า", "ราคา", "ขาย", "ชื่อร้านค้า", "อัตราค่าคอมมิชชัน", "คอมมิชชัน",
+      "ลิงก์สินค้า", "ลิงก์ข้อเสนอ", "รหัสกลุ่ม", "ชื่อกลุ่ม", "รหัสกลุ่มตามกฎ", "ชื่อกลุ่มตามกฎ",
+    ]);
     expect(screen.queryByText("วิธีจัดกลุ่ม")).not.toBeInTheDocument();
   });
 
@@ -154,6 +158,14 @@ describe("ImportForm: choosing a file", () => {
     expect(within(card()).getByText("drpong.csv")).toBeInTheDocument();
     expect(screen.getByText("192")).toBeInTheDocument();
     expect(importButton()).toBeEnabled();
+  });
+
+  test("the reason why a file was refused goes away with the next file", () => {
+    render(<ImportForm categories={CATEGORIES} />);
+    drop(csvFile("drpong.xlsx"));
+    expect(screen.getByRole("status")).toHaveTextContent(/ไม่ใช่ \.csv/);
+    drop(csv);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   test("closing the file dialog without a file changes nothing", async () => {
@@ -329,6 +341,7 @@ describe("ImportForm: a new keyword", () => {
       expect(control).toBeDisabled();
     }
     expect(importButton()).toHaveTextContent(/^นำเข้าไฟล์นี้$/);
+    expect(screen.getByRole("button", { name: "กำลังเพิ่ม…" })).toBeDisabled();
     fireEvent.dragOver(document.body, { dataTransfer: dragOf(other) });
     expect(screen.getByText("รอให้เพิ่มคำค้นเสร็จก่อน")).toBeInTheDocument();
     drop(other);
