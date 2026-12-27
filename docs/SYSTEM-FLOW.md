@@ -1,0 +1,266 @@
+# Flow ของทั้งระบบ
+
+เอกสารนี้อธิบายว่าแต่ละส่วนของระบบเรียกกันอย่างไร อ้างอิงจากโค้ด ณ 2026-12-27 (migration ถึง V10)
+ที่มาของข้อมูลและกฎการตัดสินใจอยู่ใน [DATA-FLOW.md](DATA-FLOW.md) · ศัพท์อยู่ใน [GLOSSARY.md](GLOSSARY.md) · กฎนำเข้าอยู่ใน [README.md](../README.md#กฎการนำเข้า-สรุป)
+
+## สารบัญ
+
+1. [ภาพรวม](#1-ภาพรวม)
+2. [ฝั่ง user](#2-ฝั่ง-user)
+3. [ล็อกอินฝั่ง admin](#3-ล็อกอินฝั่ง-admin)
+4. [นำเข้าไฟล์ CSV](#4-นำเข้าไฟล์-csv)
+5. [ไฟล์ feed](#5-ไฟล์-feed)
+6. [REVIEW กลุ่มตามกฎ](#6-review-กลุ่มตามกฎ)
+7. [จัดการสินค้ารายตัว](#7-จัดการสินค้ารายตัว)
+8. [รูปสินค้า](#8-รูปสินค้า)
+9. [สถานะสินค้าและเงื่อนไขขึ้นเว็บ](#9-สถานะสินค้าและเงื่อนไขขึ้นเว็บ)
+10. [หน้าเว็บ ↔ API ↔ ตาราง](#10-หน้าเว็บ--api--ตาราง)
+
+## 1. ภาพรวม
+
+```mermaid
+flowchart LR
+    user([ผู้ใช้]) --> next
+    admin([admin]) --> next
+    subgraph app[ระบบ]
+        next["Next.js<br/>หน้าเว็บ + Server Actions"]
+        api["Spring Boot<br/>/api/**"]
+        db[("PostgreSQL")]
+        img[/"โฟลเดอร์รูป<br/>images/"/]
+        feed[/"ไฟล์ feed<br/>feed-cache/"/]
+    end
+    next -->|HTTP| api
+    api --> db
+    api <--> img
+    api <--> feed
+    api -->|โหลดเมื่อ admin กด| shopee[("feed ของ Shopee<br/>FEED_URL")]
+    user -->|ลิงก์ affiliate| shop["หน้าร้านบน Shopee"]
+```
+
+- เบราว์เซอร์ไม่เรียก backend ตรง Next.js เรียกแทนจากฝั่งเซิร์ฟเวอร์ (`BACKEND_URL`) และไม่ cache คำตอบ เพราะราคาต้องเป็นค่าปัจจุบัน
+- ระบบติดต่อ Shopee เองจุดเดียว คือการโหลดไฟล์ feed ที่ admin กด ไม่มีงานตั้งเวลาไปโหลด
+- ข้อยกเว้นที่เบราว์เซอร์ติดต่อ Shopee ได้: คลิกลิงก์ร้าน และรูปที่ URL มาจาก feed
+
+## 2. ฝั่ง user
+
+```mermaid
+sequenceDiagram
+    actor U as ผู้ใช้
+    participant N as Next.js
+    participant A as Spring Boot
+    participant D as PostgreSQL
+
+    U->>N: เปิด / (ค้นหา, หมวด, แบรนด์, ข้อเสนอขั้นต่ำ, การเรียง, หน้า)
+    N->>A: GET /api/categories
+    N->>A: GET /api/product-types
+    A->>D: อ่าน view public_product
+    D-->>A: กลุ่มที่มีรายการแสดงได้
+    A-->>N: JSON (หน้าละ 24 กลุ่ม)
+    N-->>U: การ์ดกลุ่มสินค้า
+    U->>N: เปิด /types/{code}
+    N->>A: GET /api/product-types/{code}
+    A->>D: อ่าน view public_product
+    A-->>N: ข้อเสนอของแต่ละร้าน หรือ 404
+    N-->>U: หน้าเปรียบเทียบราคา
+    U->>U: คลิกลิงก์ไปร้านบน Shopee
+```
+
+- ตัวกรองอยู่ใน URL
+- `GET /api/products` และ `GET /api/products/{itemId}` มีให้ใช้ แต่หน้าเว็บปัจจุบันไม่ได้เรียก
+
+## 3. ล็อกอินฝั่ง admin
+
+ใช้ HTTP Basic ด้วย `ADMIN_USERNAME` / `ADMIN_PASSWORD` ชุดเดียวกันทั้ง Next.js และ backend ไม่มี session หรือ cookie
+
+```mermaid
+sequenceDiagram
+    actor B as admin (เบราว์เซอร์)
+    participant P as proxy.ts
+    participant S as หน้า / Server Action
+    participant A as Spring Boot
+
+    B->>P: ขอ /admin/**
+    alt ไม่มีหรือรหัสผิด
+        P-->>B: 401 + ขอให้ล็อกอิน
+    else ถูกต้อง
+        P->>S: ส่งต่อ
+        S->>S: requireAdmin() ตรวจซ้ำ
+        S->>A: /api/admin/** พร้อม Authorization
+        A->>A: Spring Security ตรวจอีกชั้น
+        A-->>S: ผลลัพธ์
+        S-->>B: หน้าเว็บ
+    end
+```
+
+## 4. นำเข้าไฟล์ CSV
+
+หน้า `/admin/import` พรีวิวกับนำเข้าใช้โค้ดวางแผนตัวเดียวกัน (`ImportPlanner`) พรีวิวจึงตรงกับผลจริง ถ้าข้อมูลในระบบไม่เปลี่ยนระหว่างนั้น
+
+```mermaid
+flowchart TD
+    A[เลือกคำค้น + ไฟล์ CSV] --> B["POST /api/admin/imports/preview"]
+    B --> C{ไฟล์ถูกต้อง?}
+    C -- ไม่ --> E[แสดงข้อผิดพลาด ไม่เขียนอะไร]
+    C -- ใช่ --> F["พรีวิว: สินค้าใหม่, ราคาเปลี่ยน,<br/>หายจากรอบนี้, ต้อง REVIEW, ถูกข้าม"]
+    F --> G{admin ตัดสินใจ}
+    G -- ยกเลิก --> H[จบ ไม่เขียนอะไร]
+    G -- นำเข้า --> I["POST /api/admin/imports"]
+    I --> J["ใน transaction เดียว: อ่านไฟล์ → ล็อก → โหลดสถานะ → วางแผน"]
+    J --> K[บันทึก import_batch]
+    K --> L["สร้างกลุ่มใหม่ → ปิดเวอร์ชันราคาเก่า → ใส่เวอร์ชันใหม่"]
+    L --> M["อัปเดตรายการที่พบอีก<br/>และซ่อนรายการที่หายไป"]
+    M --> N["จดว่าแต่ละรายการรออะไรจาก feed (feed_need)"]
+```
+
+- คำค้นต้องมีในระบบ เพิ่มคำค้นใหม่ได้จากหน้าเดียวกัน (`POST /api/admin/keywords`)
+- สินค้าที่อยู่กับคำค้นอื่นแล้วจะถูกข้าม ถ้าถูกข้ามทุกแถว ระบบปฏิเสธทั้งไฟล์
+- การนำเข้าไม่เรียก Shopee แค่จดว่ารายการไหนรอข้อมูลจาก feed
+
+## 5. ไฟล์ feed
+
+แผงควบคุมอยู่ที่ `/admin` งานโหลดและเช็คทำเบื้องหลัง API ตอบ `202` ทันที และรันได้ครั้งละงานเดียว
+
+```mermaid
+sequenceDiagram
+    actor B as admin
+    participant A as AdminFeedController
+    participant J as FeedJobs
+    participant R as FeedRunner (เธรดเบื้องหลัง)
+    participant F as feed-cache/
+    participant S as Shopee
+    participant D as PostgreSQL
+
+    B->>A: POST /api/admin/feed/file (โหลดไฟล์)
+    A->>J: startLoad (ล็อก, ตรวจว่าเริ่มได้)
+    J->>F: ลบไฟล์ที่หมดอายุ
+    J->>D: feed_file = RUNNING
+    A-->>B: 202
+    R->>S: ขอไฟล์ 1 ครั้ง
+    S-->>R: ไฟล์ / 429 / error
+    R->>F: เก็บไฟล์เมื่อครบและเป็น feed จริง
+    R->>D: DONE / RATE_LIMITED / FAILED
+
+    B->>A: POST /api/admin/feed/checks (เช็คข้อมูล)
+    A->>J: startCheck
+    J->>D: เลือกรายการที่ยังรอ, feed_sync_run = RUNNING
+    A-->>B: 202
+    R->>F: อ่านไฟล์ หาเฉพาะ itemId ที่รอ
+    R->>D: FeedApplier เขียนผลใน transaction สั้น ๆ
+    R->>D: DONE / INCOMPLETE / FAILED
+    B->>A: GET /api/admin/feed (หน้าเว็บรีเฟรชเป็นระยะ)
+```
+
+**ปุ่มกดได้เมื่อไร** กฎอยู่ใน `FeedState` ที่เดียว ใช้ทั้งปฏิเสธคำขอและปิดปุ่ม
+
+| งาน | กดไม่ได้เมื่อ |
+|---|---|
+| โหลดไฟล์ | มีงานรันอยู่ · ไม่ได้ตั้ง `FEED_URL` · ไฟล์เดิมยังไม่หมดอายุ · Shopee สั่งให้รอ (429) |
+| เช็คข้อมูล | มีงานรันอยู่ · ไม่มีไฟล์ · ไม่มีรายการรอ · รายการที่รอเช็คกับไฟล์นี้หมดแล้ว |
+| ลบไฟล์ | มีงานรันอยู่ · ไม่มีไฟล์ |
+
+**ผลจากการเช็คข้อมูล**
+
+- feed ต้องตรงทั้ง `itemId` และ `shopId`
+- อัปเดตประเภทร้าน รูป stock คะแนน และราคาเต็มเสมอ
+- ใช้ราคาจาก feed เฉพาะรายการที่ไฟล์นำเข้าไม่มีราคาที่ใช้ได้ (เติมราคา หรือสร้างเวอร์ชันราคาใหม่) ราคาที่มาจากไฟล์ไม่ถูกทับ
+- ถ้าอ่านไฟล์จบแล้วยังไม่ได้สิ่งที่รอ จะจดไว้ว่าไฟล์นี้เช็คแล้ว (`feed_missed_file_id`)
+
+**งานเก็บกวาด** (`FeedHousekeeping`) ตอนเปิดระบบจะปิดงานที่ค้างเป็น `RUNNING` ให้เป็นล้มเหลว จากนั้นลบไฟล์ที่หมดอายุ (ค่าเริ่ม 6 ชม.) หรือค้างไว้ และทำซ้ำทุก 5 นาทีเมื่อไม่มีงานรัน
+
+## 6. REVIEW กลุ่มตามกฎ
+
+หน้า `/admin/rule-groups`
+
+```mermaid
+flowchart TD
+    A["GET /api/admin/rule-groups"] --> B["กลุ่มตามกฎที่มีรายการ REVIEW<br/>หรือกระจายอยู่ 2 กลุ่มตามชื่อขึ้นไปและยังไม่ยืนยัน"]
+    B --> C[เทียบกับกลุ่มตามชื่อแล้วติ๊กกลุ่มที่จะรวม]
+    C --> D["POST /api/admin/rule-groups/{code}/confirm"]
+    D --> E[ล็อกเดียวกับการนำเข้า]
+    E --> F["กลุ่มตามชื่อที่ติ๊ก รวมเข้ากลุ่มตามกฎทั้งกลุ่ม"]
+    F --> G[รายการ REVIEW ของกลุ่มตามกฎผ่าน]
+    G --> H["บันทึกว่ายืนยันแล้ว<br/>(เปิดใหม่เมื่อมีสินค้าใหม่เข้ากลุ่มจากการนำเข้า)"]
+```
+
+## 7. จัดการสินค้ารายตัว
+
+หน้า `/admin/products` และรายการบนหน้า `/admin`
+
+| การกระทำ | API | ผล |
+|---|---|---|
+| ตรวจ REVIEW แล้ว | `POST /api/admin/products/{itemId}/resolve` | มีราคา → `OK` · ไม่มีราคา → `PRICE_PENDING` |
+| ย้ายกลุ่ม | `POST /api/admin/products/{itemId}/move` | ย้ายทุกเวอร์ชันราคา เฉพาะกลุ่มตามชื่อในคำค้นเดียวกัน |
+| ปิดขาย | `POST /api/admin/products/{itemId}/deactivate` | `active_flag = N` เหตุผล `DISCONTINUED` |
+| เปิดขายอีกครั้ง | `POST /api/admin/products/{itemId}/reactivate` | กลับมาพร้อมราคาและสถานะเดิม (`REVIEW` ถือว่าตรวจแล้ว) · ถ้าไม่อยู่ในรอบนำเข้าล่าสุด → `NOT_IN_LATEST` |
+
+หน้า `/admin/types` ดูกลุ่มทั้งหมดได้อย่างเดียว (`GET /api/admin/product-types`)
+
+## 8. รูปสินค้า
+
+```mermaid
+flowchart LR
+    A["/admin/image-export<br/>GET /api/admin/missing-images"] --> B[คัดลอกหรือดาวน์โหลด JSON<br/>ของรหัสที่ไม่มีรูป]
+    B --> C["เตรียมรูปนอกระบบ<br/>ตั้งชื่อไฟล์ = itemId"]
+    C --> D["/admin/images<br/>เลือกไฟล์"]
+    D --> E["GET /api/admin/product-images<br/>ตรวจว่ารหัสมีจริง"]
+    E --> F["PUT /api/admin/product-images/{itemId}"]
+    F --> G["ตรวจชนิดจากเนื้อไฟล์และขนาด ≤ 5MB<br/>เขียนดิสก์ก่อน แล้วบันทึก product_image"]
+```
+
+การแสดงรูปบนเว็บ:
+
+- ถ้ามีรูปจาก feed ใช้รูปนั้น ไม่มีจึงใช้รูปที่อัปโหลด
+- รูปที่อัปโหลดเสิร์ฟผ่าน `/product-images/{itemId}?v=N` ของ Next.js ซึ่งดึงจาก `GET /api/product-images/{itemId}` เลขรุ่น `v` เปลี่ยนเมื่ออัปโหลดใหม่ จึง cache ได้นาน
+
+## 9. สถานะสินค้าและเงื่อนไขขึ้นเว็บ
+
+**ขึ้นเว็บ user เมื่อ `active_flag = 'Y'` และ `status = 'OK'`** กฎนี้อยู่ใน view `public_product` ที่เดียว สต็อกจาก feed ไม่เปลี่ยนสถานะ
+
+สถานะตอนนำเข้า ตรวจตามลำดับนี้:
+
+```mermaid
+flowchart TD
+    A[รายการในไฟล์] --> B{ชื่อร้านมี test?}
+    B -- ใช่ --> T[TEST]
+    B -- ไม่ --> C{ชื่อสินค้ามี 'สินค้าหมด'?}
+    C -- ใช่ --> O[OUT_OF_STOCK]
+    C -- ไม่ --> D{"ต้องตรวจ หรือค้าง REVIEW อยู่?"}
+    D -- ใช่ --> R[REVIEW]
+    D -- ไม่ --> E{มีราคา?}
+    E -- มี --> K[OK]
+    E -- ไม่มี --> P[PRICE_PENDING]
+```
+
+การเปลี่ยนสถานะหลังนำเข้า:
+
+```mermaid
+stateDiagram-v2
+    REVIEW --> OK: admin ตรวจ / ยืนยันกลุ่มตามกฎ (มีราคา)
+    REVIEW --> PRICE_PENDING: admin ตรวจ / ยืนยันกลุ่มตามกฎ (ไม่มีราคา)
+    PRICE_PENDING --> OK: feed ให้ราคา
+    OK --> NOT_IN_LATEST: ไม่อยู่ในไฟล์รอบล่าสุด
+    NOT_IN_LATEST --> OK: กลับมาในไฟล์ (มีราคา)
+    OK --> DISCONTINUED: admin ปิดขาย
+    DISCONTINUED --> OK: admin เปิดขาย หรือพบในไฟล์นำเข้าอีก
+    DISCONTINUED --> NOT_IN_LATEST: admin เปิดขาย แต่ไม่อยู่ในไฟล์รอบล่าสุด
+```
+
+แผนภาพแสดงเส้นทางหลัก รายการสถานะอื่นก็กลายเป็น `NOT_IN_LATEST` หรือถูกปิดขายได้เช่นกัน และเมื่อกลับมาจะได้สถานะตามผังด้านบน
+
+`DISCONTINUED` ไม่ใช่ค่าใน `status` แต่เป็นแถวที่ `active_flag = 'N'` หน้า admin แสดงเป็นสถานะให้อ่านง่าย
+
+**สถานะของกลุ่ม** (หน้า `/admin/types`): `MERGED` = รวมเข้ากลุ่มตามกฎแล้ว · `ON_SITE` = มีรายการขึ้นเว็บ · `HIDDEN` = ไม่มี
+
+## 10. หน้าเว็บ ↔ API ↔ ตาราง
+
+| หน้า | API | service | ตารางหลัก |
+|---|---|---|---|
+| `/` | `/api/categories`, `/api/product-types` | `KeywordService`, `ProductQueryService` | view `public_product`, `search_keyword`, `shop_category` |
+| `/types/{code}` | `/api/product-types/{code}` | `ProductQueryService` | view `public_product` |
+| `/admin` | `/api/admin/feed/**`, `/api/admin/products`, `/api/admin/imports` | `FeedJobs`, `AdminProductService`, `ImportService` | `feed_file`, `feed_sync_run`, `marketplace_product`, `import_batch` |
+| `/admin/products` | `/api/admin/products/**` | `AdminProductService` | `marketplace_product`, `product_type` |
+| `/admin/types` | `/api/admin/product-types/**` | `AdminProductService` | `product_type`, `marketplace_product` |
+| `/admin/rule-groups` | `/api/admin/rule-groups/**` | `RuleGroupReviewService` | `product_type`, `marketplace_product` |
+| `/admin/import` | `/api/admin/imports/**`, `/api/admin/keywords` | `ImportService`, `KeywordService` | `import_batch`, `product_type`, `marketplace_product`, `search_keyword` |
+| `/admin/images` | `/api/admin/product-images/**` | `ProductImageService` | `product_image` + โฟลเดอร์รูป |
+| `/admin/image-export` | `/api/admin/missing-images` | `ProductImageService` | `marketplace_product`, `product_image` |
