@@ -97,6 +97,15 @@ describe("useFileDrop", () => {
     expect(onFiles).toHaveBeenCalledOnce();
   });
 
+  // A picture taken off the page during its own drag never tells the window that the drag has ended
+  test.each(["pointerMove", "pointerDown"] as const)("a %s shows that a drag of the page's own is over", (pointer) => {
+    render(<Page />);
+    fireEvent.dragStart(picture());
+    fireEvent[pointer](document.body);
+    expect(fireEvent.drop(document.body, { dataTransfer: dragOf(csv) })).toBe(false);
+    expect(onFiles).toHaveBeenCalledExactlyOnceWith([csv]);
+  });
+
   test("stops listening when the page is left", () => {
     render(<Page />).unmount();
     act(() => {

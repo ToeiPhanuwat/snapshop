@@ -32,7 +32,10 @@ export function useFileDrop({ busy, onFiles }: { busy: boolean; onFiles: (files:
     // A picture dragged from the page itself carries a file too
     let fromThisPage = false;
     window.addEventListener("dragstart", () => (fromThisPage = true), { signal });
-    window.addEventListener("dragend", () => (fromThisPage = false), { signal });
+    // dragend is lost with an element that leaves the page during its drag; the pointer is silent until a drag is over
+    for (const ending of ["dragend", "pointermove", "pointerdown"]) {
+      window.addEventListener(ending, () => (fromThisPage = false), { signal });
+    }
     window.addEventListener(
       "dragover",
       (event) => {
