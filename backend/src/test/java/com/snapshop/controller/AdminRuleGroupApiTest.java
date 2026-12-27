@@ -225,6 +225,38 @@ class AdminRuleGroupApiTest {
 	}
 
 	@Test
+	void tellsOfNameGroupsMergedBeforeThatHoldNoneOfItsItemsAnyMore() throws Exception {
+		confirm("Calmmea B5 Aqua Gel", "Aqua Gel x6").andExpect(status().isNoContent());
+		upload(catalog().ruleItem(17, "150", "E014", "Aqua Gel 80 g", "R003", "Calmmea B5 Aqua Gel"));
+		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
+				.andExpect(jsonPath("$[0].pendingCount").value(1))
+				.andExpect(jsonPath("$[0].alreadyMerged").isEmpty());
+
+		takeOffSale(12);
+		takeOffSale(13);
+
+		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
+				.andExpect(jsonPath("$[0].nameGroups[*].code",
+						contains(code("Aqua Gel 10 g"), code("Aqua Gel 50 g"), code("Aqua Gel 80 g"))))
+				.andExpect(jsonPath("$[0].alreadyMerged[*].code", contains(code("Aqua Gel x6"))))
+				.andExpect(jsonPath("$[0].alreadyMerged[0].name").value("Aqua Gel x6"))
+				.andExpect(jsonPath("$[0].alreadyMerged[0].visibleCount").value(1))
+				.andExpect(jsonPath("$[0].alreadyMerged[0].minPrice").value(520))
+				.andExpect(jsonPath("$[0].alreadyMerged[0].maxPrice").value(520))
+				.andExpect(jsonPath("$[1].name").value("Other"))
+				.andExpect(jsonPath("$[1].alreadyMerged").isEmpty());
+
+		jdbc.sql("UPDATE marketplace_product SET status = 'OUT_OF_STOCK' WHERE item_id = 14").update();
+		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
+				.andExpect(jsonPath("$[0].alreadyMerged[0].visibleCount").value(0))
+				.andExpect(jsonPath("$[0].alreadyMerged[0].minPrice").doesNotExist());
+
+		takeOffSale(14);
+		mvc.perform(get("/api/admin/rule-groups").with(ADMIN))
+				.andExpect(jsonPath("$[0].alreadyMerged").isEmpty());
+	}
+
+	@Test
 	void waitingItemMovedToASimilarGroupIsConfirmedThere() throws Exception {
 		upload(catalog()
 				.ruleItem(41, "60", "E041", "Night Mask 25 g", "R011", "Night Mask")
@@ -305,6 +337,11 @@ class AdminRuleGroupApiTest {
 	private ResultActions move(long itemId, String group) throws Exception {
 		return mvc.perform(post("/api/admin/products/{itemId}/move", itemId).with(ADMIN)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"productTypeCode\":\"" + code(group) + "\"}"));
+	}
+
+	private void takeOffSale(long itemId) throws Exception {
+		mvc.perform(post("/api/admin/products/{itemId}/deactivate", itemId).with(ADMIN))
+				.andExpect(status().is2xxSuccessful());
 	}
 
 	private String code(String typeName) {

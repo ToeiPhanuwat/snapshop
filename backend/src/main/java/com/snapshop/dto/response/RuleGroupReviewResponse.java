@@ -8,10 +8,11 @@ import java.util.List;
  * A rule group (กลุ่มตามกฎ) with items waiting for review, and the name groups (กลุ่มตามชื่อ) its items sit in.
  *
  * @param pendingCount  items of this rule group still in REVIEW
+ * @param alreadyMerged name groups merged into this rule group before that hold current items, but none of its own
  * @param similarGroups name groups outside this rule group that the user site shows and whose name is similar
  */
 public record RuleGroupReviewResponse(String code, String name, int pendingCount, List<NameGroup> nameGroups,
-		List<SimilarGroup> similarGroups) {
+		List<MergedGroup> alreadyMerged, List<SimilarGroup> similarGroups) {
 
 	/**
 	 * @param mergedIntoCode the rule group this name group was already merged into; null when not merged
@@ -28,6 +29,13 @@ public record RuleGroupReviewResponse(String code, String name, int pendingCount
 	 */
 	public record Item(long itemId, String displayName, String shopName, BigDecimal price, ProductStatus status,
 			boolean inRule, String imageUrl, String link) {
+	}
+
+	/**
+	 * @param visibleCount items the user site shows under the rule group's name; the prices are of these
+	 * @param minPrice     null when it shows none, like maxPrice
+	 */
+	public record MergedGroup(String code, String name, int visibleCount, BigDecimal minPrice, BigDecimal maxPrice) {
 	}
 
 	/**

@@ -1,12 +1,20 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import { ruleGroup } from "@/test/fixtures";
-import type { RuleGroupReview, RuleNameGroup } from "@/types/api";
-import { ruleGroupOutcome } from "./ruleGroupOutcome";
+import type { MergedGroup, RuleGroupReview, RuleNameGroup } from "@/types/api";
+import { mergesByDefault, ruleGroupOutcome } from "./ruleGroupOutcome";
 
 /** Name groups PT000011 (item 11 waits at 100, item 15 is on the site at 110) and PT000012 (item 13 waits, no price). */
 const two = () => ruleGroup();
 const single = (nameGroup: Partial<RuleNameGroup> = {}): RuleGroupReview => ruleGroup({ nameGroups: [{ ...two().nameGroups[0], ...nameGroup }] });
+const mergedBefore = (fields: Partial<MergedGroup> = {}): MergedGroup => ({
+  code: "PT000013",
+  name: "Aqua Gel 80 g",
+  visibleCount: 3,
+  minPrice: 90,
+  maxPrice: 105,
+  ...fields,
+});
 const outcome = (group: RuleGroupReview, ...keptApart: string[]) => ruleGroupOutcome(group, new Set(keptApart));
 
 describe("what the user site shows after confirming", () => {
@@ -30,6 +38,23 @@ describe("what the user site shows after confirming", () => {
       { code: "PT000009", name: "กลุ่ม PT000009", count: 2, min: 100, max: 110 },
       { code: "PT000003", name: "Calmmea B5 Aqua Gel", count: 0, min: null, max: null },
     ]);
+  });
+
+  test("a name group merged before that holds none of the rule group's items any more still shows under its name", () => {
+    const group = { ...two(), alreadyMerged: [mergedBefore(), mergedBefore({ code: "PT000014", visibleCount: 1, minPrice: 400, maxPrice: 400 })] };
+    const together = { code: "PT000003", name: "Calmmea B5 Aqua Gel" };
+    expect(outcome(group).site).toEqual([{ ...together, count: 6, min: 90, max: 400 }]);
+    expect(outcome(group, "PT000011", "PT000012").site).toEqual([
+      { code: "PT000011", name: "Aqua Gel 10 g", count: 2, min: 100, max: 110 },
+      { code: "PT000012", name: "Aqua Gel x6", count: 0, min: null, max: null },
+      { ...together, count: 4, min: 90, max: 400 },
+    ]);
+  });
+
+  test("a name group merged before without anything on the site adds nothing", () => {
+    const group = { ...two(), alreadyMerged: [mergedBefore({ visibleCount: 0, minPrice: null, maxPrice: null })] };
+    expect(outcome(group).site).toEqual(outcome(two()).site);
+    expect(outcome(group, "PT000011", "PT000012").site).toEqual(outcome(two(), "PT000011", "PT000012").site);
   });
 
   test("confirming passes only the rule group's own items; the others stay as they are", () => {
@@ -76,6 +101,19 @@ describe("asking again", () => {
     expect(outcome(group).asksAgain).toBe(false);
   });
 
+  test("counts a name group merged before that holds none of the rule group's items any more", () => {
+    const group = { ...single(), alreadyMerged: [mergedBefore()] };
+    expect(outcome(group).asksAgain).toBe(true);
+    expect(outcome(group, "PT000011").asksAgain).toBe(false);
+  });
+
+  test("names what is there already", () => {
+    const group = { ...two(), alreadyMerged: [mergedBefore()] };
+    group.nameGroups[0].mergedIntoCode = "PT000003";
+    expect(outcome(group).mergedBefore.map((g) => g.name)).toEqual(["Aqua Gel 10 g", "Aqua Gel 80 g"]);
+    expect(outcome(two()).mergedBefore).toEqual([]);
+  });
+
   test("is not needed when nothing joins now", () => {
     const group = two();
     group.nameGroups.forEach((g) => (g.mergedIntoCode = "PT000003"));
@@ -104,5 +142,27 @@ describe("the button says", () => {
     const group = two();
     group.nameGroups.forEach((g) => (g.mergedIntoCode = "PT000003"));
     expect(outcome(group).button).toBe("ยืนยันให้ขึ้นเว็บ");
+  });
+
+  test("only that it confirms when nothing waits and nothing is left to merge", () => {
+    const group = two();
+    group.nameGroups.forEach((g) => (g.mergedIntoCode = "PT000003"));
+    group.nameGroups.flatMap((g) => g.items).forEach((item) => (item.status = "OK"));
+    expect(outcome(group).button).toBe("ยืนยัน");
+  });
+});
+
+describe("before the admin chooses", () => {
+  const [waiting, onSite] = two().nameGroups[0].items;
+
+  test("several name groups all merge", () => {
+    expect(two().nameGroups.map((g) => mergesByDefault(two(), g))).toEqual([true, true]);
+  });
+
+  test("the only one takes the rule group's name, unless shoppers already know it by its own", () => {
+    const merges = (group: RuleGroupReview) => mergesByDefault(group, group.nameGroups[0]);
+    expect(merges(single({ items: [waiting] }))).toBe(true);
+    expect(merges(single({ items: [waiting, { ...onSite, status: "OUT_OF_STOCK" }] }))).toBe(true);
+    expect(merges(single({ items: [waiting, onSite] }))).toBe(false);
   });
 });

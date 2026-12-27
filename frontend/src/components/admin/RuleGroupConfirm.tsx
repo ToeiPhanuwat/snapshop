@@ -93,7 +93,7 @@ function SiteGroupLine({ group: { name, count: items, min, max } }: { group: Sit
 function MergeDialog({
   ref,
   group,
-  outcome: { joining },
+  outcome: { joining, mergedBefore },
 }: {
   ref: React.RefObject<HTMLDialogElement | null>;
   group: RuleGroupReview;
@@ -116,6 +116,11 @@ function MergeDialog({
             <span className={`text-xs ${mutedText}`}>
               {g.code} · {count(g.items.length)}
             </span>
+          </li>
+        ))}
+        {mergedBefore.map((g) => (
+          <li key={g.code}>
+            {g.name} <span className={`text-xs ${mutedText}`}>{g.code} · รวมไว้แล้ว</span>
           </li>
         ))}
       </ul>

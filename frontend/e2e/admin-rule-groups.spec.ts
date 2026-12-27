@@ -136,7 +136,7 @@ test("a waiting item moves to the similar group on the site, and keeps that grou
   await expect(card).toContainText("รอ REVIEW 1 รายการ");
   await expect(page.getByText("สินค้า 900000000018: ย้ายไป")).toBeVisible();
 
-  await card.getByRole("radio", { name: new RegExp(`^${PEEL_BIG}`) }).check();
+  await expect(card.getByRole("radio", { name: new RegExp(`^${PEEL_BIG}`) })).toBeChecked();
   await card.getByRole("button", { name: "ยืนยันให้ขึ้นเว็บ" }).click();
   await expect(page.getByText("ไม่มีกลุ่มที่รอ REVIEW หรือยุบรวมได้")).toBeVisible();
 

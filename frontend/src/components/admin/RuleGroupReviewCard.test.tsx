@@ -24,7 +24,17 @@ const sale = vi.mocked(saleAction);
 /** One name group: item 11 waits, item 15 is on the site. */
 const single = (fields: Partial<RuleGroupReview> = {}) =>
   ruleGroup({ pendingCount: 1, nameGroups: [ruleGroup().nameGroups[0]], ...fields });
+/** One name group that shoppers do not see yet. */
+const unseen = () => {
+  const [nameGroup] = ruleGroup().nameGroups;
+  return single({ nameGroups: [{ ...nameGroup, items: [nameGroup.items[0]] }] });
+};
 const show = (group: RuleGroupReview) => render(<RuleGroupReviewCard group={group} />, { wrapper: AdminNoticeProvider });
+
+const unseenWithMergedBefore = () => ({
+  ...unseen(),
+  alreadyMerged: [{ code: "PT000013", name: "Aqua Gel 80 g", visibleCount: 3, minPrice: 90, maxPrice: 105 }],
+});
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const checkbox = (code: string) => screen.getByRole("checkbox", { name: `รวม ${code}` });
@@ -169,6 +179,20 @@ describe("a rule group over several name groups", () => {
     ]);
   });
 
+  test("asks also when one joins groups merged before, and names those", async () => {
+    show(unseenWithMergedBefore());
+    expect(outcome()).toHaveTextContent("Calmmea B5 Aqua Gel 4 รายการ ฿90.00 – ฿105.00");
+    await userEvent.click(button("ยืนยันให้ขึ้นเว็บ"));
+    expect(confirm).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", { name: "รวม 1 กลุ่มเข้า Calmmea B5 Aqua Gel?" });
+    expect(within(dialog).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Aqua Gel 10 g PT000011 · 1 รายการ",
+      "Aqua Gel 80 g PT000013 · รวมไว้แล้ว",
+    ]);
+    await userEvent.click(button("รวมเลย"));
+    expect(confirm.mock.calls[0][1].getAll("merge")).toEqual(["PT000011"]);
+  });
+
   test("merging one or none does not ask", async () => {
     show(ruleGroup());
     await userEvent.click(checkbox("PT000011"));
@@ -186,7 +210,7 @@ describe("a rule group over one name group", () => {
   const byName = () => screen.getByRole("radio", { name: /^Aqua Gel 10 g/ });
 
   test("asks which name the site shows instead of what to merge", async () => {
-    show(single());
+    show(unseen());
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(byRule()).toBeChecked();
     expect(byRule()).toHaveAccessibleName("Calmmea B5 Aqua Gel กลุ่มตามกฎ PT000003");
@@ -198,13 +222,32 @@ describe("a rule group over one name group", () => {
 
     await userEvent.click(byName());
     expect(byName()).toBeChecked();
-    expect(outcome()).toHaveTextContent("Aqua Gel 10 g 2 รายการ");
+    expect(outcome()).toHaveTextContent("Aqua Gel 10 g 1 รายการ");
     await userEvent.click(button("ยืนยันให้ขึ้นเว็บ"));
     expect(confirm.mock.calls[1][1].getAll("merge")).toEqual([]);
 
     await done();
     await userEvent.click(byRule());
     expect(byRule()).toBeChecked();
+  });
+
+  test("keeps the name shoppers know unless the admin chooses the other, also after a move", async () => {
+    const { rerender } = show(unseen());
+    await userEvent.click(byName());
+    const moved = single();
+    moved.nameGroups[0] = { ...moved.nameGroups[0], code: "PT000021", name: "Aqua Gel 30 g" };
+    rerender(<RuleGroupReviewCard group={moved} />);
+
+    expect(screen.getByRole("radio", { name: /^Aqua Gel 30 g/ })).toBeChecked();
+    await userEvent.click(button("ยืนยันให้ขึ้นเว็บ"));
+    expect(confirm.mock.calls[0][1].getAll("merge")).toEqual([]);
+    await done();
+
+    await userEvent.click(byRule());
+    expect(byRule()).toBeChecked();
+    await userEvent.click(button("ยืนยันให้ขึ้นเว็บ"));
+    expect(confirm.mock.calls[1][1].getAll("merge")).toEqual(["PT000021"]);
+    await done();
   });
 
   test("has no name to choose once it was merged", () => {

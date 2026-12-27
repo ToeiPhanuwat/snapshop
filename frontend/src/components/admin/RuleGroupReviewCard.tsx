@@ -4,7 +4,7 @@ import { useState } from "react";
 import { confirmRuleGroupAction, moveAction, saleAction } from "@/app/admin/actions";
 import { RULE_GROUP_STATUS_LABEL } from "@/lib/format";
 import { ruleGroupStatus } from "@/lib/ruleGroupFilters";
-import { ruleGroupOutcome } from "@/lib/ruleGroupOutcome";
+import { mergesByDefault, ruleGroupOutcome } from "@/lib/ruleGroupOutcome";
 import type { RuleGroupReview } from "@/types/api";
 import { itemSubject, useAnnouncedAction } from "./AdminNotice";
 import { mutedText, panel, pill, RULE_GROUP_STATUS_LOOK, TONE } from "./productLook";
@@ -19,7 +19,8 @@ import { SimilarGroups } from "./SimilarGroups";
  * of the rule group, and merges the chosen name groups into it whole.
  */
 export function RuleGroupReviewCard({ group }: { group: RuleGroupReview }) {
-  const [keptApart, setKeptApart] = useState<ReadonlySet<string>>(new Set());
+  /** What the admin chose, by name group: whether it merges. */
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [confirmForm, confirming] = useAnnouncedAction(confirmRuleGroupAction, () => group.name);
   const [moveForm, moving] = useAnnouncedAction(moveAction, itemSubject);
   const [saleForm, settingSale] = useAnnouncedAction(saleAction, itemSubject);
@@ -29,12 +30,8 @@ export function RuleGroupReviewCard({ group }: { group: RuleGroupReview }) {
   const { nameGroups, pendingCount } = group;
   const status = ruleGroupStatus(group);
   const onlyGroup = nameGroups.length === 1 ? nameGroups[0] : null;
-  const setMerged = (code: string, merged: boolean) => {
-    const next = new Set(keptApart);
-    if (merged) next.delete(code);
-    else next.add(code);
-    setKeptApart(next);
-  };
+  const setMerged = (code: string, merged: boolean) => setChosen(new Map(chosen).set(code, merged));
+  const keptApart = new Set(nameGroups.filter((g) => !(chosen.get(g.code) ?? mergesByDefault(group, g))).map((g) => g.code));
 
   return (
     <article className={`space-y-4 p-4 ${panel}`}>

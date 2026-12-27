@@ -1,4 +1,4 @@
-import type { RuleGroupItem, RuleGroupReview, RuleNameGroup } from "@/types/api";
+import type { MergedGroup, RuleGroupItem, RuleGroupReview, RuleNameGroup } from "@/types/api";
 
 /** A group of the user site as confirming leaves it; no items = the site does not show it. */
 export interface SiteGroup {
@@ -12,6 +12,8 @@ export interface SiteGroup {
 export interface RuleGroupOutcome {
   /** The name groups that join the rule group now. */
   joining: RuleNameGroup[];
+  /** The name groups that are in the rule group already. */
+  mergedBefore: { code: string; name: string }[];
   site: SiteGroup[];
   /** Items that pass review but stay off the site until the feed gives a price. */
   waitingForPrice: number;
@@ -22,12 +24,29 @@ export interface RuleGroupOutcome {
 
 /** Whether confirming the rule group passes this item. */
 export const waits = (item: RuleGroupItem) => item.inRule && item.status === "REVIEW";
-const showsAfter = (item: RuleGroupItem) => item.status === "OK" || (waits(item) && item.price !== null);
+const onSite = (item: RuleGroupItem) => item.status === "OK";
+const showsAfter = (item: RuleGroupItem) => onSite(item) || (waits(item) && item.price !== null);
 
-function siteGroup(code: string, name: string, items: RuleGroupItem[]): SiteGroup {
-  const prices = items.filter(showsAfter).flatMap((item) => item.price ?? []);
+/**
+ * Whether a name group joins the rule group unless the admin decides otherwise. The only one does not when shoppers
+ * already see it: what the admin decides there is its name, and changing that cannot be undone.
+ */
+export function mergesByDefault({ nameGroups }: RuleGroupReview, nameGroup: RuleNameGroup): boolean {
+  return nameGroups.length > 1 || !nameGroup.items.some(onSite);
+}
+
+/** @param shown groups the site shows under this one that hold none of the items */
+function siteGroup(code: string, name: string, items: RuleGroupItem[], shown: MergedGroup[]): SiteGroup {
+  const own = items.filter(showsAfter).flatMap((item) => item.price ?? []);
+  const prices = [...own, ...shown.flatMap((g) => [g.minPrice, g.maxPrice])].filter((price) => price !== null);
   const known = prices.length > 0;
-  return { code, name, count: prices.length, min: known ? Math.min(...prices) : null, max: known ? Math.max(...prices) : null };
+  return {
+    code,
+    name,
+    count: own.length + shown.reduce((sum, g) => sum + g.visibleCount, 0),
+    min: known ? Math.min(...prices) : null,
+    max: known ? Math.max(...prices) : null,
+  };
 }
 
 /**
@@ -36,29 +55,34 @@ function siteGroup(code: string, name: string, items: RuleGroupItem[]): SiteGrou
  * @param keptApart codes of the name groups the admin does not want to merge
  */
 export function ruleGroupOutcome(group: RuleGroupReview, keptApart: ReadonlySet<string>): RuleGroupOutcome {
-  const { nameGroups } = group;
+  const { nameGroups, alreadyMerged } = group;
   const joining = nameGroups.filter((g) => g.mergedIntoCode === null && !keptApart.has(g.code));
   const shownAs = (g: RuleNameGroup) => g.mergedIntoCode ?? (keptApart.has(g.code) ? g.code : group.code);
-  const together = nameGroups.filter((g) => shownAs(g) === group.code);
-  const site = [...new Set(nameGroups.map(shownAs))].map((code) => {
+  const mergedBefore = [...nameGroups.filter((g) => g.mergedIntoCode === group.code), ...alreadyMerged];
+  const shownBefore = alreadyMerged.filter((g) => g.visibleCount > 0);
+  const siteCodes = new Set([...nameGroups.map(shownAs), ...shownBefore.map(() => group.code)]);
+  const site = [...siteCodes].map((code) => {
     const name = [group, ...nameGroups].find((g) => g.code === code)?.name ?? `กลุ่ม ${code}`;
-    return siteGroup(code, name, nameGroups.filter((g) => shownAs(g) === code).flatMap((g) => g.items));
+    const items = nameGroups.filter((g) => shownAs(g) === code).flatMap((g) => g.items);
+    return siteGroup(code, name, items, code === group.code ? shownBefore : []);
   });
   const passing = nameGroups.flatMap((g) => g.items).filter(waits);
   return {
     joining,
+    mergedBefore,
     site,
     waitingForPrice: passing.filter((item) => item.price === null).length,
-    asksAgain: joining.length > 0 && together.length > 1,
-    button: buttonLabel(nameGroups, joining.length, passing.some(showsAfter)),
+    asksAgain: joining.length > 0 && joining.length + mergedBefore.length > 1,
+    button: buttonLabel(nameGroups, joining.length, passing),
   };
 }
 
 /** Speaks of merging only when there is a choice of what to merge. */
-function buttonLabel(nameGroups: RuleNameGroup[], joining: number, reachesSite: boolean): string {
+function buttonLabel(nameGroups: RuleNameGroup[], joining: number, passing: RuleGroupItem[]): string {
   const choosesMerges = nameGroups.length > 1 && nameGroups.some((g) => g.mergedIntoCode === null);
-  if (!choosesMerges) {
-    return reachesSite ? "ยืนยันให้ขึ้นเว็บ" : "ยืนยัน (รอราคา)";
+  if (choosesMerges) {
+    return joining > 0 ? `รวม ${joining} กลุ่ม` : "ยืนยัน ไม่รวมกลุ่ม";
   }
-  return joining > 0 ? `รวม ${joining} กลุ่ม` : "ยืนยัน ไม่รวมกลุ่ม";
+  if (passing.length === 0) return "ยืนยัน";
+  return passing.some(showsAfter) ? "ยืนยันให้ขึ้นเว็บ" : "ยืนยัน (รอราคา)";
 }

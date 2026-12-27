@@ -187,7 +187,18 @@ export interface RuleGroupReview {
   /** Items of the rule group waiting for review; 0 when its name groups can only be merged. */
   pendingCount: number;
   nameGroups: RuleNameGroup[];
+  /** Name groups merged into it before that hold current items, but none of its own. */
+  alreadyMerged: MergedGroup[];
   similarGroups: SimilarGroup[];
+}
+
+/** The count and prices are of the items the user site shows; it may show none. */
+export interface MergedGroup {
+  code: string;
+  name: string;
+  visibleCount: number;
+  minPrice: number | null;
+  maxPrice: number | null;
 }
 
 /** A name group outside the rule group that the user site shows and whose name is similar. */

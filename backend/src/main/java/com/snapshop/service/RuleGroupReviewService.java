@@ -2,6 +2,7 @@ package com.snapshop.service;
 
 import com.snapshop.dto.response.RuleGroupReviewResponse;
 import com.snapshop.dto.response.RuleGroupReviewResponse.Item;
+import com.snapshop.dto.response.RuleGroupReviewResponse.MergedGroup;
 import com.snapshop.dto.response.RuleGroupReviewResponse.NameGroup;
 import com.snapshop.dto.response.RuleGroupReviewResponse.SimilarGroup;
 import com.snapshop.enums.ActiveFlag;
@@ -96,7 +97,21 @@ public class RuleGroupReviewService {
 						catalog.itemsOf(t).stream().map(p -> item(p, rule, catalog.imageUrl(p))).toList()))
 				.toList();
 		return new RuleGroupReviewResponse(rule.getCode(), rule.getTypeName(), pending, nameGroups,
-				similarGroups(rule, nameTypeIds, catalog));
+				alreadyMerged(rule, nameTypeIds, catalog), similarGroups(rule, nameTypeIds, catalog));
+	}
+
+	private static List<MergedGroup> alreadyMerged(ProductType rule, Set<Long> nameTypeIds, Catalog catalog) {
+		return catalog.nameGroups().stream()
+				.filter(t -> rule.getId().equals(t.getMergedIntoTypeId()) && !nameTypeIds.contains(t.getId()))
+				.filter(t -> !catalog.itemsOf(t).isEmpty())
+				.map(t -> mergedGroup(t, catalog.cheapestFirst(t)))
+				.toList();
+	}
+
+	private static MergedGroup mergedGroup(ProductType group, List<MarketplaceProduct> visible) {
+		return visible.isEmpty() ? new MergedGroup(group.getCode(), group.getTypeName(), 0, null, null)
+				: new MergedGroup(group.getCode(), group.getTypeName(), visible.size(), visible.getFirst().getPrice(),
+						visible.getLast().getPrice());
 	}
 
 	/** Similar to the rule group's own name or to the name of one of its name groups. */
@@ -113,9 +128,7 @@ public class RuleGroupReviewService {
 
 	/** Empty when the user site shows none of the group's items. */
 	private static Optional<SimilarGroup> similarGroup(ProductType group, Catalog catalog) {
-		List<MarketplaceProduct> visible = catalog.itemsOf(group).stream()
-				.filter(p -> p.getStatus() == ProductStatus.OK)
-				.sorted(Comparator.comparing(MarketplaceProduct::getPrice)).toList();
+		List<MarketplaceProduct> visible = catalog.cheapestFirst(group);
 		if (visible.isEmpty()) {
 			return Optional.empty();
 		}
@@ -153,6 +166,12 @@ public class RuleGroupReviewService {
 
 		List<MarketplaceProduct> itemsOf(ProductType group) {
 			return itemsByGroup.getOrDefault(group.getId(), List.of());
+		}
+
+		/** The group's items that the user site shows. */
+		List<MarketplaceProduct> cheapestFirst(ProductType group) {
+			return itemsOf(group).stream().filter(p -> p.getStatus() == ProductStatus.OK)
+					.sorted(Comparator.comparing(MarketplaceProduct::getPrice)).toList();
 		}
 
 		List<MarketplaceProduct> membersOf(ProductType rule) {
