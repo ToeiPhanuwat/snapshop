@@ -40,14 +40,29 @@ public final class SimilarNames {
 		return most > 0 && weight(shared) >= ENOUGH * most;
 	}
 
+	/** How much of the two names is the same words, 0 to 1; here shades and sizes count, to tell the similar ones apart. */
+	public static double closeness(String a, String b) {
+		Set<String> wordsOfA = allWords(a);
+		Set<String> shared = new HashSet<>(wordsOfA);
+		Set<String> either = allWords(b);
+		shared.retainAll(either);
+		either.addAll(wordsOfA);
+		return either.isEmpty() ? 0 : (double) shared.size() / either.size();
+	}
+
 	private double weight(Set<String> words) {
 		return words.stream().mapToDouble(w -> Math.log((nameCount + 1.0) / (namesWithWord.getOrDefault(w, 0L) + 1.0))).sum();
 	}
 
 	private static Set<String> words(String name) {
-		return Arrays.stream(TypeNames.normalize(name).split(" "))
-				.filter(word -> !word.isEmpty() && !NUMBER_OR_SIZE.matcher(word).matches())
-				.collect(Collectors.toSet());
+		Set<String> words = allWords(name);
+		words.removeIf(word -> NUMBER_OR_SIZE.matcher(word).matches());
+		return words;
+	}
+
+	private static Set<String> allWords(String name) {
+		return Arrays.stream(TypeNames.normalize(name).split(" ")).filter(word -> !word.isEmpty())
+				.collect(Collectors.toCollection(HashSet::new));
 	}
 
 }

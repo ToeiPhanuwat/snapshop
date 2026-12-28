@@ -2,7 +2,9 @@ package com.snapshop.service.importing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class SimilarNamesTest {
@@ -70,6 +72,28 @@ class SimilarNamesTest {
 		SimilarNames few = new SimilarNames(List.of("Brand Gel 10 g", "Brand Mask"));
 		assertThat(few.similar("Brand Gel 30 g", "Brand Gel 10 g")).isTrue();
 		assertThat(few.similar("Brand Gel 30 g", "Brand Mask")).isFalse();
+	}
+
+	@Test
+	void theClosestNameSharesMostWordsShadeAndSizeIncluded() {
+		String item = "DR.PONG แอคเน่เอซ คุชชั่น NO.02 15กรัม DR.PONG ACNE ACE CUSHION NO.02 15G.";
+		assertThat(closestFirst(item, "DR.PONG ACNE ACE CUSHION NO.01 15G.", "Dr.PONG ACNE ACE LONGWEAR CUSHION",
+				"DR.PONG ACNE ACE CUSHION NO.02 15G.")).containsExactly("DR.PONG ACNE ACE CUSHION NO.02 15G.",
+						"DR.PONG ACNE ACE CUSHION NO.01 15G.", "Dr.PONG ACNE ACE LONGWEAR CUSHION");
+	}
+
+	@Test
+	void wordsThatOnlyOneNameHasMakeItLessClose() {
+		assertThat(closestFirst("Brand Gel", "Brand Gel Plus Ceramide", "Brand Gel")).containsExactly("Brand Gel",
+				"Brand Gel Plus Ceramide");
+		assertThat(SimilarNames.closeness("Brand Gel", "BRAND gel!")).isEqualTo(1);
+		assertThat(SimilarNames.closeness("Brand Gel", "Other Mask")).isZero();
+		assertThat(SimilarNames.closeness("", "")).isZero();
+	}
+
+	private static List<String> closestFirst(String name, String... others) {
+		return Stream.of(others).sorted(Comparator.comparingDouble((String o) -> SimilarNames.closeness(name, o)).reversed())
+				.toList();
 	}
 
 	private List<String> similarTo(String name) {

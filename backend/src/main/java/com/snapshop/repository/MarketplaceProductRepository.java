@@ -35,6 +35,12 @@ public interface MarketplaceProductRepository extends JpaRepository<MarketplaceP
 
 	List<MarketplaceProduct> findByItemIdInAndActiveFlag(Collection<Long> itemIds, ActiveFlag activeFlag);
 
+	List<MarketplaceProduct> findByActiveFlagAndStatusAndRuleTypeIdIsNull(ActiveFlag activeFlag, ProductStatus status);
+
+	long countByActiveFlagAndStatusAndRuleTypeIdIsNull(ActiveFlag activeFlag, ProductStatus status);
+
+	long countByActiveFlagAndStatusAndRuleTypeIdIsNotNull(ActiveFlag activeFlag, ProductStatus status);
+
 	/** Rule groups that still have current items in the given status. */
 	@Query("""
 			select distinct p.ruleTypeId from MarketplaceProduct p
