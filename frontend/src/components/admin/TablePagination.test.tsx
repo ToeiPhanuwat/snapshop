@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, test, vi } from "vitest";
 import { NO_PRODUCT_FILTERS, productsHref } from "@/lib/productFilters";
 import { PageSizeLinks, TablePagination } from "./TablePagination";
 
@@ -54,4 +55,29 @@ test("PageSizeLinks offers the sizes, marks the current one and starts at the fi
     ["100", "/admin/products?status=OK&size=100"],
   ]);
   expect(links.filter((l) => l.getAttribute("aria-current") === "true").map((l) => l.textContent)).toEqual(["50"]);
+});
+
+describe("for a list without an address of its own", () => {
+  const filters = { group: "all", page: 1, size: 25 };
+
+  test("TablePagination has buttons that hand over the chosen page", async () => {
+    const onChange = vi.fn();
+    render(<TablePagination filters={filters} onChange={onChange} total={75} unit="รูป" />);
+    expect(screen.getByText("กำลังแสดง 26 - 50 จากทั้งหมด 75 รูป")).toBeInTheDocument();
+    expect(within(nav()).queryAllByRole("link")).toEqual([]);
+    expect(within(nav()).getByRole("button", { name: "2" })).toHaveAttribute("aria-current", "page");
+
+    await userEvent.click(within(nav()).getByRole("button", { name: "หน้าถัดไป" }));
+    expect(onChange).toHaveBeenLastCalledWith({ ...filters, page: 2 });
+    await userEvent.click(within(nav()).getByRole("button", { name: "1" }));
+    expect(onChange).toHaveBeenLastCalledWith({ ...filters, page: 0 });
+  });
+
+  test("PageSizeLinks has buttons that hand over the chosen size and the first page", async () => {
+    const onChange = vi.fn();
+    render(<PageSizeLinks filters={filters} onChange={onChange} />);
+    expect(screen.getByRole("button", { name: "25" })).toHaveAttribute("aria-current", "true");
+    await userEvent.click(screen.getByRole("button", { name: "100" }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ ...filters, page: 0, size: 100 });
+  });
 });

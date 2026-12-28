@@ -11,3 +11,9 @@ export function pageIndex(value: string | string[] | undefined): number {
 export function pageParam(index: number): string | undefined {
   return index > 0 ? String(index + 1) : undefined;
 }
+
+/** The rows of one page of a list kept in the browser; the last page when the list has become shorter than that. */
+export function pageOf<T>(rows: T[], { page, size }: { page: number; size: number }): { page: number; rows: T[] } {
+  const shown = Math.min(page, Math.max(0, Math.ceil(rows.length / size) - 1));
+  return { page: shown, rows: rows.slice(shown * size, (shown + 1) * size) };
+}
