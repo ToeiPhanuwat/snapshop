@@ -132,7 +132,7 @@ public class ImportPlanner {
 		private void addCurrent(ImportRow row, TypeRef type, TypeRef ruleType, ProductStatus status,
 				ActiveVersion active) {
 			if (row.price() == null || samePrice(active.price(), row.price())) {
-				seenAgain.add(new SeenAgain(active.productId(), status, row.affiliateUrl()));
+				seenAgain.add(new SeenAgain(row, status, active.productId()));
 				if (row.price() == null) {
 					feedItemIds.add(row.itemId());
 				}

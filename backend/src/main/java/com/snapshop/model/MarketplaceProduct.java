@@ -21,7 +21,8 @@ import org.hibernate.type.SqlTypes;
 
 /**
  * One price version of an item. Fields describing the listing are fixed once the version is created, except those
- * the feed fills in later: price (when the file only had an abbreviated one), shop type, image and the extras.
+ * the feed fills in later (price when the file only had an abbreviated one, shop type, image and the extras) and
+ * those every import renews: affiliate link, sales and commission.
  */
 @Entity
 @Table(name = "marketplace_product")
@@ -62,13 +63,13 @@ public class MarketplaceProduct {
 	@Column(name = "price")
 	private BigDecimal price;
 
-	@Column(name = "sold_text", updatable = false)
+	@Column(name = "sold_text")
 	private String soldText;
 
-	@Column(name = "commission_rate", updatable = false)
+	@Column(name = "commission_rate")
 	private BigDecimal commissionRate;
 
-	@Column(name = "commission_amount", updatable = false)
+	@Column(name = "commission_amount")
 	private BigDecimal commissionAmount;
 
 	@Column(name = "product_url", nullable = false, updatable = false)
@@ -255,14 +256,22 @@ public class MarketplaceProduct {
 		return next;
 	}
 
-	/** Found again at the same price. The newest link is the one to use; without one the stored link stays. */
-	public void markSeen(ProductStatus newStatus, String newAffiliateUrl, long batchId, Instant now) {
+	/**
+	 * Found again without a new price. The newest link, sales and commission replace the stored ones; each one the file
+	 * does not give stays as it was. Name and shop never follow the file.
+	 */
+	public void markSeen(Listing latest, ProductStatus newStatus, long batchId, Instant now) {
 		this.status = newStatus;
-		if (newAffiliateUrl != null) {
-			this.affiliateUrl = newAffiliateUrl;
-		}
+		this.affiliateUrl = latestOr(affiliateUrl, latest.affiliateUrl());
+		this.soldText = latestOr(soldText, latest.soldText());
+		this.commissionRate = latestOr(commissionRate, latest.commissionRate());
+		this.commissionAmount = latestOr(commissionAmount, latest.commissionAmount());
 		this.lastSeenBatchId = batchId;
 		this.lastSeenAt = now;
+	}
+
+	private static <T> T latestOr(T stored, T latest) {
+		return latest == null ? stored : latest;
 	}
 
 	public void markNotInLatest() {
