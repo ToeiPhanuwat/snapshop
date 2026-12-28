@@ -62,3 +62,19 @@ test("a folder chosen again would replace the pictures it brought before", async
   await expect(page.getByText("จะแทนรูปเดิม")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "นำเข้า 2 รูป" })).toBeEnabled();
 });
+
+test("a folder with more pictures than fit on a page is shown page by page", async ({ page }, testInfo) => {
+  const folder = testInfo.outputPath("many");
+  mkdirSync(folder);
+  for (let i = 0; i < 60; i++) {
+    writeFileSync(path.join(folder, `${900000001000 + i}.png`), PNG);
+  }
+  await openPage(page);
+  await dropFiles(page, page.getByRole("heading", { name: "นำเข้ารูปสินค้า" }), [folder]);
+  await expect(page.getByText("กำลังแสดง 1 - 50 จากทั้งหมด 60 รูป")).toBeVisible();
+
+  await page.getByRole("button", { name: "หน้าถัดไป" }).click();
+  await expect(page.getByText("กำลังแสดง 51 - 60 จากทั้งหมด 60 รูป")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "รายการรูป" })).toBeInViewport();
+  await expect(page.getByAltText("รูปใหม่ many/900000001059.png")).toHaveJSProperty("naturalWidth", 1);
+});

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { imageTarget } from "@/test/fixtures";
-import { answerFor, idToAsk, isWaiting, queueOf, rivalsOf, type PictureState, type QueuedPicture } from "./imageQueue";
+import { answerFor, idToAsk, isWaiting, queueOf, rivalsOf, rivalsTogether, type PictureState, type QueuedPicture } from "./imageQueue";
 
 let nextId = 0;
 const queued = (idText: string, state: PictureState, fileName = `${idText}.jpg`): QueuedPicture => ({
@@ -93,5 +93,14 @@ describe("isWaiting", () => {
   test("is true for what an import would send: the ready ones and those that failed", () => {
     const rows = queueOf([found(1), failed(2), done(3), queued("4", { name: "unknown" }), queued("5", { name: "checking" })]);
     expect(rows.map(isWaiting)).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe("rivalsTogether", () => {
+  test("puts the pictures of one item next to each other, before the ones that have no rival", () => {
+    const unknown = queued("999", { name: "unknown" });
+    const pictures = [unknown, found(111), found(222), found(333), failed(111), found(222), found(111)];
+    const rows = queueOf(pictures).filter((row) => row.group === "fix");
+    expect(rivalsTogether(rows).map((row) => row.picture)).toEqual([1, 4, 6, 2, 5, 0].map((i) => pictures[i]));
   });
 });

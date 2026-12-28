@@ -18,6 +18,7 @@ export interface ImportResult {
 /** Imports the list and says how far it is. It stays in view under a long list. */
 export function ImageImportBar({
   rows,
+  severalPages,
   progress,
   result,
   disabled,
@@ -26,6 +27,8 @@ export function ImageImportBar({
   onClearDone,
 }: {
   rows: QueueRow[];
+  /** The list does not fit on one page, so that some of what an import sends is out of sight. */
+  severalPages: boolean;
   progress: ImportProgress | null;
   result: ImportResult | null;
   disabled: boolean;
@@ -52,7 +55,7 @@ export function ImageImportBar({
             </p>
           )}
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           {progress ? (
             <button
               type="button"
@@ -83,7 +86,7 @@ export function ImageImportBar({
                   กำลังนำเข้า…
                 </>
               ) : (
-                importLabel(ready, failed, result)
+                `${importLabel(ready, failed, result)}${waiting && severalPages ? " (ทุกหน้า)" : ""}`
               )}
             </button>
           ) : null}
