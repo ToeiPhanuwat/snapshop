@@ -118,7 +118,7 @@ export function adminProduct(fields: Partial<AdminProduct> = {}): AdminProduct {
 export function adminProductDetail(fields: Partial<AdminProductDetail> = {}): AdminProductDetail {
   return {
     product: adminProduct(),
-    sales: { soldText: "10พัน+", commissionRate: 7.5, commissionAmount: 29.93, fileImportedAt: "2026-12-19T14:55:00Z" },
+    sales: { soldText: "10พัน+", commissionRate: 7.5, commissionAmount: 29.93 },
     shop: { shopId: 77, productUrl: "https://shopee.co.th/product/77/1001", affiliateUrl: "https://s.shopee.co.th/a1" },
     groups: {
       keywordName: "Dr. PONG",

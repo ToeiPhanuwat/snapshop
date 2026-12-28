@@ -56,8 +56,7 @@ class AdminProductDetailApiTest {
 				.andExpect(jsonPath("$.product.onUserSite").value(true))
 				.andExpect(jsonPath("$.product.imageUrl").value("https://cf/one"))
 				.andExpect(content().json("""
-						{"sales": {"soldText": "1.2พัน", "commissionRate": 7.5, "commissionAmount": 7.5,
-						 "fileImportedAt": "2026-12-01T03:00:00Z"}}"""))
+						{"sales": {"soldText": "1.2พัน", "commissionRate": 7.5, "commissionAmount": 7.5}}"""))
 				.andExpect(content().json("""
 						{"shop": {"shopId": 77, "productUrl": "https://shopee.co.th/product/77/1",
 						 "affiliateUrl": "https://s.shopee.co.th/a1"}}"""))
@@ -95,14 +94,14 @@ class AdminProductDetailApiTest {
 	}
 
 	@Test
-	void anImportAtTheSamePriceIsTheLatestButTheSalesStayThoseOfTheFileThatBroughtThePrice() throws Exception {
+	void theSalesAreThoseOfTheLatestImportAlsoWhenItFoundTheSamePrice() throws Exception {
 		importFile(1, serum("100", "10", "5%", "฿5.00"));
 		importFile(2, serum("100", "99", "9%", "฿9.00"));
 
 		detail(1)
-				.andExpect(jsonPath("$.sales.soldText").value("10"))
-				.andExpect(jsonPath("$.sales.commissionRate").value(5.0))
-				.andExpect(jsonPath("$.sales.fileImportedAt").value("2026-12-01T03:00:00Z"))
+				.andExpect(content().json("""
+						{"sales": {"soldText": "99", "commissionRate": 9.0, "commissionAmount": 9.0}}"""))
+				.andExpect(jsonPath("$.sales.fileImportedAt").doesNotExist())
 				.andExpect(content().json("""
 						{"imports": {"latest": {"importedAt": "2026-12-02T03:00:00Z", "fileName": "day2.csv"}}}"""))
 				.andExpect(content().json("""
@@ -119,7 +118,6 @@ class AdminProductDetailApiTest {
 		detail(1)
 				.andExpect(jsonPath("$.product.price").value(120.0))
 				.andExpect(jsonPath("$.sales.soldText").value("30"))
-				.andExpect(jsonPath("$.sales.fileImportedAt").value("2026-12-03T03:00:00Z"))
 				.andExpect(jsonPath("$.imports.latest.fileName").value("day3.csv"))
 				.andExpect(jsonPath("$.imports.first.fileName").value("day1.csv"))
 				.andExpect(jsonPath("$.priceHistory.length()").value(2))

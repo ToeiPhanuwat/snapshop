@@ -190,7 +190,6 @@ class AdminFeedControllerTest {
 		mvc.perform(get("/api/admin/products/{itemId}", 1).with(ADMIN)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.product.price").value(69.0))
 				.andExpect(jsonPath("$.priceHistory[*].price", contains(79.0)))
-				.andExpect(jsonPath("$.sales.fileImportedAt").value(first))
 				.andExpect(jsonPath("$.imports.first.importedAt").value(first))
 				.andExpect(jsonPath("$.imports.latest.importedAt").value(latest))
 				.andExpect(jsonPath("$.feed.need").value(nullValue()))

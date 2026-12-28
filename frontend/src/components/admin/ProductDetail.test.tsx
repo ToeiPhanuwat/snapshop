@@ -80,7 +80,7 @@ describe("the decisions", () => {
 });
 
 describe("price and sales", () => {
-  test("shows the price, what was sold and the commission, with the file they are from", () => {
+  test("shows the price, what was sold and the commission, with the latest file, which they are from", () => {
     show();
     expect(fact("ราคาและยอดขาย", "ราคา")).toHaveTextContent("฿399.00");
     expect(fact("ราคาและยอดขาย", "ยอดขาย")).toHaveTextContent("10พัน+");
@@ -92,7 +92,7 @@ describe("price and sales", () => {
   test("says what is not known", () => {
     show({
       product: adminProduct({ price: null }),
-      sales: { soldText: null, commissionRate: null, commissionAmount: null, fileImportedAt: "2026-12-19T14:55:00Z" },
+      sales: { soldText: null, commissionRate: null, commissionAmount: null },
     });
     expect(fact("ราคาและยอดขาย", "ราคา")).toHaveTextContent("ไม่ทราบราคา");
     for (const label of ["ยอดขาย", "อัตราค่าคอมมิชชัน", "ค่าคอมมิชชัน"]) {

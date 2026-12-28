@@ -14,7 +14,7 @@ export function ProductDetail({ detail }: { detail: AdminProductDetail }) {
     <>
       <ProductDetailHeader product={product} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Sales price={product.price} sales={sales} />
+        <Sales price={product.price} sales={sales} importedAt={imports.latest.importedAt} />
         <Card title="ร้านค้า">
           <Facts>
             <Fact label="ชื่อร้าน">{product.shopName}</Fact>
@@ -57,7 +57,7 @@ export function ProductDetail({ detail }: { detail: AdminProductDetail }) {
   );
 }
 
-function Sales({ price, sales }: { price: number | null; sales: AdminProductDetail["sales"] }) {
+function Sales({ price, sales, importedAt }: { price: number | null; sales: AdminProductDetail["sales"]; importedAt: string }) {
   return (
     <Card title="ราคาและยอดขาย">
       <Facts>
@@ -68,7 +68,7 @@ function Sales({ price, sales }: { price: number | null; sales: AdminProductDeta
         <Fact label="อัตราค่าคอมมิชชัน">{sales.commissionRate === null ? UNKNOWN : `${count(sales.commissionRate)}%`}</Fact>
         <Fact label="ค่าคอมมิชชัน">{priceOrUnknown(sales.commissionAmount)}</Fact>
       </Facts>
-      <Note>ยอดขายและค่าคอมมิชชันตามไฟล์วันที่ {formatDateTime(sales.fileImportedAt)}</Note>
+      <Note>ยอดขายและค่าคอมมิชชันตามไฟล์วันที่ {formatDateTime(importedAt)}</Note>
     </Card>
   );
 }

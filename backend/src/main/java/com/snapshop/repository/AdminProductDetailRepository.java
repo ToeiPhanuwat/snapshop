@@ -19,12 +19,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AdminProductDetailRepository {
 
-	/**
-	 * {@code sales_file} is the import the sold count and commission are from: that of the newest version an import
-	 * made. A version the feed made copies them, and carries the import its predecessor was last seen in.
-	 */
 	private static final String DETAIL = """
-			SELECT p.sold_text, p.commission_rate, p.commission_amount, sales_file.imported_at AS sales_imported_at,
+			SELECT p.sold_text, p.commission_rate, p.commission_amount,
 			       p.shop_id, p.product_url, p.affiliate_url,
 			       k.display_name AS keyword_name,
 			       n.product_type_code AS name_group_code, n.type_name AS name_group_name,
@@ -44,11 +40,6 @@ public class AdminProductDetailRepository {
 			JOIN import_batch latest ON latest.batch_id = p.last_seen_batch_id
 			JOIN import_batch first ON first.batch_id = (
 			    SELECT min(v.import_batch_id) FROM marketplace_product v WHERE v.item_id = p.item_id)
-			JOIN import_batch sales_file ON sales_file.batch_id = (
-			    SELECT max(v.import_batch_id) FROM marketplace_product v
-			    WHERE v.item_id = p.item_id AND v.product_id <= p.product_id AND NOT EXISTS (
-			        SELECT 1 FROM marketplace_product before WHERE before.item_id = v.item_id
-			        AND before.product_id < v.product_id AND before.last_seen_batch_id = v.import_batch_id))
 			WHERE p.product_id = :productId""";
 
 	private final JdbcClient jdbc;
@@ -65,7 +56,7 @@ public class AdminProductDetailRepository {
 	private static AdminProductDetailRow detail(ResultSet rs, int i) throws SQLException {
 		return new AdminProductDetailRow(
 				new Sales(rs.getString("sold_text"), rs.getBigDecimal("commission_rate"),
-						rs.getBigDecimal("commission_amount"), instant(rs, "sales_imported_at")),
+						rs.getBigDecimal("commission_amount")),
 				new Shop(rs.getLong("shop_id"), rs.getString("product_url"), rs.getString("affiliate_url")),
 				new Groups(rs.getString("keyword_name"), group(rs, "name"), group(rs, "rule"), group(rs, "shown")),
 				feed(rs),

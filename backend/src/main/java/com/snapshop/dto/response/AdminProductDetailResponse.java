@@ -23,13 +23,8 @@ public record AdminProductDetailResponse(
 		Instant priceUntil,
 		List<PriceHistoryResponse> priceHistory) {
 
-	/**
-	 * What only an import file says; an import that finds the item at the same price leaves it as it is.
-	 *
-	 * @param fileImportedAt when the file these values are from was imported
-	 */
-	public record Sales(String soldText, BigDecimal commissionRate, BigDecimal commissionAmount,
-			Instant fileImportedAt) {
+	/** What only an import file says. Every import that finds the item renews it, so it is as of the latest one. */
+	public record Sales(String soldText, BigDecimal commissionRate, BigDecimal commissionAmount) {
 	}
 
 	/** @param affiliateUrl null when the import files had none */

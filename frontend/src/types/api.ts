@@ -112,14 +112,12 @@ export interface AdminProduct {
 /** Everything stored about one item. For the admin only: the user site never shows the commission. */
 export interface AdminProductDetail {
   product: AdminProduct;
-  /** What only an import file says; an import that finds the item at the same price leaves it as it is. */
+  /** What only an import file says. Every import that finds the item renews it, so it is as of `imports.latest`. */
   sales: {
     soldText: string | null;
     /** In percent. */
     commissionRate: number | null;
     commissionAmount: number | null;
-    /** When the file these are from was imported. */
-    fileImportedAt: string;
   };
   shop: { shopId: number; productUrl: string; affiliateUrl: string | null };
   groups: {
