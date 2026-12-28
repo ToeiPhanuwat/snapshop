@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import { ADMIN_MENU, currentLabel } from "@/lib/adminMenu";
+import { ADMIN_MENU, menuItemOf } from "@/lib/adminMenu";
 
 const SIDEBAR_ID = "admin-sidebar";
 
@@ -20,7 +20,7 @@ const menuButton = `${barButton} -ml-2 text-slate-300 light:text-slate-600`;
  * @param counts how much waits on a page, by its address; shown after its menu entry
  */
 export function AdminShell({ counts = {}, children }: { counts?: Record<string, React.ReactNode>; children: React.ReactNode }) {
-  const pathname = usePathname();
+  const current = menuItemOf(usePathname());
   const [folded, setFolded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = () => setDrawerOpen(false);
@@ -64,7 +64,7 @@ export function AdminShell({ counts = {}, children }: { counts?: Record<string, 
                   key={item.href}
                   {...item}
                   count={counts[item.href]}
-                  active={item.href === pathname}
+                  active={item === current}
                   onChoose={closeDrawer}
                 />
               ))}
@@ -100,7 +100,7 @@ export function AdminShell({ counts = {}, children }: { counts?: Record<string, 
             >
               <Menu className="size-5" aria-hidden="true" />
             </button>
-            <p className="truncate text-lg font-semibold text-white light:text-slate-800">{currentLabel(pathname)}</p>
+            <p className="truncate text-lg font-semibold text-white light:text-slate-800">{current?.label}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <ThemeToggle className={`${barButton} text-amber-400 light:text-slate-500`} />

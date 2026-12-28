@@ -27,6 +27,14 @@ describe("AdminShell", () => {
     expect(link("ภาพรวม")).not.toHaveAttribute("aria-current");
   });
 
+  test("on the page of one item the menu entry of its list stays marked", () => {
+    nav.pathname = "/admin/products/1001";
+    render(<AdminShell>x</AdminShell>);
+    expect(within(screen.getByRole("banner")).getByText("สินค้า")).toBeInTheDocument();
+    expect(link("สินค้า")).toHaveAttribute("aria-current", "page");
+    expect(link("ภาพรวม")).not.toHaveAttribute("aria-current");
+  });
+
   test("shows after a menu entry how much waits on its page", () => {
     render(<AdminShell counts={{ "/admin/rule-groups": <span>12</span> }}>x</AdminShell>);
     expect(within(menu()).getByRole("link", { name: /^REVIEW กลุ่มตามกฎ\s*12$/ })).toHaveAttribute("href", "/admin/rule-groups");
