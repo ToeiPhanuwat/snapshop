@@ -56,6 +56,15 @@ describe("what there is to do", () => {
     expect(feedTask({ feed: feedState({ ...refused, file }) }).state).toBe("TODO");
   });
 
+  test("neither a stored file nor a refused load is work when no item waits", () => {
+    expect(feedTask({ feed: feedState({ file }) }).state).toBe("DONE");
+    expect(feedTask({ feed: feedState({ retryAt: "2026-12-28T09:30:00Z" }) }).state).toBe("DONE");
+  });
+
+  test("a new file is there to check the waiting items with", () => {
+    expect(feedTask({ feed: feedState({ file, waitingCount: 63, checkableCount: 58 }) })).toMatchObject({ state: "TODO", count: 63 });
+  });
+
   test("rule groups that only can be merged count when none waits", () => {
     expect(ruleTask({ review: { ...review, ruleGroups: 2, ruleGroupItems: 9, mergeableRuleGroups: 4 } })).toMatchObject({
       title: "REVIEW กลุ่มตามกฎ",
@@ -66,6 +75,8 @@ describe("what there is to do", () => {
       title: "ยุบรวมกลุ่มตามกฎ",
       state: "TODO",
       count: 4,
+      unit: "กลุ่ม",
+      detail: "ไม่มีสินค้ารอ แต่กระจายอยู่หลายกลุ่มตามชื่อ",
       href: "/admin/rule-groups?status=MERGEABLE",
     });
   });
