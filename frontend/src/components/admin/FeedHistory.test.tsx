@@ -39,6 +39,7 @@ describe("FeedHistory", () => {
   test("shows the loads with their size; one that brought no file has none", () => {
     const items = [feedLoad({ fileId: 2, outcome: "RATE_LIMITED", sizeBytes: null, message: "ให้รอ" }), feedLoad()];
     render(<FeedHistory filters={{ ...first, kind: "loads" }} totals={{ checks: 0, loads: 2 }} loads={{ items, page: 0, size: 25, total: 2 }} />);
+    expect(screen.getAllByRole("columnheader").map((heading) => heading.textContent)).toEqual(["เริ่มโหลด", "สถานะ", "ขนาด", "ใช้เวลา", "หมายเหตุ"]);
     expect(row(1).getAllByRole("cell")[2]).toHaveTextContent("—");
     expect(row(2).getAllByRole("cell")[2]).toHaveTextContent("3.9 GB");
     expect(row(2).getByText("9 นาที")).toBeInTheDocument();
@@ -58,10 +59,12 @@ describe("FeedHistory", () => {
     const { rerender } = render(<FeedHistory filters={{ ...first, kind: "checks" }} totals={{ checks: 25, loads: 0 }} checks={{ items: [feedRun()], page: 0, size: 25, total: 25 }} />);
     expect(screen.queryByRole("navigation", { name: "เปลี่ยนหน้า" })).toBeNull();
     expect(screen.queryByText("แสดงต่อหน้า:")).toBeNull();
+    expect(screen.queryByText("ยังไม่เคยเช็คข้อมูลจาก feed")).toBeNull();
     rerender(<FeedHistory filters={{ ...first, kind: "loads" }} totals={{ checks: 25, loads: 0 }} loads={{ items: [], page: 0, size: 25, total: 0 }} />);
     expect(screen.getByText("ยังไม่เคยโหลดไฟล์ feed")).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
     rerender(<FeedHistory filters={{ ...first, kind: "checks" }} totals={{ checks: 0, loads: 0 }} checks={{ items: [], page: 0, size: 25, total: 0 }} />);
     expect(screen.getByText("ยังไม่เคยเช็คข้อมูลจาก feed")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 });
