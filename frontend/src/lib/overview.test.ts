@@ -26,6 +26,10 @@ describe("what there is to do", () => {
     ]);
   });
 
+  test("says why new items wait for a check of their group", () => {
+    expect(itemTask({ review: { ...review, items: 3 } }).detail).toBe("ไฟล์จัดไว้กับสินค้าจากหลายกลุ่ม รอยืนยันกลุ่มก่อนขึ้นเว็บ");
+  });
+
   test("says how many of the items that wait for the feed are off the site for want of a price", () => {
     const feed = feedState({ waitingCount: 63, checkableCount: 63 });
     expect(feedTask({ feed, products: statusCounts({ PRICE_PENDING: 12 }) }).detail).toBe(

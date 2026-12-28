@@ -37,7 +37,7 @@ export function tasksOf({ feed, review, products, missingImages }: OverviewData)
       kind: "ITEM_REVIEW",
       title: "REVIEW กลุ่มสินค้า",
       unit: "รายการ",
-      detail: "ระบบเลือกกลุ่มให้แล้วแต่ยังไม่แน่ใจ รอยืนยันก่อนขึ้นเว็บ",
+      detail: "ไฟล์จัดไว้กับสินค้าจากหลายกลุ่ม รอยืนยันกลุ่มก่อนขึ้นเว็บ",
       href: "/admin/item-review",
     }),
     ruleTask(review),

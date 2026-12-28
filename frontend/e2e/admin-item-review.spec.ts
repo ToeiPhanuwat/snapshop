@@ -54,6 +54,12 @@ test("new items put together with items of two groups wait, and the menu says ho
   await menuEntry(page, /^REVIEW กลุ่มสินค้า\s*รอตรวจ 2$/).click();
   await expect(page).toHaveURL("/admin/item-review");
   await expect(page.getByRole("article")).toHaveCount(2);
+
+  await expect(page.getByText(/^ไฟล์นำเข้าจัดสินค้าใหม่เหล่านี้รวมกับสินค้าเดิมที่อยู่คนละกลุ่ม/)).toBeVisible();
+  const example = page.getByText(/^ในระบบ คุชชั่น NO\.01 กับ NO\.02 อยู่คนละกลุ่ม/);
+  await expect(example).toBeHidden();
+  await page.getByText("ดูตัวอย่าง").click();
+  await expect(example).toBeVisible();
 });
 
 test("the admin confirms one group and corrects the other, and shoppers see both items", async ({ page }) => {
