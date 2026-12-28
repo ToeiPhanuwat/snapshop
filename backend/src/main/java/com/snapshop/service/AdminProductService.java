@@ -2,6 +2,7 @@ package com.snapshop.service;
 
 import com.snapshop.dto.request.AdminProductSearchRequest;
 import com.snapshop.dto.request.TypeSearchRequest;
+import com.snapshop.dto.response.AdminProductDetailResponse;
 import com.snapshop.dto.response.AdminProductResponse;
 import com.snapshop.dto.response.AdminProductTypeResponse;
 import com.snapshop.dto.response.PageResponse;
@@ -14,6 +15,8 @@ import com.snapshop.exception.BusinessRuleException;
 import com.snapshop.exception.NotFoundException;
 import com.snapshop.model.MarketplaceProduct;
 import com.snapshop.model.ProductType;
+import com.snapshop.repository.AdminProductDetailRepository;
+import com.snapshop.repository.AdminProductDetailRow;
 import com.snapshop.repository.AdminProductRow;
 import com.snapshop.repository.ImportBatchRepository;
 import com.snapshop.repository.ImportLockRepository;
@@ -37,14 +40,17 @@ public class AdminProductService {
 	private final MarketplaceProductRepository products;
 	private final ProductTypeRepository types;
 	private final ProductQueryRepository queries;
+	private final AdminProductDetailRepository details;
 	private final ImportLockRepository importLock;
 	private final ImportBatchRepository batches;
 
 	public AdminProductService(MarketplaceProductRepository products, ProductTypeRepository types,
-			ProductQueryRepository queries, ImportLockRepository importLock, ImportBatchRepository batches) {
+			ProductQueryRepository queries, AdminProductDetailRepository details, ImportLockRepository importLock,
+			ImportBatchRepository batches) {
 		this.products = products;
 		this.types = types;
 		this.queries = queries;
+		this.details = details;
 		this.importLock = importLock;
 		this.batches = batches;
 	}
@@ -52,6 +58,16 @@ public class AdminProductService {
 	@Transactional(readOnly = true)
 	public PageResponse<AdminProductResponse> products(AdminProductSearchRequest request) {
 		return queries.findAdminProducts(request).map(AdminProductService::response);
+	}
+
+	/** One item with everything stored about it, on sale or discontinued. */
+	@Transactional(readOnly = true)
+	public AdminProductDetailResponse product(long itemId) {
+		AdminProductRow listed = queries.findAdminProduct(itemId)
+				.orElseThrow(() -> new NotFoundException("ไม่พบสินค้า " + itemId));
+		AdminProductDetailRow d = details.find(listed.productId());
+		return new AdminProductDetailResponse(response(listed), d.sales(), d.shop(), d.groups(), d.feed(), d.imports(),
+				d.priceSince(), d.priceUntil(), queries.findPriceHistory(itemId));
 	}
 
 	@Transactional(readOnly = true)

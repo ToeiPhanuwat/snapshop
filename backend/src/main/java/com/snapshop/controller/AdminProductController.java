@@ -3,6 +3,7 @@ package com.snapshop.controller;
 import com.snapshop.dto.request.AdminProductSearchRequest;
 import com.snapshop.dto.request.MoveProductRequest;
 import com.snapshop.dto.request.TypeSearchRequest;
+import com.snapshop.dto.response.AdminProductDetailResponse;
 import com.snapshop.dto.response.AdminProductResponse;
 import com.snapshop.dto.response.AdminProductTypeResponse;
 import com.snapshop.dto.response.PageResponse;
@@ -34,6 +35,11 @@ public class AdminProductController {
 	@GetMapping("/products")
 	public PageResponse<AdminProductResponse> products(@Valid @ModelAttribute AdminProductSearchRequest request) {
 		return service.products(request);
+	}
+
+	@GetMapping("/products/{itemId}")
+	public AdminProductDetailResponse product(@PathVariable long itemId) {
+		return service.product(itemId);
 	}
 
 	@GetMapping("/products/status-counts")

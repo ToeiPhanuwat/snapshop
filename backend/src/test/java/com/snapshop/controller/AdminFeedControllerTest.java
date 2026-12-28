@@ -176,6 +176,44 @@ class AdminFeedControllerTest {
 	}
 
 	@Test
+	void aPriceFromTheFeedDoesNotPassForAnImportOnTheDetailPage() throws Exception {
+		importFile(csv().item(1, "1.0พัน", "E001", "Serum"));
+		loadFeed(line(1, "79"));
+		checkAndWait();
+		importFile(csv().item(1, "1.1พัน", "E001", "Serum"));
+		deleteFile();
+		loadFeed(line(1, "69"));
+		checkAndWait();
+		String first = importedAt(1);
+		String latest = importedAt(2);
+
+		mvc.perform(get("/api/admin/products/{itemId}", 1).with(ADMIN)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.product.price").value(69.0))
+				.andExpect(jsonPath("$.priceHistory[*].price", contains(79.0)))
+				.andExpect(jsonPath("$.sales.fileImportedAt").value(first))
+				.andExpect(jsonPath("$.imports.first.importedAt").value(first))
+				.andExpect(jsonPath("$.imports.latest.importedAt").value(latest))
+				.andExpect(jsonPath("$.feed.need").value(nullValue()))
+				.andExpect(jsonPath("$.feed.missedInFileOf").value(nullValue()))
+				.andExpect(jsonPath("$.feed.syncedAt").isNotEmpty());
+	}
+
+	@Test
+	void theDetailPageSaysWhatAnItemWaitsForAndWhichFileDidNotHaveIt() throws Exception {
+		importFile(csv().item(1, "1.0พัน", "E001", "Serum"));
+		mvc.perform(get("/api/admin/products/{itemId}", 1).with(ADMIN))
+				.andExpect(jsonPath("$.feed.need").value("PRICE"))
+				.andExpect(jsonPath("$.feed.missedInFileOf").value(nullValue()))
+				.andExpect(jsonPath("$.feed.syncedAt").value(nullValue()));
+		loadFeed(line(2, "79"));
+		checkAndWait();
+
+		mvc.perform(get("/api/admin/products/{itemId}", 1).with(ADMIN))
+				.andExpect(jsonPath("$.feed.need").value("PRICE"))
+				.andExpect(jsonPath("$.feed.missedInFileOf").value(utc("SELECT finished_at FROM feed_file")));
+	}
+
+	@Test
 	void anItemFoundWithoutASalePriceKeepsWaitingForOne() throws Exception {
 		importFile(csv().item(1, "1.0พัน", "E001", "Serum"));
 		loadFeed(line(1, ""));
@@ -465,6 +503,15 @@ class AdminFeedControllerTest {
 		try (Stream<Path> files = Files.list(dir)) {
 			return files.toList();
 		}
+	}
+
+	private String importedAt(long batchId) {
+		return utc("SELECT imported_at FROM import_batch WHERE batch_id = " + batchId);
+	}
+
+	/** One time as the API writes it. */
+	private String utc(String sql) {
+		return jdbc.sql(sql).query((rs, n) -> rs.getTimestamp(1).toInstant()).single().toString();
 	}
 
 	private List<String> needs() {
