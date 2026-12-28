@@ -1,365 +1,330 @@
 "use client";
 
+import { Ban, ChevronDown, CircleAlert, ImageUp, RefreshCw, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { lookupImageTargetsAction, uploadImageAction } from "@/app/admin/actions";
-import { ProductImage } from "@/components/product/ProductImage";
-import { formatBytes, IMAGE_TYPES, imageFileProblem, itemIdTextOf, parseItemId } from "@/lib/imageFile";
+import { itemIdTextOf, parseItemId } from "@/lib/imageFile";
+import { answerFor, idToAsk, isWaiting, queueOf, rivalsOf, targetOf, type PictureState, type QueuedPicture } from "@/lib/imageQueue";
+import { chosenFolderFiles, droppedParts, filesIn, sortPicked, type PickedFile } from "@/lib/pictureFolder";
 import { useFileDrop } from "@/lib/useFileDrop";
-import type { ProductImageTarget } from "@/types/api";
+import { EmptyList } from "./AdminTable";
+import { DropOverlay } from "./DropOverlay";
+import { ImageDropZone } from "./ImageDropZone";
+import { ImageGroupCards, inGroup, type ShownGroup } from "./ImageGroupCards";
+import { ImageImportBar, type ImportProgress, type ImportResult } from "./ImageImportBar";
+import { ImageIntakeNotice, type Intake } from "./ImageIntakeNotice";
+import { ImageQueueRow, QUEUE_GRID } from "./ImageQueueRow";
+import { mutedText, outlineButton, panel, TONE } from "./productLook";
 
-type Status = "checking" | "matched" | "unmatched" | "uploading" | "success" | "error";
+/** What the page is busy with, one thing at a time; it takes no picture and no change meanwhile. */
+type PageTask = { name: "reading"; folders: string[] } | ({ name: "importing" } & ImportProgress);
 
-interface QueueItem {
-  key: string;
-  file: File;
-  previewUrl: string;
-  itemIdText: string;
-  target: ProductImageTarget | null;
-  status: Status;
-  message?: string;
-}
+const smallButton = `inline-flex h-8 items-center gap-1.5 px-2.5 text-xs ${outlineButton}`;
 
-type Notice = { tone: "ok" | "error"; lines: string[] } | null;
+let nextId = 0;
 
-const LOCKED: Status[] = ["uploading", "success"];
-const LOOKUP_FAILED = "ตรวจรหัสสินค้าไม่สำเร็จ — กด Enter ในช่องรหัสเพื่อตรวจอีกครั้ง";
-
-let nextKey = 0;
-
-/**
- * Picks picture files, reads each file name as an item id, shows which item each picture would go to, and uploads
- * the matched ones one by one. A second upload for an item replaces its picture.
- */
-export function ImageUploader() {
-  const [items, setItems] = useState<QueueItem[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [notice, setNotice] = useState<Notice>(null);
-  const itemsRef = useRef(items);
-  const dragging = useFileDrop({ busy: uploading, onFiles: addFiles }) > 0 && !uploading;
-
-  // the previews are freed when the page is left; rows removed earlier free their own
-  useEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
-  useEffect(() => () => itemsRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl)), []);
-
-  /** Looks the items' ids up and marks each matched or not; a later edit of the same row wins over this answer. */
-  async function resolve(rows: QueueItem[]) {
-    const ids = rows.map((row) => parseItemId(row.itemIdText)).filter((id): id is number => id !== null);
-    let targets: ProductImageTarget[] = [];
-    let failed = false;
-    try {
-      targets = await lookupImageTargetsAction(ids);
-    } catch {
-      failed = true;
-    }
-    const asked = new Map(rows.map((row) => [row.key, row.itemIdText]));
-    setItems((current) =>
-      current.map((item) => {
-        if (asked.get(item.key) !== item.itemIdText || item.status !== "checking") {
-          return item;
-        }
-        if (failed) {
-          return { ...item, status: "unmatched", message: LOOKUP_FAILED };
-        }
-        const target = targets.find((t) => t.itemId === parseItemId(item.itemIdText)) ?? null;
-        return { ...item, target, status: target ? "matched" : "unmatched" };
-      }),
-    );
-  }
-
-  function addFiles(files: File[]) {
-    const problems: string[] = [];
-    const added: QueueItem[] = [];
-    for (const file of files) {
-      const problem = imageFileProblem(file);
-      if (problem) {
-        problems.push(problem);
-        continue;
-      }
-      added.push({
-        key: `img-${nextKey++}`,
-        file,
-        previewUrl: URL.createObjectURL(file),
-        itemIdText: itemIdTextOf(file.name),
-        target: null,
-        status: "checking",
-      });
-    }
-    if (problems.length) {
-      setNotice({ tone: "error", lines: problems });
-    } else if (added.length) {
-      setNotice({ tone: "ok", lines: [`เพิ่มรูปเข้ารายการแล้ว ${added.length} รูป`] });
-    }
-    if (added.length) {
-      setItems((current) => [...current, ...added]);
-      void resolve(added);
-    }
-  }
-
-  function editItemId(key: string, text: string) {
-    const row = items.find((item) => item.key === key);
-    // the same id is asked again only when its last look-up failed
-    if (!row || LOCKED.includes(row.status) || (row.itemIdText === text.trim() && row.message !== LOOKUP_FAILED)) {
-      return;
-    }
-    const edited: QueueItem = { ...row, itemIdText: text.trim(), target: null, status: "checking", message: undefined };
-    setItems((current) => current.map((item) => (item.key === key ? edited : item)));
-    void resolve([edited]);
-  }
-
-  function removeWhere(drop: (item: QueueItem) => boolean) {
-    items.filter(drop).forEach((item) => URL.revokeObjectURL(item.previewUrl));
-    setItems((current) => current.filter((item) => !drop(item)));
-  }
-
-  async function uploadAll() {
-    const queue = items.filter((item) => item.status === "matched" || item.status === "error");
-    if (queue.length === 0) {
-      return;
-    }
-    setUploading(true);
-    setNotice(null);
-    setProgress({ done: 0, total: queue.length });
-    let succeeded = 0;
-    for (const [index, row] of queue.entries()) {
-      update(row.key, { status: "uploading", message: undefined });
-      const body = new FormData();
-      body.set("itemId", String(row.target!.itemId));
-      body.set("file", row.file);
-      try {
-        const result = await uploadImageAction(body);
-        if (result.ok) {
-          succeeded++;
-          update(row.key, { status: "success", target: result.target });
-        } else {
-          update(row.key, { status: "error", message: result.message });
-        }
-      } catch {
-        update(row.key, { status: "error", message: "อัปโหลดไม่สำเร็จ ลองใหม่อีกครั้ง" });
-      }
-      setProgress({ done: index + 1, total: queue.length });
-    }
-    setUploading(false);
-    const failed = queue.length - succeeded;
-    setNotice(
-      failed
-        ? { tone: "error", lines: [`อัปเดตสำเร็จ ${succeeded} รูป, ไม่สำเร็จ ${failed} รูป (กดอัปโหลดอีกครั้งเพื่อลองใหม่)`] }
-        : { tone: "ok", lines: [`อัปเดตรูปสินค้าสำเร็จ ${succeeded} รูป`] },
-    );
-  }
-
-  function update(key: string, change: Partial<QueueItem>) {
-    setItems((current) => current.map((item) => (item.key === key ? { ...item, ...change } : item)));
-  }
-
-  const count = (status: Status) => items.filter((item) => item.status === status).length;
-  const ready = count("matched") + count("error");
-
-  return (
-    <div className="space-y-4">
-      <p className="rounded-xl bg-sky-50 p-3 text-sm text-zinc-700 ring-1 ring-sky-200">
-        ตั้ง<strong>ชื่อไฟล์ (ไม่รวมนามสกุล)</strong>เป็น<strong>รหัสสินค้า (item_id)</strong> เช่น{" "}
-        <code className="rounded bg-white px-1 font-mono text-xs">23456789012.jpg</code> จะเป็นรูปของรายการรหัส{" "}
-        <code className="rounded bg-white px-1 font-mono text-xs">23456789012</code> (แก้รหัสในตารางได้ก่อนอัปโหลด) —
-        อัปโหลดซ้ำจะแทนรูปเดิม; ถ้ารายการมีรูปจาก feed เว็บจะแสดงรูป feed ก่อน
-      </p>
-
-      <label
-        className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed bg-white p-8 text-center transition ${
-          dragging ? "border-orange-500 bg-orange-50" : "border-zinc-300 hover:border-orange-400"
-        } ${uploading ? "pointer-events-none opacity-60" : ""}`}
-      >
-        <svg viewBox="0 0 24 24" className="size-10 text-orange-600" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-          <path d="M12 16V4m0 0-4 4m4-4 4 4" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" strokeLinecap="round" />
-        </svg>
-        <span className="font-medium">
-          ลากไฟล์รูปมาวางที่นี่ หรือ <span className="text-orange-700 underline">คลิกเพื่อเลือกไฟล์</span>
-        </span>
-        <span className="text-xs text-zinc-500">เลือกได้หลายรูป · JPG, PNG, WEBP ไม่เกิน 5MB ต่อรูป</span>
-        <input
-          type="file"
-          multiple
-          accept={IMAGE_TYPES.join(",")}
-          disabled={uploading}
-          aria-label="เลือกไฟล์รูปสินค้า"
-          className="sr-only"
-          onChange={(event) => {
-            addFiles([...(event.target.files ?? [])]);
-            event.target.value = "";
-          }}
-        />
-      </label>
-
-      {notice ? (
-        <div role="status" className={`text-sm ${notice.tone === "ok" ? "text-emerald-700" : "text-rose-700"}`}>
-          {notice.lines.map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-        </div>
-      ) : null}
-
-      {items.length === 0 ? (
-        <p className="py-6 text-center text-sm text-zinc-500">ยังไม่มีรูปที่รออัปโหลด</p>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-3 ring-1 ring-zinc-200">
-            <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-              <Stat label="ทั้งหมด" value={items.length} />
-              <Stat label="พบรหัสสินค้า" value={count("matched")} className="text-emerald-700" />
-              <Stat label="ไม่พบรหัสสินค้า" value={count("unmatched")} className="text-rose-700" />
-              <Stat label="อัปเดตสำเร็จ" value={count("success")} className="text-sky-700" />
-            </dl>
-            <div className="flex flex-wrap gap-2">
-              {count("unmatched") > 0 && !uploading ? (
-                <button type="button" onClick={() => removeWhere((item) => item.status === "unmatched")} className="rounded-lg px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50">
-                  ลบรายการที่ไม่พบรหัส
-                </button>
-              ) : null}
-              <button type="button" disabled={uploading} onClick={() => removeWhere(() => true)} className="rounded-lg px-3 py-2 text-sm text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50 disabled:opacity-50">
-                ล้างทั้งหมด
-              </button>
-              <button
-                type="button"
-                disabled={uploading || ready === 0}
-                onClick={uploadAll}
-                className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50"
-              >
-                {uploading ? "กำลังอัปโหลด…" : `อัปโหลดรูปที่พบรหัส (${ready})`}
-              </button>
-            </div>
-          </div>
-
-          {progress ? (
-            <div className="space-y-1" aria-label="ความคืบหน้า">
-              <div className="flex justify-between text-xs text-zinc-600">
-                <span>{uploading ? `กำลังอัปโหลด ${progress.done + 1}/${progress.total}` : "เสร็จแล้ว"}</span>
-                <span>{Math.round((progress.done / progress.total) * 100)}%</span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-zinc-200">
-                <div className="h-2 rounded-full bg-orange-600 transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
-              </div>
-            </div>
-          ) : null}
-
-          <div className="overflow-x-auto rounded-xl bg-white ring-1 ring-zinc-200">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-zinc-50 text-xs text-zinc-500">
-                <tr>
-                  <th className="px-3 py-2">รูปใหม่</th>
-                  <th className="px-3 py-2">ไฟล์</th>
-                  <th className="px-3 py-2">รหัสสินค้า (แก้ได้)</th>
-                  <th className="px-3 py-2">สินค้าในระบบ (รูปที่เว็บแสดงตอนนี้)</th>
-                  <th className="px-3 py-2">สถานะ</th>
-                  <th className="px-3 py-2"><span className="sr-only">ลบ</span></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {items.map((item) => (
-                  <Row
-                    key={item.key}
-                    item={item}
-                    locked={uploading || LOCKED.includes(item.status)}
-                    onEdit={(text) => editItemId(item.key, text)}
-                    onRemove={() => removeWhere((other) => other.key === item.key)}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function Stat({ label, value, className = "" }: { label: string; value: number; className?: string }) {
-  return (
-    <div className="flex gap-1.5">
-      <dt className="text-zinc-500">{label}</dt>
-      <dd className={`font-semibold ${className}`}>{value}</dd>
-    </div>
-  );
-}
-
-function Row({ item, locked, onEdit, onRemove }: { item: QueueItem; locked: boolean; onEdit: (text: string) => void; onRemove: () => void }) {
-  const t = item.target;
-  const shown = t?.feedImageUrl ?? t?.uploadedImageUrl ?? null;
-  return (
-    <tr className={item.status === "unmatched" ? "bg-rose-50/50" : ""}>
-      <td className="px-3 py-2">
-        <div className="size-12 overflow-hidden rounded-lg ring-1 ring-zinc-200">
-          <ProductImage src={item.previewUrl} alt={item.file.name} />
-        </div>
-      </td>
-      <td className="px-3 py-2">
-        <p className="max-w-48 truncate font-medium" title={item.file.name}>{item.file.name}</p>
-        <p className="text-xs text-zinc-500">{formatBytes(item.file.size)}</p>
-      </td>
-      <td className="px-3 py-2">
-        <input
-          type="text"
-          inputMode="numeric"
-          defaultValue={item.itemIdText}
-          disabled={locked}
-          aria-label={`รหัสสินค้าของ ${item.file.name}`}
-          onBlur={(event) => onEdit(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-          }}
-          className={`w-40 rounded-lg px-2 py-1 font-mono ring-1 disabled:bg-zinc-100 ${t ? "ring-emerald-300" : "ring-rose-300"}`}
-        />
-      </td>
-      <td className="px-3 py-2">
-        {t ? (
-          <div className="flex items-center gap-3">
-            <div className="size-10 shrink-0 overflow-hidden rounded-lg ring-1 ring-zinc-200">
-              <ProductImage key={shown} src={shown} alt={t.displayName} />
-            </div>
-            <div className="min-w-0">
-              <p className="max-w-72 truncate font-medium" title={t.displayName}>{t.displayName}</p>
-              <p className="text-xs text-zinc-500">
-                {t.shopName} · {t.feedImageUrl ? "เว็บแสดงรูปจาก feed" : t.uploadedImageUrl ? "รูปที่อัปโหลด" : "ยังไม่มีรูป"}
-              </p>
-            </div>
-          </div>
-        ) : item.status === "checking" ? (
-          <span className="text-xs text-zinc-500">กำลังตรวจรหัส…</span>
-        ) : item.message === LOOKUP_FAILED ? (
-          <span className="text-xs text-rose-700">ยังไม่รู้ว่ามีรหัสนี้หรือไม่</span>
-        ) : (
-          <span className="text-xs text-rose-700">ไม่พบสินค้ารหัส &quot;{item.itemIdText || "-"}&quot; ในระบบ</span>
-        )}
-      </td>
-      <td className="px-3 py-2">
-        <StatusBadge status={item.status} message={item.message} />
-      </td>
-      <td className="px-3 py-2 text-right">
-        <button type="button" onClick={onRemove} disabled={locked} className="rounded px-2 py-1 text-zinc-400 hover:text-rose-700 disabled:opacity-30" aria-label={`ลบ ${item.file.name}`}>
-          ✕
-        </button>
-      </td>
-    </tr>
-  );
-}
-
-const BADGES: Record<Status, { text: string; className: string }> = {
-  checking: { text: "กำลังตรวจ…", className: "bg-zinc-100 text-zinc-600" },
-  matched: { text: "พบรหัสสินค้า", className: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" },
-  unmatched: { text: "ไม่พบรหัสสินค้า", className: "bg-rose-50 text-rose-700 ring-1 ring-rose-200" },
-  uploading: { text: "กำลังอัปโหลด…", className: "bg-sky-50 text-sky-700 ring-1 ring-sky-200" },
-  success: { text: "อัปเดตสำเร็จ", className: "bg-sky-600 text-white" },
-  error: { text: "ไม่สำเร็จ", className: "bg-rose-600 text-white" },
+const queued = (one: PickedFile): QueuedPicture => {
+  const idText = itemIdTextOf(one.file.name);
+  return {
+    ...one,
+    id: nextId++,
+    previewUrl: URL.createObjectURL(one.file),
+    // A name like IMG_2041 is no wrong id to correct but none at all
+    idText: parseItemId(idText) === null ? "" : idText,
+    state: { name: "checking" },
+  };
 };
 
-function StatusBadge({ status, message }: { status: Status; message?: string }) {
-  const badge = BADGES[status];
+/**
+ * Picks pictures or whole folders of them, reads each file name as an item id, shows which item each picture would
+ * go to, and imports the matched ones one by one. A second import for an item replaces its picture.
+ */
+export function ImageUploader() {
+  const [pictures, setPictures] = useState<QueuedPicture[]>([]);
+  const [task, setTask] = useState<PageTask | null>(null);
+  const [intake, setIntake] = useState<Intake | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [shownGroup, setShownGroup] = useState<ShownGroup>("all");
+  const stopped = useRef(false);
+  const picker = useRef<HTMLElement>(null);
+  const latest = useRef(pictures);
+  const busy = task !== null;
+  const dragged = useFileDrop({ busy, onDrop: receive });
+
+  useEffect(() => {
+    latest.current = pictures;
+  }, [pictures]);
+  // Next.js keeps the list of a page that is left and shows it again later: the previews are freed in between and
+  // made anew. Rows removed earlier free their own.
+  useEffect(() => {
+    const renewed = new Map(latest.current.map(({ id, file }) => [id, URL.createObjectURL(file)]));
+    if (renewed.size) {
+      setPictures((current) => current.map((picture) => ({ ...picture, previewUrl: renewed.get(picture.id) ?? picture.previewUrl })));
+    }
+    return () => latest.current.forEach((picture) => URL.revokeObjectURL(picture.previewUrl));
+  }, []);
+
+  const rows = queueOf(pictures);
+  const shown = inGroup(rows, shownGroup);
+  const unknown = pictures.filter((picture) => picture.state.name === "unknown");
+  const unanswered = pictures.filter((picture) => picture.state.name === "unanswered");
+
+  function receive(drag: DataTransfer) {
+    const { folders, files } = droppedParts(drag);
+    if (folders.length === 0) {
+      add(files, []);
+    } else {
+      void readFolders(folders, files);
+    }
+  }
+
+  async function readFolders(folders: FileSystemDirectoryEntry[], files: PickedFile[]) {
+    const names = folders.map((folder) => folder.name);
+    setTask({ name: "reading", folders: names });
+    setIntake(null);
+    const found = await Promise.all(folders.map(filesIn)).catch(() => null);
+    setTask(null);
+    if (found) {
+      add([...files, ...found.flat()], names);
+    } else {
+      report({ kind: "unreadable", folders: names });
+    }
+  }
+
+  function add(picked: PickedFile[], folders: string[]) {
+    if (picked.length === 0 && folders.length === 0) {
+      return;
+    }
+    const sorted = sortPicked(picked);
+    if ("tooMany" in sorted) {
+      report({ kind: "tooMany", folders, count: sorted.tooMany });
+      return;
+    }
+    const added = sorted.pictures.map(queued);
+    report({ kind: "taken", folders, added: added.length, refused: sorted.refused, skipped: sorted.skipped });
+    if (added.length) {
+      setResult(null);
+      setShownGroup("all");
+      setPictures((current) => [...current, ...added]);
+      void check(added);
+    }
+  }
+
+  /** Pictures may be dropped with the notice scrolled away. */
+  function report(next: Intake) {
+    setIntake(next);
+    picker.current?.scrollIntoView({ block: "nearest" });
+  }
+
+  async function check(asked: QueuedPicture[]) {
+    const ids = asked.map(idToAsk).filter((id) => id !== null);
+    const known = ids.length ? await lookupImageTargetsAction(ids).catch(() => null) : [];
+    const askedText = new Map(asked.map((picture) => [picture.id, picture.idText]));
+    setPictures((current) =>
+      current.map((picture) =>
+        // an id corrected meanwhile waits for its own answer
+        picture.state.name === "checking" && askedText.get(picture.id) === picture.idText
+          ? { ...picture, state: answerFor(picture.idText, known) }
+          : picture,
+      ),
+    );
+  }
+
+  function checkAgain(again: QueuedPicture[]) {
+    const asked = again.map((picture): QueuedPicture => ({ ...picture, state: { name: "checking" } }));
+    const byId = new Map(asked.map((picture) => [picture.id, picture]));
+    setPictures((current) => current.map((picture) => byId.get(picture.id) ?? picture));
+    void check(asked);
+  }
+
+  function editId(picture: QueuedPicture, text: string) {
+    const idText = text.trim();
+    // the same id is asked again only when the last look-up got no answer
+    if (idText !== picture.idText || picture.state.name === "unanswered") {
+      checkAgain([{ ...picture, idText }]);
+    }
+  }
+
+  function remove(gone: QueuedPicture[]) {
+    gone.forEach((picture) => URL.revokeObjectURL(picture.previewUrl));
+    const ids = new Set(gone.map((picture) => picture.id));
+    setPictures((current) => current.filter((picture) => !ids.has(picture.id)));
+    if (gone.length === pictures.length) {
+      setIntake(null);
+      setResult(null);
+      setShownGroup("all");
+    }
+  }
+
+  function clearDone() {
+    remove(pictures.filter((picture) => picture.state.name === "done"));
+    setResult(null);
+    setShownGroup("all");
+  }
+
+  async function importWaiting() {
+    const waiting = rows.filter(isWaiting).map((row) => row.picture);
+    const total = waiting.length;
+    let imported = 0;
+    let tried = 0;
+    stopped.current = false;
+    setIntake(null);
+    setResult(null);
+    setShownGroup("all");
+    for (const picture of waiting) {
+      const target = targetOf(picture);
+      if (stopped.current || !target) {
+        break;
+      }
+      setTask({ name: "importing", done: tried, total, stopping: false });
+      become(picture, { name: "importing", target });
+      const body = new FormData();
+      body.set("itemId", String(target.itemId));
+      body.set("file", picture.file);
+      const answer = await uploadImageAction(body).catch(() => ({ ok: false as const, message: "นำเข้าไม่สำเร็จ ลองใหม่อีกครั้ง" }));
+      become(picture, answer.ok ? { name: "done", target } : { name: "failed", target, reason: answer.message });
+      tried++;
+      if (answer.ok) {
+        imported++;
+      }
+    }
+    setTask(null);
+    setResult({ imported, failed: tried - imported, left: total - tried });
+  }
+
+  function become({ id }: QueuedPicture, state: PictureState) {
+    setPictures((current) => current.map((picture) => (picture.id === id ? { ...picture, state } : picture)));
+  }
+
+  function stop() {
+    stopped.current = true;
+    setTask((current) => (current?.name === "importing" ? { ...current, stopping: true } : current));
+  }
+
   return (
-    <div className="space-y-1">
-      <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${badge.className}`}>{badge.text}</span>
-      {message ? <p className="max-w-48 text-xs text-rose-700">{message}</p> : null}
-    </div>
+    <>
+      {dragged ? <PictureDropOverlay task={task} /> : null}
+      <section ref={picker} aria-label="เพิ่มรูป" className={`scroll-mt-4 space-y-3 ${pictures.length ? "" : `p-4 sm:p-5 ${panel}`}`}>
+        <ImageDropZone
+          compact={pictures.length > 0}
+          disabled={busy}
+          reading={task?.name === "reading" ? task.folders : null}
+          onFiles={(files) => add(files.map((file) => ({ file, folder: "" })), [])}
+          onFolder={(files) => {
+            const picked = chosenFolderFiles(files);
+            add(picked, picked.slice(0, 1).map(({ folder }) => folder.split("/")[0]));
+          }}
+        />
+        {intake ? <ImageIntakeNotice intake={intake} onClose={() => setIntake(null)} /> : null}
+        {pictures.length ? null : <NamingRules />}
+      </section>
+
+      {pictures.length ? (
+        <section aria-label="รายการรูป" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">รายการรูป</h2>
+            <div className="flex flex-wrap gap-2">
+              {unknown.length ? (
+                <button type="button" disabled={busy} onClick={() => remove(unknown)} className={smallButton}>
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  {`เอารูปที่ไม่พบรหัสออก (${unknown.length})`}
+                </button>
+              ) : null}
+              <button type="button" disabled={busy} onClick={() => remove(pictures)} className={smallButton}>
+                ล้างทั้งหมด
+              </button>
+            </div>
+          </div>
+          <ImageGroupCards rows={rows} chosen={shownGroup} onChoose={setShownGroup} />
+          {unanswered.length ? (
+            <div role="status" className={`flex flex-col gap-3 rounded-xl border p-3 text-sm sm:flex-row sm:items-center ${TONE.amber}`}>
+              <p className="flex min-w-0 flex-1 items-start gap-2">
+                <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                {`ตรวจรหัสไม่ได้ ${unanswered.length} รูป เพราะระบบไม่ตอบ รูปยังอยู่ครบ`}
+              </p>
+              <button type="button" disabled={busy} onClick={() => checkAgain(unanswered)} className={`justify-center ${smallButton}`}>
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+                ตรวจอีกครั้ง
+              </button>
+            </div>
+          ) : null}
+          {shown.length === 0 ? (
+            <EmptyList text="ไม่มีรูปในสถานะนี้" />
+          ) : (
+            <div className={panel}>
+              <div
+                aria-hidden="true"
+                className={`hidden rounded-t-2xl border-b border-slate-800 bg-slate-800/50 px-4 py-3 text-center text-[11px] font-semibold light:border-slate-200 light:bg-slate-50 ${mutedText} ${QUEUE_GRID}`}
+              >
+                <span>รูปเดิม → รูปใหม่</span>
+                <span>สินค้า</span>
+                <span>รหัสสินค้า (แก้ได้)</span>
+                <span>สถานะ</span>
+              </div>
+              <ul>
+                {shown.map((row) => (
+                  <ImageQueueRow
+                    key={row.picture.id}
+                    row={row}
+                    importing={task?.name === "importing"}
+                    disabled={busy}
+                    onEditId={(text) => editId(row.picture, text)}
+                    onChoose={() => remove(rivalsOf(row.picture, pictures))}
+                    onRemove={() => remove([row.picture])}
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
+          <ImageImportBar
+            rows={rows}
+            progress={task?.name === "importing" ? task : null}
+            result={result}
+            disabled={busy}
+            onImport={importWaiting}
+            onStop={stop}
+            onClearDone={clearDone}
+          />
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function PictureDropOverlay({ task }: { task: PageTask | null }) {
+  if (task) {
+    const text = task.name === "reading" ? "รอให้อ่านโฟลเดอร์เสร็จก่อน" : "รอให้นำเข้าเสร็จก่อน";
+    return <DropOverlay tone="amber" icon={Ban} title="ตอนนี้วางรูปไม่ได้" text={text} />;
+  }
+  return <DropOverlay tone="orange" icon={ImageUp} title="วางรูปหรือโฟลเดอร์ได้เลย" text="จะเพิ่มเข้ารายการให้ตรวจ ยังไม่นำเข้าทันที" />;
+}
+
+function NamingRules() {
+  return (
+    <details open className={`group text-xs ${mutedText}`}>
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 py-1">
+        <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
+        ตั้งชื่อไฟล์อย่างไร
+      </summary>
+      <ul className="mt-1 list-disc space-y-1.5 pl-5 leading-relaxed">
+        <li>
+          ใช้รหัสสินค้าเป็นชื่อไฟล์ เช่น{" "}
+          <code className="rounded bg-slate-800 px-1.5 py-0.5 font-[family-name:var(--font-jetbrains),monospace] text-[11px] text-orange-400 light:bg-slate-100 light:text-orange-700">
+            23456789012.jpg
+          </code>{" "}
+          ถ้าชื่อผิด แก้รหัสในรายการได้ ไม่ต้องเปลี่ยนชื่อไฟล์
+        </li>
+        <li>ชื่อโฟลเดอร์ตั้งอย่างไรก็ได้ ระบบอ่านรูปในโฟลเดอร์ย่อยทุกชั้น และข้ามไฟล์ที่ไม่ใช่รูป</li>
+        <li>1 สินค้าเก็บ 1 รูป นำเข้าซ้ำจะแทนรูปเดิม</li>
+        <li>สินค้าที่มีรูปจาก feed เว็บจะแสดงรูปจาก feed ก่อน</li>
+        <li>
+          ดูว่าสินค้าไหนยังไม่มีรูปได้ที่{" "}
+          <Link href="/admin/image-export" className="text-orange-400 underline underline-offset-2 light:text-orange-700">
+            Export รหัสไม่มีรูป
+          </Link>
+        </li>
+      </ul>
+    </details>
   );
 }

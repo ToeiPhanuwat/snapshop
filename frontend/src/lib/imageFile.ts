@@ -2,9 +2,11 @@
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
+export const isImageType = (type: string): boolean => (IMAGE_TYPES as readonly string[]).includes(type);
+
 /** Why a chosen file cannot be uploaded, or null when it can. */
 export function imageFileProblem(file: { name: string; type: string; size: number }): string | null {
-  if (!(IMAGE_TYPES as readonly string[]).includes(file.type)) {
+  if (!isImageType(file.type)) {
     return `ไฟล์ "${file.name}" ไม่รองรับ (รองรับเฉพาะ JPG, PNG, WEBP)`;
   }
   if (file.size > MAX_IMAGE_BYTES) {

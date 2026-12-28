@@ -17,7 +17,7 @@ export const ADMIN_MENU: { title: string; items: AdminMenuItem[] }[] = [
     title: "นำเข้า & รูปภาพ",
     items: [
       { href: "/admin/import", label: "นำเข้าไฟล์", icon: FileUp },
-      { href: "/admin/images", label: "รูปสินค้า", icon: ImageIcon },
+      { href: "/admin/images", label: "นำเข้ารูปสินค้า", icon: ImageIcon },
       { href: "/admin/image-export", label: "Export รหัสไม่มีรูป", icon: ImageOff },
     ],
   },

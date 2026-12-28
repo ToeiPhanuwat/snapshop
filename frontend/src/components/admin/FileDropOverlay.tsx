@@ -1,5 +1,5 @@
-import { Ban, Files, Upload, type LucideIcon } from "lucide-react";
-import { mutedText, TONE } from "./productLook";
+import { Ban, Files, Upload } from "lucide-react";
+import { DropOverlay } from "./DropOverlay";
 
 /** What the page can do with a file. */
 export type ImportStep = "preview" | "import";
@@ -12,7 +12,6 @@ const WAIT_FOR: Record<PageTask, string> = {
   import: "รอให้นำเข้าเสร็จก่อน",
   keyword: "รอให้เพิ่มคำค้นเสร็จก่อน",
 };
-const EDGE = { amber: "border-amber-500", rose: "border-rose-500", orange: "border-orange-500" };
 
 function outcomeOf(count: number, busy: PageTask | null, keywordName: string) {
   if (busy) {
@@ -35,17 +34,5 @@ export function FileDropOverlay({ count, busy, keywordName }: { count: number; b
   if (count === 0) {
     return null;
   }
-  const { tone, icon, title, text } = outcomeOf(count, busy, keywordName);
-  const Icon: LucideIcon = icon;
-  return (
-    <div className="pointer-events-none fixed inset-0 z-50 m-0 bg-slate-950/80 p-4 light:bg-white/85">
-      <div className={`flex h-full flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed text-center ${EDGE[tone]}`}>
-        <span className={`flex size-16 items-center justify-center rounded-2xl border ${TONE[tone]}`}>
-          <Icon className="size-7" aria-hidden="true" />
-        </span>
-        <p className="text-xl font-semibold">{title}</p>
-        <p className={`px-4 text-sm ${mutedText}`}>{text}</p>
-      </div>
-    </div>
-  );
+  return <DropOverlay {...outcomeOf(count, busy, keywordName)} />;
 }

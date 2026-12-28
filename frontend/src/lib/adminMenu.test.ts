@@ -7,6 +7,7 @@ describe("the admin menu", () => {
   test("names the page being shown", () => {
     expect(currentLabel("/admin")).toBe("ภาพรวม");
     expect(currentLabel("/admin/products")).toBe("สินค้า");
+    expect(currentLabel("/admin/images")).toBe("นำเข้ารูปสินค้า");
   });
 
   test("has no name for a page it does not list", () => {

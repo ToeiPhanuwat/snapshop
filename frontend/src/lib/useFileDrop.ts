@@ -3,13 +3,14 @@ import { useEffect, useEffectEvent, useState } from "react";
 const carriesFiles = (drag: DataTransfer | null): drag is DataTransfer => !!drag?.types.includes("Files");
 
 /**
- * Takes files dropped anywhere on the page. The browser is always kept from opening a dropped file itself, which
+ * Takes files and folders dropped anywhere on the page. The browser is always kept from opening a dropped file itself, which
  * would leave the page and lose what is on it.
  *
  * @param busy refuse files for now
- * @returns how many files are being dragged over the page; their names are not known before the drop
+ * @param onDrop gets the drag during the drop itself; the browser empties it right afterwards
+ * @returns how many files or folders are being dragged over the page; which ones is not known before the drop
  */
-export function useFileDrop({ busy, onFiles }: { busy: boolean; onFiles: (files: File[]) => void }): number {
+export function useFileDrop({ busy, onDrop }: { busy: boolean; onDrop: (drag: DataTransfer) => void }): number {
   const [dragged, setDragged] = useState(0);
 
   const over = useEffectEvent((event: DragEvent, drag: DataTransfer) => {
@@ -22,7 +23,7 @@ export function useFileDrop({ busy, onFiles }: { busy: boolean; onFiles: (files:
     event.preventDefault();
     setDragged(0);
     if (!busy) {
-      onFiles([...drag.files]);
+      onDrop(drag);
     }
   });
 

@@ -34,7 +34,7 @@ export function ImportForm({ categories }: { categories: Category[] }) {
   const [computed, setComputed] = useState<{ keyword: string; preview: ImportPreview } | null>(null);
   const [done, setDone] = useState<DoneImport | null>(null);
   const card = useRef<HTMLElement>(null);
-  const dragged = useFileDrop({ busy: busy !== null, onFiles: receive });
+  const dragged = useFileDrop({ busy: busy !== null, onDrop: (drag) => receive([...drag.files]) });
 
   const locked = busy !== null;
   const chosenName = keywordName(categories, keyword);

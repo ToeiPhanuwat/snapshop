@@ -199,7 +199,7 @@ export async function uploadImageAction(formData: FormData): Promise<ImageUpload
   }
   const result = await uploadProductImage(itemIdOf(formData), file);
   if (!result.ok) {
-    return { ok: false, message: result.problem.detail ?? `อัปโหลดไม่สำเร็จ (${result.status})` };
+    return { ok: false, message: result.problem.detail ?? `นำเข้าไม่สำเร็จ (${result.status})` };
   }
   refresh();
   return { ok: true, target: result.data };
