@@ -10,7 +10,7 @@
 3. [ล็อกอินฝั่ง admin](#3-ล็อกอินฝั่ง-admin)
 4. [นำเข้าไฟล์ CSV](#4-นำเข้าไฟล์-csv)
 5. [ไฟล์ feed](#5-ไฟล์-feed)
-6. [REVIEW กลุ่มตามกฎ](#6-review-กลุ่มตามกฎ)
+6. [REVIEW](#6-review) (กลุ่มสินค้า และกลุ่มตามกฎ)
 7. [จัดการสินค้ารายตัว](#7-จัดการสินค้ารายตัว)
 8. [รูปสินค้า](#8-รูปสินค้า)
 9. [สถานะสินค้าและเงื่อนไขขึ้นเว็บ](#9-สถานะสินค้าและเงื่อนไขขึ้นเว็บ)
@@ -123,7 +123,9 @@ flowchart TD
 
 ## 5. ไฟล์ feed
 
-แผงควบคุมอยู่ที่ `/admin` งานโหลดและเช็คทำเบื้องหลัง API ตอบ `202` ทันที และรันได้ครั้งละงานเดียว
+โหลด เช็ค และลบไฟล์ได้ทั้งที่ `/admin/feed` และ `/admin` (แผงเดียวกัน `FeedPanel`) งานโหลดและเช็คทำเบื้องหลัง API ตอบ `202` ทันที และรันได้ครั้งละงานเดียว เริ่มจากหน้าไหน อีกหน้าก็ขึ้นว่ากำลังทำ
+
+ประวัติทั้งหมดอยู่ที่ `/admin/feed` แยกเป็นการเช็คและการโหลด หน้าละ 25/50/75/100 เปิดที่งานซึ่งเริ่มล่าสุดก่อน (`GET /api/admin/feed/checks`, `GET /api/admin/feed/loads`) ส่วน `/admin` แสดงการเช็ค 5 ครั้งล่าสุด
 
 ```mermaid
 sequenceDiagram
@@ -172,7 +174,31 @@ sequenceDiagram
 
 **งานเก็บกวาด** (`FeedHousekeeping`) ตอนเปิดระบบจะปิดงานที่ค้างเป็น `RUNNING` ให้เป็นล้มเหลว จากนั้นลบไฟล์ที่หมดอายุ (ค่าเริ่ม 6 ชม.) หรือค้างไว้ และทำซ้ำทุก 5 นาทีเมื่อไม่มีงานรัน
 
-## 6. REVIEW กลุ่มตามกฎ
+## 6. REVIEW
+
+รายการใหม่ที่รอ admin ตัดสินอยู่หน้าเดียวเท่านั้น: มีกลุ่มตามกฎ → REVIEW กลุ่มตามกฎ, ไม่มี → REVIEW กลุ่มสินค้า จำนวนที่รอของทั้งสองหน้าอยู่หลังชื่อเมนู (`GET /api/admin/review-counts` นับอย่างเดียว เพราะเมนูเรียกทุกหน้า) เมนูไม่รอตัวเลขนี้ และถ้าอ่านไม่ได้จะไม่แสดงเลข
+
+### REVIEW กลุ่มสินค้า
+
+หน้า `/admin/item-review` สำหรับรายการใหม่ที่ไฟล์จัดไว้กับสมาชิกเดิมจาก 2 กลุ่มขึ้นไป ตัวนำเข้าเลือกกลุ่มที่มีสมาชิกมากที่สุดให้แล้วรอ admin ยืนยัน
+
+```mermaid
+flowchart TD
+    A["GET /api/admin/item-reviews"] --> B["รายการ REVIEW ที่ไม่มีกลุ่มตามกฎ<br/>พร้อมกลุ่มที่ระบบเลือก และกลุ่มชื่อคล้ายที่มีสินค้าบนเว็บ"]
+    B --> C{กลุ่มที่ระบบเลือกถูกไหม?}
+    C -- ถูก --> D["POST /api/admin/item-reviews/{itemId}/confirm"]
+    C -- ไม่ถูก --> E["เลือกกลุ่มชื่อคล้าย หรือพิมพ์รหัสกลุ่ม"]
+    E --> D
+    D --> F[ล็อกเดียวกับการนำเข้า]
+    F --> G["ย้ายกลุ่ม (ถ้าเปลี่ยน) และผ่าน REVIEW ใน transaction เดียว"]
+    G --> H["มีราคา → OK ขึ้นเว็บ<br/>ไม่มีราคา → PRICE_PENDING รอ feed"]
+```
+
+- กลุ่มชื่อคล้ายเรียงจากชื่อที่ใกล้ชื่อสินค้าที่สุด (นับเลขเฉดและขนาดด้วย) แสดง 5 กลุ่มแรก กดดูที่เหลือได้
+- ระบบไม่ได้เก็บว่าไฟล์จัดรายการไว้กับกลุ่มไหนบ้าง กลุ่มให้เลือกจึงมาจากชื่อที่คล้ายกัน ถ้าไม่มีกลุ่มที่ถูกให้พิมพ์รหัสกลุ่มเอง
+- รหัสผิด ข้ามคำค้น เป็นกลุ่มตามกฎ หรือรายการไม่ได้รอตรวจแล้ว: ปฏิเสธและไม่เปลี่ยนอะไรเลย
+
+### REVIEW กลุ่มตามกฎ
 
 หน้า `/admin/rule-groups`
 
@@ -201,7 +227,7 @@ flowchart TD
 
 ## 7. จัดการสินค้ารายตัว
 
-หน้า `/admin/products` และรายการบนหน้า `/admin`
+หน้า `/admin/products`
 
 | การกระทำ | API | ผล |
 |---|---|---|
@@ -280,7 +306,10 @@ stateDiagram-v2
 |---|---|---|---|
 | `/` | `/api/categories`, `/api/product-types` | `KeywordService`, `ProductQueryService` | view `public_product`, `search_keyword`, `shop_category` |
 | `/types/{code}` | `/api/product-types/{code}` | `ProductQueryService` | view `public_product` |
-| `/admin` | `/api/admin/feed/**`, `/api/admin/products`, `/api/admin/imports` | `FeedJobs`, `AdminProductService`, `ImportService` | `feed_file`, `feed_sync_run`, `marketplace_product`, `import_batch` |
+| ทุกหน้า admin (จำนวนในเมนู) | `/api/admin/review-counts` | `ItemReviewService` | `marketplace_product`, `product_type` |
+| `/admin` | `/api/admin/feed`, `/api/admin/review-counts`, `/api/admin/products/status-counts`, `/api/admin/product-types/status-counts`, `/api/admin/missing-images`, `/api/admin/imports/latest`, `/api/admin/keywords` | `FeedJobs`, `ItemReviewService`, `AdminProductService`, `ProductImageService`, `ImportService`, `KeywordService` | `feed_file`, `feed_sync_run`, `marketplace_product`, `product_type`, `product_image`, `import_batch`, `search_keyword` |
+| `/admin/feed` | `/api/admin/feed/**` | `FeedJobs` | `feed_file`, `feed_sync_run`, `marketplace_product` |
+| `/admin/item-review` | `/api/admin/item-reviews/**` | `ItemReviewService` | `marketplace_product`, `product_type`, `product_image` |
 | `/admin/products` | `/api/admin/products/**` | `AdminProductService` | `marketplace_product`, `product_type` |
 | `/admin/types` | `/api/admin/product-types/**` | `AdminProductService` | `product_type`, `marketplace_product` |
 | `/admin/rule-groups` | `/api/admin/rule-groups/**` | `RuleGroupReviewService` | `product_type`, `marketplace_product` |
