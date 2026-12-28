@@ -27,6 +27,12 @@ describe("AdminShell", () => {
     expect(link("ภาพรวม")).not.toHaveAttribute("aria-current");
   });
 
+  test("shows after a menu entry how much waits on its page", () => {
+    render(<AdminShell counts={{ "/admin/rule-groups": <span>12</span> }}>x</AdminShell>);
+    expect(within(menu()).getByRole("link", { name: /^REVIEW กลุ่มตามกฎ\s*12$/ })).toHaveAttribute("href", "/admin/rule-groups");
+    expect(link("REVIEW กลุ่มสินค้า")).toHaveAttribute("href", "/admin/item-review");
+  });
+
   test("links to the shop and can switch the theme", () => {
     render(<AdminShell>x</AdminShell>);
     expect(link("ดูเว็บ user")).toHaveAttribute("href", "/");

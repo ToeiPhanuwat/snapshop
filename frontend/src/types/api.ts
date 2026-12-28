@@ -203,16 +203,41 @@ export interface OffCardGroup {
   maxPrice: number | null;
 }
 
-/** A name group outside the rule group that the user site shows and whose name is similar. */
-export interface SimilarGroup {
+/** A name group and what the user site shows of it; it may be nothing. */
+export interface GroupOnSite {
   code: string;
   name: string;
   /** The rule group the user site shows it under; null when it shows under its own name. */
   mergedIntoCode: string | null;
   visibleCount: number;
+  minPrice: number | null;
+  maxPrice: number | null;
+  imageUrl: string | null;
+}
+
+/** Another name group that the user site shows and whose name is similar. */
+export interface SimilarGroup extends GroupOnSite {
   minPrice: number;
   maxPrice: number;
-  imageUrl: string | null;
+}
+
+/** A new item whose name group has to be checked, the group the system chose and those it may belong to instead. */
+export interface ItemReview {
+  item: Pick<AdminProduct, "itemId" | "displayName" | "shopName" | "shopType" | "price" | "imageUrl" | "link">;
+  group: GroupOnSite;
+  /** The closest name first. */
+  similarGroups: SimilarGroup[];
+}
+
+/** How much waits on the two review pages. */
+export interface ReviewCounts {
+  /** Items whose own group has to be checked. */
+  items: number;
+  /** Rule groups with items waiting, and how many wait in them. */
+  ruleGroups: number;
+  ruleGroupItems: number;
+  /** Rule groups where nothing waits, but whose name groups can be merged. */
+  mergeableRuleGroups: number;
 }
 
 export interface RuleNameGroup {

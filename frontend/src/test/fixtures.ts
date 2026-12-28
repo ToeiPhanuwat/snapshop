@@ -9,6 +9,7 @@ import type {
   FeedSyncRun,
   ImportPreview,
   ImportResult,
+  ItemReview,
   MissingImages,
   Product,
   ProductImageTarget,
@@ -217,6 +218,24 @@ export function similarGroup(fields: Partial<SimilarGroup> = {}): SimilarGroup {
     minPrice: 150,
     maxPrice: 190,
     imageUrl: null,
+    ...fields,
+  };
+}
+
+/** Item 57 waits in the group the system chose, and one other group has a similar name. */
+export function itemReview(fields: Partial<ItemReview> = {}): ItemReview {
+  return {
+    item: {
+      itemId: 57,
+      displayName: "Dr.PONG Cushion NO.03 30g",
+      shopName: "Shop A",
+      shopType: "MALL",
+      price: 290,
+      imageUrl: null,
+      link: "https://s.shopee.co.th/a57",
+    },
+    group: similarGroup({ code: "PT000031", name: "Cushion NO.01 15g", visibleCount: 2, minPrice: 100, maxPrice: 110 }),
+    similarGroups: [similarGroup({ code: "PT000033", name: "Cushion NO.03 30g", visibleCount: 1, minPrice: 300, maxPrice: 300 })],
     ...fields,
   };
 }

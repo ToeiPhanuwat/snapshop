@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import {
   addKeyword,
   checkFeed,
+  confirmItemReview,
   confirmRuleGroup,
   deleteFeed,
   getImageTargets,
@@ -47,6 +48,13 @@ function textOf(formData: FormData, field: string): string {
   const value = formData.get(field);
   return typeof value === "string" ? value : "";
 }
+
+/** The code of the group an item goes to, as typed or chosen. */
+function groupCodeOf(formData: FormData): string {
+  return textOf(formData, "productTypeCode").trim().toUpperCase();
+}
+
+const NO_GROUP_CODE: ActionState = { ok: false, message: "กรุณาใส่รหัสกลุ่ม เช่น PT000001" };
 
 /** The file to import and the search keyword it belongs to, or what is still missing. */
 function uploadOf(formData: FormData): { file: File; category: string } | { missing: ActionState } {
@@ -104,9 +112,9 @@ export async function resolveAction(_: ActionState, formData: FormData): Promise
 }
 
 export async function moveAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  const code = String(formData.get("productTypeCode") ?? "").trim().toUpperCase();
+  const code = groupCodeOf(formData);
   if (!code) {
-    return { ok: false, message: "กรุณาใส่รหัสกลุ่ม เช่น PT000001" };
+    return NO_GROUP_CODE;
   }
   const result = await moveProduct(itemIdOf(formData), code);
   if (!result.ok) {
@@ -153,6 +161,24 @@ export async function confirmRuleGroupAction(_: ActionState, formData: FormData)
   }
   refresh();
   return { ok: true, message: merge.length > 1 ? `ยืนยันแล้ว รวม ${merge.length} กลุ่ม` : "ยืนยันแล้ว" };
+}
+
+/** Puts an item in the group chosen for it and passes its review. `from` is the group the system had chosen. */
+export async function confirmItemReviewAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const itemId = itemIdOf(formData);
+  const code = groupCodeOf(formData);
+  if (!code) {
+    return NO_GROUP_CODE;
+  }
+  const result = await confirmItemReview(itemId, code);
+  if (!result.ok) {
+    return failure(result);
+  }
+  refresh();
+  const done = code === textOf(formData, "from") ? "ยืนยันกลุ่มแล้ว" : `ย้ายไป ${code} แล้ว`;
+  return result.data.onUserSite
+    ? { ok: true, message: `${done} ขึ้นเว็บแล้ว` }
+    : { ok: true, warning: true, message: `${done} จะขึ้นเว็บเมื่อได้ราคาจากฟีด` };
 }
 
 /** Reloads the page also after a refusal: it was refused because the state is no longer the one on the page. */

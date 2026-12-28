@@ -16,8 +16,10 @@ const menuButton = `${barButton} -ml-2 text-slate-300 light:text-slate-600`;
 /**
  * The frame of every admin page: the menu at the side and the bar on top. A wide screen folds the menu away; a
  * narrow one slides it over the page. Each has its own button and state, and CSS shows the one that fits.
+ *
+ * @param counts how much waits on a page, by its address; shown after its menu entry
  */
-export function AdminShell({ children }: { children: React.ReactNode }) {
+export function AdminShell({ counts = {}, children }: { counts?: Record<string, React.ReactNode>; children: React.ReactNode }) {
   const pathname = usePathname();
   const [folded, setFolded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -58,7 +60,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           {ADMIN_MENU.map((group) => (
             <MenuGroup key={group.title} title={group.title}>
               {group.items.map((item) => (
-                <MenuLink key={item.href} {...item} active={item.href === pathname} onChoose={closeDrawer} />
+                <MenuLink
+                  key={item.href}
+                  {...item}
+                  count={counts[item.href]}
+                  active={item.href === pathname}
+                  onChoose={closeDrawer}
+                />
               ))}
             </MenuGroup>
           ))}
@@ -129,12 +137,14 @@ function MenuLink({
   href,
   label,
   icon: Icon,
+  count,
   active,
   onChoose,
 }: {
   href: string;
   label: string;
   icon: LucideIcon;
+  count?: React.ReactNode;
   active: boolean;
   onChoose: () => void;
 }) {
@@ -152,6 +162,7 @@ function MenuLink({
       >
         <Icon className={`size-4 shrink-0 ${active ? "" : "text-slate-500 light:text-slate-400"}`} aria-hidden="true" />
         <span>{label}</span>
+        {count}
       </Link>
     </li>
   );

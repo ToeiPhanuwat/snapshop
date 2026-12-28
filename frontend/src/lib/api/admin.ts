@@ -1,6 +1,7 @@
 import "server-only";
 
 import { headers } from "next/headers";
+import { cache } from "react";
 import { basicAuthHeader, isAdminAuthorization } from "@/lib/auth";
 import type {
   AdminProduct,
@@ -14,10 +15,12 @@ import type {
   FeedSyncRun,
   ImportPreview,
   ImportResult,
+  ItemReview,
   Keyword,
   MissingImages,
   Page,
   ProductImageTarget,
+  ReviewCounts,
   RuleGroupReview,
   ShopType,
   TypeKind,
@@ -132,6 +135,23 @@ export function moveProduct(itemId: number, productTypeCode: string): Promise<Re
 export function getRuleGroups(): Promise<RuleGroupReview[]> {
   return adminGet("/api/admin/rule-groups");
 }
+
+/** The items outside rule groups whose group has to be checked. */
+export function getItemReviews(): Promise<ItemReview[]> {
+  return adminGet("/api/admin/item-reviews");
+}
+
+/** Puts the item in the group and passes its review; 404 and 409 say why it was refused. */
+export function confirmItemReview(itemId: number, productTypeCode: string): Promise<Result<AdminProduct>> {
+  return adminRequest(`/api/admin/item-reviews/${itemId}/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ productTypeCode }),
+  });
+}
+
+/** Asked for by the menu and by the page itself; one render asks the backend once. */
+export const getReviewCounts = cache((): Promise<ReviewCounts> => adminGet("/api/admin/review-counts"));
 
 /** Merges the ticked name groups into the rule group and passes its items; 409 says why it was refused. */
 export function confirmRuleGroup(code: string, mergeTypeCodes: string[]): Promise<Result<void>> {
