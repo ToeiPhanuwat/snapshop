@@ -16,6 +16,7 @@ import {
   getImageTargets,
   getItemReviews,
   getKeywords,
+  getLatestImports,
   getMissingImages,
   getProductStatusCounts,
   getRecentImports,
@@ -117,6 +118,7 @@ describe("reads", () => {
     ["getRuleGroups", getRuleGroups, "/api/admin/rule-groups"],
     ["getItemReviews", getItemReviews, "/api/admin/item-reviews"],
     ["getReviewCounts", getReviewCounts, "/api/admin/review-counts"],
+    ["getLatestImports", getLatestImports, "/api/admin/imports/latest"],
   ] as const)("%s returns what the backend lists", async (_, read, path) => {
     fetch.mockResolvedValue(json(200, [{ id: 1 }]));
     expect(await read()).toEqual([{ id: 1 }]);

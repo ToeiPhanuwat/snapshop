@@ -89,6 +89,11 @@ export function getRecentImports(): Promise<ImportResult[]> {
   return adminGet("/api/admin/imports");
 }
 
+/** The latest import of every search keyword that has one, newest first. */
+export function getLatestImports(): Promise<ImportResult[]> {
+  return adminGet("/api/admin/imports/latest");
+}
+
 /** Every shop category with its search keywords. */
 export function getKeywords(): Promise<Category[]> {
   return adminGet("/api/admin/keywords");
