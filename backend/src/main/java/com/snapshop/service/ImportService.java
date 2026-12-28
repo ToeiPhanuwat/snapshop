@@ -96,6 +96,12 @@ public class ImportService {
 		return batches.findTop20ByOrderByIdDesc().stream().map(ImportResultResponse::from).toList();
 	}
 
+	/** The latest import of every search keyword that has one. */
+	@Transactional(readOnly = true)
+	public List<ImportResultResponse> latestImports() {
+		return batches.findLatestOfEveryKeyword().stream().map(ImportResultResponse::from).toList();
+	}
+
 	private Prepared prepare(String category, List<ImportRow> file) {
 		if (!keywords.exists(category)) {
 			throw new InvalidRequestException("ไม่พบคำค้น " + category);

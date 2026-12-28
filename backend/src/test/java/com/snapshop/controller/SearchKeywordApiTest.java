@@ -58,6 +58,24 @@ class SearchKeywordApiTest {
 	}
 
 	@Test
+	void theLatestImportOfEveryKeywordIsListedHoweverManyCameAfterIt() throws Exception {
+		add("EUCERIN", "Eucerin", "BEAUTY").andExpect(status().isOk());
+		add("IPHONE", "iPhone", "GADGET").andExpect(status().isOk());
+		jdbc.sql("""
+				INSERT INTO import_batch (category_code, source_files, row_count, inserted_count, price_changed_count,
+				                          unchanged_count, not_in_latest_count, new_type_count)
+				SELECT CASE WHEN n <= 2 THEN 'EUCERIN' ELSE 'DRPONG' END, n || '.csv', n, 0, 0, 0, 0, 0
+				FROM generate_series(1, 25) n""").update();
+
+		mvc.perform(get("/api/admin/imports/latest").with(ADMIN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[*].categoryCode", contains("DRPONG", "EUCERIN")))
+				.andExpect(jsonPath("$[*].sourceFiles", contains("25.csv", "2.csv")))
+				.andExpect(jsonPath("$[*].rowCount", contains(25, 2)));
+		mvc.perform(get("/api/admin/imports/latest")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void refusesAKeywordThatIsTakenMalformedOrWithoutACategory() throws Exception {
 		add("DRPONG", "Other", "GADGET").andExpect(status().isConflict())
 				.andExpect(jsonPath("$.detail").value("มีคำค้นรหัส DRPONG แล้ว"));
