@@ -225,7 +225,7 @@ export interface SimilarGroup extends GroupOnSite {
 export interface ItemReview {
   item: Pick<AdminProduct, "itemId" | "displayName" | "shopName" | "shopType" | "price" | "imageUrl" | "link">;
   group: GroupOnSite;
-  /** The closest name first. */
+  /** All other groups on the site when none has a similar name. The closest name first. */
   similarGroups: SimilarGroup[];
 }
 

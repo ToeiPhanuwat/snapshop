@@ -92,13 +92,19 @@ public class ItemReviewService {
 
 	private static ItemReviewResponse review(MarketplaceProduct p, ProductType group, GroupCatalog catalog) {
 		String name = new ProductName(p.getNamePrefix(), p.getNameCore()).raw();
-		List<GroupOnSiteResponse> similar = catalog
-				.similarTo(List.of(name, group.getTypeName()), Set.of(group.getId())).stream()
+		List<GroupOnSiteResponse> closestFirst = alternatives(name, group, catalog).stream()
 				.sorted(Comparator
 						.comparingDouble((GroupOnSiteResponse g) -> SimilarNames.closeness(name, g.name())).reversed())
 				.toList();
 		return new ItemReviewResponse(new Item(p.getItemId(), name, p.getShopName(), p.getShopType(), p.getPrice(),
-				catalog.imageUrl(p), p.getLink()), catalog.onSite(group), similar);
+				catalog.imageUrl(p), p.getLink()), catalog.onSite(group), closestFirst);
+	}
+
+	/** In a keyword with few groups no word may tell them apart, so that none counts as similar: then all are offered. */
+	private static List<GroupOnSiteResponse> alternatives(String name, ProductType group, GroupCatalog catalog) {
+		Set<Long> chosen = Set.of(group.getId());
+		List<GroupOnSiteResponse> similar = catalog.similarTo(List.of(name, group.getTypeName()), chosen);
+		return similar.isEmpty() ? catalog.others(chosen) : similar;
 	}
 
 }

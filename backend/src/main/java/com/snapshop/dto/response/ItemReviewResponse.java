@@ -8,7 +8,8 @@ import java.util.List;
  * A new item whose name group an admin has to check, and the groups it can be in.
  *
  * @param group         the name group the system chose
- * @param similarGroups other name groups the user site shows and whose name is similar, the closest name first
+ * @param similarGroups other name groups the user site shows and whose name is similar, or all others when none is;
+ *                      the closest name first
  */
 public record ItemReviewResponse(Item item, GroupOnSiteResponse group, List<GroupOnSiteResponse> similarGroups) {
 

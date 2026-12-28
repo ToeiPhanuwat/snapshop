@@ -46,13 +46,30 @@ class AdminItemReviewApiTest {
 
 	@BeforeEach
 	void importTheItemsToCheck() throws Exception {
+		importTheCushionsOfThreeGroups();
+		importTheSecondFile();
+	}
+
+	private void importTheCushionsOfThreeGroups() throws Exception {
 		jdbc.sql("TRUNCATE marketplace_product, product_type, import_batch RESTART IDENTITY CASCADE").update();
 		upload(new TestCsv().item(51, "100", "E051", NO1).item(52, "110", "E051", NO1)
 				.item(54, "125", "E052", NO2).item(58, "300", "E053", NO3));
-		upload(AdminRuleGroupApiTest.catalog().item(51, "100", "E061", NO1).item(52, "110", "E061", NO1)
+	}
+
+	private void importTheSecondFile() throws Exception {
+		upload(withItemsToCheck(AdminRuleGroupApiTest.catalog()));
+	}
+
+	private void importOnlyTheCushions() throws Exception {
+		importTheCushionsOfThreeGroups();
+		upload(withItemsToCheck(new TestCsv()));
+	}
+
+	private static TestCsv withItemsToCheck(TestCsv csv) {
+		return csv.item(51, "100", "E061", NO1).item(52, "110", "E061", NO1)
 				.item(54, "125", "E061", NO1).item(58, "300", "E053", NO3)
 				.item(55, "130", "E061", NO1).item(56, "1.0พัน", "E061", NO1)
-				.item(57, "Dr.PONG " + NO3, "290", "Shop 57", "E061", NO1));
+				.item(57, "Dr.PONG " + NO3, "290", "Shop 57", "E061", NO1);
 	}
 
 	/** Other test classes share the database and do not know about uploaded pictures. */
@@ -98,6 +115,27 @@ class AdminItemReviewApiTest {
 				.andExpect(jsonPath("$[2].similarGroups[*].name", contains(NO3, NO2)))
 				.andExpect(jsonPath("$[2].similarGroups[0].visibleCount").value(1))
 				.andExpect(jsonPath("$[2].similarGroups[0].minPrice").value(300));
+	}
+
+	@Test
+	void offersEveryGroupOnTheSiteWhenNoNameTellsTheGroupsApart() throws Exception {
+		importOnlyTheCushions();
+
+		reviews().andExpect(jsonPath("$[2].item.itemId").value(57))
+				.andExpect(jsonPath("$[2].group.name").value(NO1))
+				.andExpect(jsonPath("$[2].similarGroups[*].name", contains(NO3, NO2)));
+
+		jdbc.sql("UPDATE marketplace_product SET status = 'OUT_OF_STOCK' WHERE item_id = 58").update();
+
+		reviews().andExpect(jsonPath("$[2].similarGroups[*].name", contains(NO2)));
+	}
+
+	@Test
+	void itemsWaitUntilTheyAreCheckedHoweverOftenTheFileIsImported() throws Exception {
+		importTheSecondFile();
+
+		assertThat(statuses(16, 55, 56, 57)).isEqualTo("16:REVIEW 55:REVIEW 56:REVIEW 57:REVIEW");
+		counts().andExpect(jsonPath("$.items").value(3)).andExpect(jsonPath("$.ruleGroupItems").value(1));
 	}
 
 	@Test
