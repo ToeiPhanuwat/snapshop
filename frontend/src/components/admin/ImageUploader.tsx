@@ -52,11 +52,18 @@ export function ImageUploader() {
   const busy = task !== null;
   const dragged = useFileDrop({ busy, onDrop: receive });
 
-  // the previews are freed when the page is left; rows removed earlier free their own
   useEffect(() => {
     latest.current = pictures;
   }, [pictures]);
-  useEffect(() => () => latest.current.forEach((picture) => URL.revokeObjectURL(picture.previewUrl)), []);
+  // Next.js keeps the list of a page that is left and shows it again later: the previews are freed in between and
+  // made anew. Rows removed earlier free their own.
+  useEffect(() => {
+    const renewed = new Map(latest.current.map(({ id, file }) => [id, URL.createObjectURL(file)]));
+    if (renewed.size) {
+      setPictures((current) => current.map((picture) => ({ ...picture, previewUrl: renewed.get(picture.id) ?? picture.previewUrl })));
+    }
+    return () => latest.current.forEach((picture) => URL.revokeObjectURL(picture.previewUrl));
+  }, []);
 
   const rows = queueOf(pictures);
   const shown = inGroup(rows, shownGroup);

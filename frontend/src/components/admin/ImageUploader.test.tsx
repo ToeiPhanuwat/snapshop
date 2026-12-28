@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Activity } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { lookupImageTargetsAction, uploadImageAction } from "@/app/admin/actions";
 import { deferred, dragOf, fileInFolder, folderOf, imageTarget } from "@/test/fixtures";
@@ -368,6 +369,30 @@ describe("ImageUploader: correcting the list", () => {
     expect(rowCount()).toBe(2);
     unmount();
     expect(freed()).toEqual(["blob:4", "blob:2", "blob:1", "blob:3"]);
+  });
+
+  test("the list and its pictures are back after a visit to another page", async () => {
+    // Next.js hides a page that is left instead of removing it
+    const page = (mode: "visible" | "hidden") => <Activity mode={mode}><ImageUploader /></Activity>;
+    const live = new Set<string>();
+    vi.mocked(URL.createObjectURL).mockImplementation(() => {
+      const url = `blob:${crypto.randomUUID()}`;
+      live.add(url);
+      return url;
+    });
+    vi.mocked(URL.revokeObjectURL).mockImplementation((url) => void live.delete(url));
+    const { rerender } = render(page("visible"));
+    drop(picture("111.jpg"), picture("222.jpg"));
+    expect(await screen.findByRole("button", { name: "นำเข้า 2 รูป" })).toBeEnabled();
+
+    rerender(page("hidden"));
+    expect(live.size).toBe(0);
+
+    rerender(page("visible"));
+    const shown = ["111.jpg", "222.jpg"].map((name) => within(row(name)).getByAltText(`รูปใหม่ ${name}`).getAttribute("src"));
+    expect(new Set(shown)).toEqual(live);
+    expect(live.size).toBe(2);
+    expect(button("นำเข้า 2 รูป")).toBeEnabled();
   });
 
   test("taking one picture out keeps the message and the chosen number", async () => {

@@ -41,6 +41,21 @@ test("the pictures of a dropped folder reach the shop page", async ({ page }, te
   await expect(picture).toHaveJSProperty("naturalWidth", 1);
 });
 
+test("the new pictures still show after a visit to another page", async ({ page }, testInfo) => {
+  await openPage(page);
+  await dropFiles(page, page.getByRole("heading", { name: "นำเข้ารูปสินค้า" }), [pictureFolder(testInfo)]);
+  await expect(page.getByRole("button", { name: "นำเข้า 2 รูป" })).toBeEnabled();
+
+  await page.getByRole("link", { name: "Export รหัสไม่มีรูป" }).click();
+  await expect(page).toHaveURL(/\/admin\/image-export$/);
+  await page.getByRole("link", { name: "นำเข้ารูปสินค้า" }).click();
+  await page.getByRole("button", { name: /^ต้องแก้/ }).click();
+  await page.getByRole("button", { name: /^ทั้งหมด/ }).click();
+  for (const name of ["900000000004.png", "more/900000000005.png", "more/900000000099.png"]) {
+    await expect(page.getByAltText(`รูปใหม่ pictures/${name}`)).toHaveJSProperty("naturalWidth", 1);
+  }
+});
+
 test("a folder chosen again would replace the pictures it brought before", async ({ page }, testInfo) => {
   await openPage(page);
   await page.getByLabel("เลือกโฟลเดอร์").setInputFiles(pictureFolder(testInfo));
