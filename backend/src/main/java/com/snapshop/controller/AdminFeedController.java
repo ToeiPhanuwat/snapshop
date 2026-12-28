@@ -1,11 +1,17 @@
 package com.snapshop.controller;
 
+import com.snapshop.dto.request.HistoryPageRequest;
+import com.snapshop.dto.response.FeedLoadResponse;
 import com.snapshop.dto.response.FeedStateResponse;
+import com.snapshop.dto.response.FeedSyncRunResponse;
+import com.snapshop.dto.response.PageResponse;
 import com.snapshop.service.feed.FeedJobs;
 import com.snapshop.service.feed.FeedRunner;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -27,6 +33,16 @@ public class AdminFeedController {
 	@GetMapping
 	public FeedStateResponse state() {
 		return jobs.state();
+	}
+
+	@GetMapping("/checks")
+	public PageResponse<FeedSyncRunResponse> checkHistory(@Valid @ModelAttribute HistoryPageRequest request) {
+		return jobs.checkHistory(request);
+	}
+
+	@GetMapping("/loads")
+	public PageResponse<FeedLoadResponse> loadHistory(@Valid @ModelAttribute HistoryPageRequest request) {
+		return jobs.loadHistory(request);
 	}
 
 	/** Asks Shopee for the feed file and keeps it; no product changes. */

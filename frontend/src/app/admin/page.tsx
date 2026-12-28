@@ -1,73 +1,109 @@
-import Link from "next/link";
-import { Suspense } from "react";
-import { AdminProductTable } from "@/components/admin/AdminProductTable";
+import { FileUp } from "lucide-react";
+import { cache, Suspense } from "react";
 import { FeedPanel } from "@/components/admin/FeedPanel";
-import { ImportHistory } from "@/components/admin/ImportHistory";
-import { getAdminProducts, getFeedState, getKeywords, getRecentImports } from "@/lib/api/admin";
+import { IconTile } from "@/components/admin/IconTile";
+import { ImportLink } from "@/components/admin/ImportLink";
+import { LastChecks } from "@/components/admin/LastChecks";
+import { LatestImportsCard } from "@/components/admin/LatestImportsCard";
+import { OnSiteCard } from "@/components/admin/OnSiteCard";
+import { OverviewTasks } from "@/components/admin/OverviewTasks";
+import { PartFailed } from "@/components/admin/PartFailed";
+import { mutedText, panel, partHeading } from "@/components/admin/productLook";
+import { RefreshButton } from "@/components/admin/RefreshButton";
+import {
+  getFeedState,
+  getKeywords,
+  getLatestImports,
+  getMissingImages,
+  getProductStatusCounts,
+  getReviewCounts,
+  getTypeStatusCounts,
+} from "@/lib/api/admin";
+import { orNull } from "@/lib/orNull";
+import { latestImports, overviewSummary, tasksOf } from "@/lib/overview";
 
-const loading = <p className="text-sm text-zinc-500">กำลังโหลด…</p>;
+/** Read once for the whole page, so its parts agree. What cannot be read is null, and only its part says so. */
+const readOverview = cache(async () => {
+  const [feed, review, products, types, missingImages, imports, categories] = await Promise.all([
+    orNull(getFeedState()),
+    orNull(getReviewCounts()),
+    orNull(getProductStatusCounts({})),
+    orNull(getTypeStatusCounts({})),
+    orNull(getMissingImages()),
+    orNull(getLatestImports()),
+    orNull(getKeywords()),
+  ]);
+  return {
+    feed,
+    products,
+    types,
+    neverImported: imports?.length === 0,
+    imports: imports && categories && latestImports(categories, imports),
+    tasks: tasksOf({ feed, review, products, missingImages }),
+    now: new Date().toISOString(),
+  };
+});
 
-export default function AdminHome() {
+export default function AdminOverviewPage() {
   return (
     <>
-      <section className="space-y-3">
-        <h1 className="text-lg font-semibold">รอตรวจ (REVIEW)</h1>
-        <p className="text-sm text-zinc-500">
-          รายการใหม่ที่ไฟล์จัดไว้กับสมาชิกจากหลายกลุ่ม — ตรวจแล้วกดปิดได้เมื่อมีราคา
-        </p>
-        <Suspense fallback={loading}>
-          <Products status="REVIEW" />
-        </Suspense>
-      </section>
-      <section id="feed" className="space-y-3">
-        <h2 className="text-lg font-semibold">ข้อมูลจาก feed</h2>
-        <p className="text-sm text-zinc-500">
-          โหลดไฟล์ feed จาก Shopee มาเก็บไว้ก่อน แล้วเช็คข้อมูล (ราคาที่ขาด รูป ประเภทร้าน stock คะแนน) ให้รายการที่รอ
-        </p>
-        <Suspense fallback={loading}>
-          <Feed />
-        </Suspense>
-      </section>
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">รอราคาจากฟีด</h2>
-        <p className="text-sm text-zinc-500">
-          ราคาในไฟล์เป็นตัวย่อ (เช่น &quot;1.0พัน&quot;) ซ่อนจากเว็บ user จนกว่าจะเช็คข้อมูลจาก feed แล้วได้ราคา
-        </p>
-        <Suspense fallback={loading}>
-          <Products status="PRICE_PENDING" />
-        </Suspense>
-      </section>
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">ไม่อยู่ในรอบนำเข้าล่าสุด</h2>
-        <p className="text-sm text-zinc-500">
-          ซ่อนจากเว็บ user แล้ว แต่ยังเป็นแถวปัจจุบัน เปิดหน้าสินค้าเพื่อตรวจว่าเลิกขายจริงหรือไม่ ถ้าเลิกขายให้ปิดสวิตช์ &quot;เปิดขาย&quot;
-        </p>
-        <Suspense fallback={loading}>
-          <Products status="NOT_IN_LATEST" />
-        </Suspense>
-      </section>
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">
-          นำเข้าล่าสุด <Link href="/admin/import" className="text-sm font-normal text-orange-700 hover:underline">นำเข้าไฟล์ใหม่</Link>
-        </h2>
-        <Suspense fallback={loading}>
-          <RecentImports />
-        </Suspense>
-      </section>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-semibold">ภาพรวม</h1>
+          <p className={`mt-1 text-sm ${mutedText}`}>
+            <Suspense fallback="กำลังโหลด…">
+              <Summary />
+            </Suspense>
+          </p>
+        </div>
+        <RefreshButton />
+      </div>
+      <Suspense>
+        <Overview />
+      </Suspense>
     </>
   );
 }
 
-async function Products({ status }: { status: "REVIEW" | "NOT_IN_LATEST" | "PRICE_PENDING" }) {
-  const page = await getAdminProducts({ status, size: 100 });
-  return <AdminProductTable products={page.items} />;
+async function Summary() {
+  const { neverImported, tasks } = await readOverview();
+  return neverImported ? "ยังไม่มีสินค้าในระบบ" : overviewSummary(tasks);
 }
 
-async function Feed() {
-  return <FeedPanel state={await getFeedState()} />;
+async function Overview() {
+  const { feed, products, types, neverImported, imports, tasks, now } = await readOverview();
+  if (neverImported) {
+    return <FirstImport />;
+  }
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="space-y-6">
+        <OverviewTasks tasks={tasks} />
+        {feed ? (
+          <FeedPanel title="ข้อมูลจาก feed" state={feed} now={now}>
+            <LastChecks checks={feed.checks} />
+          </FeedPanel>
+        ) : (
+          <PartFailed title="ข้อมูลจาก feed" />
+        )}
+      </div>
+      <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-1">
+        {products && types ? <OnSiteCard products={products} groupsOnSite={types.ON_SITE} /> : <PartFailed title="บนเว็บตอนนี้" />}
+        {imports ? <LatestImportsCard imports={imports} now={now} /> : <PartFailed title="นำเข้าล่าสุดของแต่ละคำค้น" />}
+      </div>
+    </div>
+  );
 }
 
-async function RecentImports() {
-  const [imports, categories] = await Promise.all([getRecentImports(), getKeywords()]);
-  return <ImportHistory imports={imports.slice(0, 5)} categories={categories} />;
+function FirstImport() {
+  return (
+    <section className={`flex flex-col items-center gap-3 p-10 text-center ${panel}`}>
+      <IconTile icon={FileUp} tone="orange" className="size-12" />
+      <div>
+        <h2 className={partHeading}>เริ่มจากนำเข้าไฟล์แรก</h2>
+        <p className={`mt-1 text-sm ${mutedText}`}>นำเข้าแล้วหน้านี้จะบอกว่าต้องทำอะไรต่อ และมีอะไรขึ้นเว็บแล้ว</p>
+      </div>
+      <ImportLink />
+    </section>
+  );
 }

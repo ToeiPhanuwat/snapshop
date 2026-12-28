@@ -21,6 +21,16 @@ test("on a wide screen the menu folds away and stays folded on the next page", a
   await expect(menu(page)).toBeVisible();
 });
 
+test("the overview says how much there is to review, as the menu does, and leads there", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(menu(page).getByRole("link", { name: /^REVIEW กลุ่มตามกฎ\s*รอตรวจ 2$/ })).toBeVisible();
+  const task = page.getByRole("region", { name: "งานที่ต้องทำ" }).getByRole("link", { name: /^REVIEW กลุ่มตามกฎ/ });
+  await expect(task).toContainText("2 กลุ่ม");
+  await task.click();
+  await expect(page).toHaveURL("/admin/rule-groups?status=WAITING");
+  await expect(page.getByRole("article")).toHaveCount(2);
+});
+
 test("on a phone the menu slides in and goes away once a page is chosen", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/admin");

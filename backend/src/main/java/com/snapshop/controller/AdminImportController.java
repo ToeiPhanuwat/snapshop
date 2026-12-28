@@ -48,4 +48,9 @@ public class AdminImportController {
 		return importService.recentImports();
 	}
 
+	@GetMapping("/latest")
+	public List<ImportResultResponse> latestImports() {
+		return importService.latestImports();
+	}
+
 }

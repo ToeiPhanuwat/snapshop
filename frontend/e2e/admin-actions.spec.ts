@@ -89,12 +89,14 @@ test("the status cards and the search narrow the list together, and one button c
   await expect(rows).toHaveCount(all);
 });
 
-test("the feed buttons are off and say why when no feed link is set", async ({ page }) => {
-  await page.goto("/admin");
-  const load = page.getByRole("button", { name: "โหลดไฟล์ feed" });
-  await expect(load).toBeDisabled();
-  await expect(load).toHaveAccessibleDescription("ยังไม่ได้ตั้งค่า FEED_URL");
-  const check = page.getByRole("button", { name: "เช็คข้อมูลจาก feed" });
-  await expect(check).toBeDisabled();
-  await expect(check).toHaveAccessibleDescription(/ยังไม่มีไฟล์ feed/);
-});
+for (const path of ["/admin", "/admin/feed"]) {
+  test(`the feed buttons on ${path} are off and say why when no feed link is set`, async ({ page }) => {
+    await page.goto(path);
+    const load = page.getByRole("button", { name: "โหลดไฟล์ feed" });
+    await expect(load).toBeDisabled();
+    await expect(load).toHaveAccessibleDescription("ยังไม่ได้ตั้งค่า FEED_URL");
+    const check = page.getByRole("button", { name: "เช็คข้อมูล" });
+    await expect(check).toBeDisabled();
+    await expect(check).toHaveAccessibleDescription(/โหลดไฟล์ก่อนจึงเช็คได้$/);
+  });
+}

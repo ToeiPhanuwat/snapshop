@@ -38,7 +38,8 @@ test("the admin previews the sample file, imports it and sees what changed", asy
   await expect(page.getByRole("row", { name: /e2e-import\.csv/ })).toContainText("Dr. PONG");
 
   await page.getByRole("link", { name: "มี 18 รายการรอข้อมูลจาก feed — ไปเช็คข้อมูล →" }).click();
-  await expect(page).toHaveURL(/\/admin#feed$/);
+  await expect(page).toHaveURL("/admin/feed");
+  await expect(page.getByRole("heading", { name: "ข้อมูลจาก feed" })).toBeVisible();
 });
 
 test("the same file dropped on the page shows that nothing would change, and cancelling leaves it at that", async ({ page }) => {
@@ -55,10 +56,12 @@ test("the same file dropped on the page shows that nothing would change, and can
 
 test("the item whose price is abbreviated waits for the feed price", async ({ page }) => {
   await page.goto("/admin");
-  const pending = page.locator("section", { has: page.getByRole("heading", { name: "รอราคาจากฟีด" }) });
-  await expect(pending.getByText(`${SERUM} ขวดใหญ่`)).toBeVisible();
-  await expect(pending.getByText("รอราคาจากฟีด", { exact: true }).first()).toBeVisible();
-  await expect(pending.getByText(NIGHT_CREAM)).toHaveCount(0);
+  await page.getByRole("region", { name: "บนเว็บตอนนี้" }).getByRole("link", { name: /^รอราคาจากฟีด\s*1$/ }).click();
+  await expect(page).toHaveURL("/admin/products?status=PRICE_PENDING");
+  const pending = page.getByRole("rowgroup").filter({ has: page.getByRole("switch") });
+  await expect(pending).toHaveCount(1);
+  await expect(pending).toContainText(`${SERUM} ขวดใหญ่`);
+  await expect(pending.getByText("รอราคาจากฟีด", { exact: true })).toBeVisible();
 });
 
 // Checked here, on the freshly imported data: a later test moves this item into another group.

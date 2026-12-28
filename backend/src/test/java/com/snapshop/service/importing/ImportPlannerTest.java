@@ -194,6 +194,16 @@ class ImportPlannerTest {
 		assertThat(single(plan.newVersions()).status()).isEqualTo(ProductStatus.REVIEW);
 	}
 
+	@Test
+	void reviewOfAnItemWithoutAPriceStaysAsWell() {
+		state.activeWithoutPrice(1, 10, ProductStatus.REVIEW);
+
+		ImportPlan plan = plan(row(1, "E001", "S", null));
+
+		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.REVIEW, null));
+		assertThat(plan.feedItemIds()).containsExactly(1L);
+	}
+
 	// ---- items missing from this round ----
 
 	@Test
@@ -395,7 +405,11 @@ class ImportPlannerTest {
 		}
 
 		State activeWithoutPrice(long itemId, long typeId) {
-			active.put(itemId, new ActiveVersion(1000 + itemId, itemId, typeId, null, ProductStatus.PRICE_PENDING));
+			return activeWithoutPrice(itemId, typeId, ProductStatus.PRICE_PENDING);
+		}
+
+		State activeWithoutPrice(long itemId, long typeId, ProductStatus status) {
+			active.put(itemId, new ActiveVersion(1000 + itemId, itemId, typeId, null, status));
 			typeByItem.put(itemId, typeId);
 			return this;
 		}

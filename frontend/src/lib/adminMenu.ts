@@ -1,4 +1,4 @@
-import { Boxes, FileUp, ImageIcon, ImageOff, LayoutDashboard, ListChecks, Package, type LucideIcon } from "lucide-react";
+import { Boxes, FileUp, ImageIcon, ImageOff, LayoutDashboard, ListChecks, Package, PackageSearch, Rss, type LucideIcon } from "lucide-react";
 
 export type AdminMenuItem = { href: string; label: string; icon: LucideIcon };
 
@@ -10,6 +10,7 @@ export const ADMIN_MENU: { title: string; items: AdminMenuItem[] }[] = [
     items: [
       { href: "/admin/products", label: "สินค้า", icon: Package },
       { href: "/admin/types", label: "กลุ่ม", icon: Boxes },
+      { href: "/admin/item-review", label: "REVIEW กลุ่มสินค้า", icon: PackageSearch },
       { href: "/admin/rule-groups", label: "REVIEW กลุ่มตามกฎ", icon: ListChecks },
     ],
   },
@@ -17,6 +18,7 @@ export const ADMIN_MENU: { title: string; items: AdminMenuItem[] }[] = [
     title: "นำเข้า & รูปภาพ",
     items: [
       { href: "/admin/import", label: "นำเข้าไฟล์", icon: FileUp },
+      { href: "/admin/feed", label: "ข้อมูลจาก feed", icon: Rss },
       { href: "/admin/images", label: "นำเข้ารูปสินค้า", icon: ImageIcon },
       { href: "/admin/image-export", label: "Export รหัสไม่มีรูป", icon: ImageOff },
     ],

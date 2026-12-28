@@ -1,151 +1,203 @@
 "use client";
 
-import { useActionState, useId } from "react";
+import { ChevronRight, CircleCheck, Download, LoaderCircle, RotateCw, ScanSearch, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { useActionState, useId, type ReactNode } from "react";
 import { checkFeedAction, deleteFeedAction, loadFeedAction, type ActionState } from "@/app/admin/actions";
-import { Badge, type BadgeTone } from "@/components/ui/Badge";
-import { formatDateTime } from "@/lib/format";
+import { formatClock, formatDuration, minutesBetween } from "@/lib/duration";
 import { formatBytes } from "@/lib/imageFile";
-import type { FeedState, FeedSyncOutcome, FeedSyncRun } from "@/types/api";
+import { NO_PRODUCT_FILTERS, productsHref } from "@/lib/productFilters";
+import type { FeedState } from "@/types/api";
 import { ActionMessage } from "./ActionMessage";
 import { AutoRefresh } from "./AutoRefresh";
+import { DeleteFeedFile } from "./DeleteFeedFile";
+import { mutedText, outlineButton, panel, pill, primaryButton, TONE } from "./productLook";
 
-const OUTCOME: Record<FeedSyncOutcome, { label: string; tone: BadgeTone }> = {
-  RUNNING: { label: "กำลังทำ", tone: "info" },
-  DONE: { label: "เสร็จ", tone: "ok" },
-  INCOMPLETE: { label: "ไม่ครบ", tone: "warn" },
-  RATE_LIMITED: { label: "ถูกจำกัด (429)", tone: "danger" },
-  FAILED: { label: "ล้มเหลว", tone: "danger" },
-};
-
-const PRIMARY = "bg-orange-600 text-white hover:bg-orange-700";
-const DANGER = "text-rose-700 ring-1 ring-inset ring-rose-300";
+const count = (n: number) => n.toLocaleString("th-TH");
 
 /**
  * Load the feed file, look the waiting items up in it, delete it. The backend says which of the three is possible
- * now; the page reloads its data while that answer can change by itself.
+ * now, so a job started on one page shows as running on every other. The page reloads its data while that can change
+ * by itself.
+ *
+ * @param now when the page was made; the browser's own clock would give other minutes than the server's
  */
-export function FeedPanel({ state }: { state: FeedState }) {
+export function FeedPanel({ title, state, now, children }: { title: string; state: FeedState; now: string; children?: ReactNode }) {
   const [loaded, load, loading] = useActionState(loadFeedAction, null);
   const [checked, check, checking] = useActionState(checkFeedAction, null);
   const [deleted, remove, deleting] = useActionState(deleteFeedAction, null);
+  const headingId = useId();
+  /** One of the three requests is on its way. */
   const asking = loading || checking || deleting;
   return (
-    <div className="space-y-3">
+    <section aria-labelledby={headingId} className={`overflow-hidden ${panel}`}>
       <AutoRefresh active={state.running !== null || state.file !== null || state.retryAt !== null} />
-      <Facts state={state} />
-      <div className="flex flex-wrap gap-4">
-        <Step
-          label={state.running === "LOAD" ? "กำลังโหลดไฟล์ feed…" : "โหลดไฟล์ feed"}
-          look={PRIMARY} action={load} asking={asking} refusal={state.loadRefusal} answer={loaded}
-        />
-        <Step
-          label={state.running === "CHECK" ? "กำลังเช็คข้อมูลจาก feed…" : "เช็คข้อมูลจาก feed"}
-          look={PRIMARY} action={check} asking={asking} refusal={state.checkRefusal} answer={checked}
-        />
-        <Step
-          label="ลบไฟล์ feed" look={DANGER} action={remove} asking={asking} refusal={state.deleteRefusal} answer={deleted}
-          question="ลบไฟล์ feed ในเครื่อง? ถ้าจะใช้อีกต้องโหลดใหม่จาก Shopee ซึ่งอาจถูกจำกัด (429)"
-        />
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3 light:border-slate-100">
+        <h2 id={headingId} className="text-sm font-semibold">
+          {title}
+        </h2>
+        <FilePill state={state} now={now} />
       </div>
-      <Checks runs={state.checks} />
-    </div>
+      <ol className="grid divide-y divide-slate-800 sm:grid-cols-2 sm:divide-x sm:divide-y-0 light:divide-slate-100">
+        <Step number={1} title="โหลดไฟล์จาก Shopee" done={state.file !== null}>
+          {state.file ? (
+            <>
+              <p className={note}>
+                {formatBytes(state.file.sizeBytes)} โหลดเมื่อ {formatClock(state.file.loadedAt)} ใช้ได้ถึง {formatClock(state.file.expiresAt)}
+              </p>
+              <DeleteFeedFile action={remove} disabled={asking || state.deleteRefusal !== null} />
+            </>
+          ) : (
+            <Load state={state} now={now} asking={asking} action={load} />
+          )}
+          <Refused answer={loaded} />
+          <Refused answer={deleted} />
+        </Step>
+        <Step number={2} title="เช็คข้อมูลให้รายการที่รอ" done={nothingToCheck(state)}>
+          <Check state={state} asking={asking} action={check} />
+          <Refused answer={checked} />
+        </Step>
+      </ol>
+      {children}
+    </section>
   );
 }
 
-interface StepProps {
-  label: string;
-  look: string;
-  action: () => void;
-  /** One of the three requests is on its way. */
-  asking: boolean;
-  refusal: string | null;
-  answer: ActionState;
-  /** Asked before the action runs. */
-  question?: string;
+const note = `-mt-2 text-xs leading-relaxed ${mutedText}`;
+
+function FilePill({ state: { file, retryAt, running }, now }: { state: FeedState; now: string }) {
+  const [tone, text] =
+    running === "LOAD" ? (["sky", "กำลังโหลดไฟล์"] as const)
+    : running === "CHECK" ? (["sky", "กำลังเช็ค"] as const)
+    : file ? (["emerald", `ไฟล์ใช้ได้อีก ${formatDuration(minutesBetween(now, file.expiresAt))}`] as const)
+    : retryAt ? (["rose", "Shopee จำกัดการโหลด"] as const)
+    : (["slate", "ไม่มีไฟล์"] as const);
+  return <span className={`${pill} ${TONE[tone]}`}>{text}</span>;
 }
 
-function Step({ label, look, action, asking, refusal, answer, question }: StepProps) {
-  const reason = useId();
+function Step({ number, title, done, children }: { number: number; title: string; done: boolean; children: ReactNode }) {
   return (
-    <form
-      action={action}
-      onSubmit={(event) => {
-        if (question && !confirm(question)) {
-          event.preventDefault();
-        }
-      }}
-      className="max-w-64 space-y-1"
-    >
+    <li className="flex gap-3 p-4">
+      {done ? (
+        <CircleCheck className="size-6 shrink-0 text-emerald-400 light:text-emerald-600" aria-label="เสร็จแล้ว" />
+      ) : (
+        <span className={`flex size-6 shrink-0 items-center justify-center rounded-full border border-slate-600 text-xs font-semibold light:border-slate-300 ${mutedText}`}>
+          {number}
+        </span>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2.5">
+        <h3 className="text-sm font-medium leading-6">{title}</h3>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+function Load({ state, now, asking, action }: { state: FeedState; now: string; asking: boolean; action: () => void }) {
+  const { running, lastLoad, loadRefusal, waitingCount } = state;
+  const busy = running === "LOAD";
+  const failed = !busy && lastLoad?.outcome === "FAILED";
+  const reasonId = useId();
+  return (
+    <>
+      {busy ? null : <LoadNote id={reasonId} state={state} now={now} />}
+      <Act action={action} disabled={asking || loadRefusal !== null} primary={waitingCount > 0} icon={failed ? RotateCw : Download} busy={busy} describedBy={reasonId}>
+        {busy ? "กำลังโหลด…" : failed ? "ลองโหลดใหม่" : "โหลดไฟล์ feed"}
+      </Act>
+    </>
+  );
+}
+
+function LoadNote({ id, state: { retryAt, loadRefusal, lastLoad, waitingCount }, now }: { id: string; state: FeedState; now: string }) {
+  if (!retryAt && !loadRefusal && lastLoad?.outcome === "FAILED") {
+    return (
+      <p id={id} className="-mt-2 text-xs leading-relaxed text-rose-400 light:text-rose-700">
+        ครั้งล่าสุด {formatClock(lastLoad.startedAt)} ไม่สำเร็จ: {lastLoad.message}
+      </p>
+    );
+  }
+  const text = retryAt
+    ? `Shopee ให้รอ โหลดใหม่ได้หลัง ${formatClock(retryAt)} (อีก ${formatDuration(minutesBetween(now, retryAt))})`
+    : (loadRefusal ?? (waitingCount > 0 ? "ยังไม่มีไฟล์ในเครื่อง ไฟล์ใหญ่ราว 4 GB" : "ยังไม่ต้องโหลด เพราะไม่มีรายการรอ"));
+  return (
+    <p id={id} className={note}>
+      {text}
+    </p>
+  );
+}
+
+/** Nothing waits, or everything that waits was already looked up in this file. */
+function nothingToCheck({ file, running, waitingCount, checkableCount }: FeedState): boolean {
+  return waitingCount === 0 || (file !== null && running !== "CHECK" && checkableCount === 0);
+}
+
+function Check({ state, asking, action }: { state: FeedState; asking: boolean; action: () => void }) {
+  const { file, running, waitingCount, checkableCount, checkRefusal } = state;
+  const reasonId = useId();
+  if (waitingCount === 0) {
+    return <p className={note}>ไม่มีรายการรอข้อมูล</p>;
+  }
+  if (nothingToCheck(state)) {
+    return (
+      <>
+        <p className={note}>เช็คกับไฟล์นี้ครบแล้ว ไม่พบ {count(waitingCount)} รายการ เช็คใหม่ได้เมื่อมีไฟล์ใหม่</p>
+        <Link
+          href={productsHref({ ...NO_PRODUCT_FILTERS, status: "PRICE_PENDING" })}
+          className="inline-flex items-center gap-1 text-xs font-medium text-orange-400 hover:underline light:text-orange-700"
+        >
+          ดูรายการที่ยังรอราคา <ChevronRight className="size-3.5" aria-hidden="true" />
+        </Link>
+      </>
+    );
+  }
+  const busy = running === "CHECK";
+  return (
+    <>
+      {busy ? null : (
+        <p id={reasonId} className={note}>
+          {file ? `${count(checkableCount)} รายการยังไม่ได้เช็คกับไฟล์นี้` : `รอ ${count(waitingCount)} รายการ โหลดไฟล์ก่อนจึงเช็คได้`}
+        </p>
+      )}
+      <Act action={action} disabled={asking || checkRefusal !== null} primary={file !== null} icon={ScanSearch} busy={busy} describedBy={reasonId}>
+        {busy ? "กำลังเช็ค…" : "เช็คข้อมูล"}
+      </Act>
+    </>
+  );
+}
+
+function Act({
+  action,
+  disabled,
+  primary,
+  icon: Icon,
+  busy,
+  describedBy,
+  children,
+}: {
+  action: () => void;
+  disabled: boolean;
+  primary: boolean;
+  icon: LucideIcon;
+  /** The job itself runs, perhaps started elsewhere. */
+  busy: boolean;
+  describedBy: string;
+  children: ReactNode;
+}) {
+  return (
+    <form action={action}>
       <button
-        type="submit"
-        disabled={asking || refusal !== null}
-        aria-describedby={refusal ? reason : undefined}
-        className={`rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50 ${look}`}
+        disabled={disabled || busy}
+        aria-describedby={busy ? undefined : describedBy}
+        className={`inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm ${primary ? primaryButton : outlineButton}`}
       >
-        {label}
+        {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Icon className="size-4" aria-hidden="true" />}
+        {children}
       </button>
-      {refusal ? <p id={reason} className="text-xs text-zinc-500">{refusal}</p> : null}
-      <ActionMessage state={answer} />
     </form>
   );
 }
 
-function Facts({ state: { file, retryAt, waitingCount, checkableCount, lastLoad } }: { state: FeedState }) {
-  const facts: [string, string][] = [
-    ["ไฟล์ในเครื่อง", file ? `โหลดเมื่อ ${formatDateTime(file.loadedAt)} (${formatBytes(file.sizeBytes)})` : "ไม่มี"],
-  ];
-  if (file) {
-    facts.push(["หมดอายุ", formatDateTime(file.expiresAt)]);
-  }
-  if (retryAt) {
-    facts.push(["โหลดใหม่ได้หลัง", formatDateTime(retryAt)]);
-  }
-  facts.push(["รายการที่รอ", file ? `${waitingCount} (ยังไม่เช็คกับไฟล์นี้ ${checkableCount})` : String(waitingCount)]);
-  if (lastLoad && lastLoad.outcome !== "DONE") {
-    facts.push(["โหลดครั้งล่าสุด", `${OUTCOME[lastLoad.outcome].label} ${lastLoad.message ?? ""}`]);
-  }
-  return (
-    <dl className="grid gap-x-6 gap-y-2 rounded-xl bg-white p-4 text-sm ring-1 ring-zinc-200 sm:grid-cols-2">
-      {facts.map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-xs text-zinc-500">{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function Checks({ runs }: { runs: FeedSyncRun[] }) {
-  if (runs.length === 0) {
-    return <p className="text-sm text-zinc-500">ยังไม่เคยเช็คข้อมูลจาก feed</p>;
-  }
-  return (
-    <div className="overflow-x-auto rounded-xl bg-white ring-1 ring-zinc-200">
-      <table className="w-full text-left text-sm">
-        <thead className="text-xs text-zinc-500">
-          <tr>
-            <th className="p-3">เริ่มเช็ค</th>
-            <th className="p-3">สถานะ</th>
-            <th className="p-3 text-right">เช็ค</th>
-            <th className="p-3 text-right">เจอ</th>
-            <th className="p-3">หมายเหตุ</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-100">
-          {runs.slice(0, 5).map((run) => (
-            <tr key={run.runId}>
-              <td className="whitespace-nowrap p-3">{formatDateTime(run.startedAt)}</td>
-              <td className="p-3">
-                <Badge tone={OUTCOME[run.outcome].tone}>{OUTCOME[run.outcome].label}</Badge>
-              </td>
-              <td className="p-3 text-right">{run.requestedCount}</td>
-              <td className="p-3 text-right">{run.foundCount}</td>
-              <td className="p-3 text-zinc-600">{run.message}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+/** Why a request was refused. That one was accepted shows on its button. */
+function Refused({ answer }: { answer: ActionState }) {
+  return answer && !answer.ok ? <ActionMessage state={answer} themed /> : null;
 }

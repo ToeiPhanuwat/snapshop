@@ -3,18 +3,24 @@ import { headers } from "next/headers";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   addKeyword,
+  confirmItemReview,
   confirmRuleGroup,
   checkFeed,
   deleteFeed,
   getAdminProducts,
   getAdminTypes,
   getTypeStatusCounts,
+  getFeedChecks,
+  getFeedLoads,
   getFeedState,
   getImageTargets,
+  getItemReviews,
   getKeywords,
+  getLatestImports,
   getMissingImages,
   getProductStatusCounts,
   getRecentImports,
+  getReviewCounts,
   getRuleGroups,
   importFile,
   loadFeed,
@@ -110,10 +116,22 @@ describe("reads", () => {
     ["getKeywords", getKeywords, "/api/admin/keywords"],
     ["getMissingImages", getMissingImages, "/api/admin/missing-images"],
     ["getRuleGroups", getRuleGroups, "/api/admin/rule-groups"],
+    ["getItemReviews", getItemReviews, "/api/admin/item-reviews"],
+    ["getReviewCounts", getReviewCounts, "/api/admin/review-counts"],
+    ["getLatestImports", getLatestImports, "/api/admin/imports/latest"],
   ] as const)("%s returns what the backend lists", async (_, read, path) => {
     fetch.mockResolvedValue(json(200, [{ id: 1 }]));
     expect(await read()).toEqual([{ id: 1 }]);
     expect(backendCall()).toMatchObject({ url: `http://backend:8080${path}`, method: "GET" });
+  });
+
+  test.each([
+    ["getFeedChecks", getFeedChecks, "checks"],
+    ["getFeedLoads", getFeedLoads, "loads"],
+  ] as const)("%s asks for one page of the history", async (_, read, path) => {
+    fetch.mockResolvedValue(json(200, { items: [], page: 2, size: 25, total: 51 }));
+    expect(await read({ page: 2, size: 25 })).toMatchObject({ total: 51 });
+    expect(backendCall().url).toBe(`http://backend:8080/api/admin/feed/${path}?page=2&size=25`);
   });
 
   test("a failed read throws to the error page", async () => {
@@ -169,6 +187,15 @@ describe("writes", () => {
     expect(call.headers.get("Content-Type")).toBe("application/json");
     expect(call.headers.get("Authorization")).toBe(adminLogin);
     expect(JSON.parse(call.body as string)).toEqual({ mergeTypeCodes: ["PT000011"] });
+  });
+
+  test("confirmItemReview sends the group chosen for the item", async () => {
+    fetch.mockResolvedValue(json(200, { itemId: 57, status: "OK" }));
+    expect(await confirmItemReview(57, "PT000002")).toEqual({ ok: true, data: { itemId: 57, status: "OK" } });
+    const call = backendCall();
+    expect(call).toMatchObject({ url: "http://backend:8080/api/admin/item-reviews/57/confirm", method: "POST" });
+    expect(call.headers.get("Content-Type")).toBe("application/json");
+    expect(JSON.parse(call.body as string)).toEqual({ productTypeCode: "PT000002" });
   });
 
   test("addKeyword sends the keyword as JSON", async () => {

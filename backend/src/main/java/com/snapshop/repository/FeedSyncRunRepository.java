@@ -1,6 +1,7 @@
 package com.snapshop.repository;
 
 import com.snapshop.dto.response.FeedSyncRunResponse;
+import com.snapshop.dto.response.PageResponse;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -48,8 +49,20 @@ public class FeedSyncRunRepository {
 				WHERE outcome = 'RUNNING'""").param("now", Timestamp.from(now)).update();
 	}
 
+	/** The last five; {@link #page} has them all. */
 	public List<FeedSyncRunResponse> recent() {
-		return jdbc.sql(SELECT + " ORDER BY run_id DESC LIMIT 20").query(FeedSyncRunRepository::row).list();
+		return rows(0, 5);
+	}
+
+	/** Newest first. */
+	public PageResponse<FeedSyncRunResponse> page(int page, int size) {
+		long total = jdbc.sql("SELECT count(*) FROM feed_sync_run").query(Long.class).single();
+		return new PageResponse<>(rows(page, size), page, size, total);
+	}
+
+	private List<FeedSyncRunResponse> rows(int page, int size) {
+		return jdbc.sql(SELECT + " ORDER BY run_id DESC LIMIT :size OFFSET :skipped")
+				.param("size", size).param("skipped", (long) page * size).query(FeedSyncRunRepository::row).list();
 	}
 
 	private static final String SELECT = """

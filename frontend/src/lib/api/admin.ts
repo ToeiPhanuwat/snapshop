@@ -1,6 +1,7 @@
 import "server-only";
 
 import { headers } from "next/headers";
+import { cache } from "react";
 import { basicAuthHeader, isAdminAuthorization } from "@/lib/auth";
 import type {
   AdminProduct,
@@ -9,13 +10,17 @@ import type {
   AdminTypeSort,
   AdminTypeStatus,
   Category,
+  FeedLoad,
   FeedState,
+  FeedSyncRun,
   ImportPreview,
   ImportResult,
+  ItemReview,
   Keyword,
   MissingImages,
   Page,
   ProductImageTarget,
+  ReviewCounts,
   RuleGroupReview,
   ShopType,
   TypeKind,
@@ -84,6 +89,11 @@ export function getRecentImports(): Promise<ImportResult[]> {
   return adminGet("/api/admin/imports");
 }
 
+/** The latest import of every search keyword that has one, newest first. */
+export function getLatestImports(): Promise<ImportResult[]> {
+  return adminGet("/api/admin/imports/latest");
+}
+
 /** Every shop category with its search keywords. */
 export function getKeywords(): Promise<Category[]> {
   return adminGet("/api/admin/keywords");
@@ -131,6 +141,23 @@ export function getRuleGroups(): Promise<RuleGroupReview[]> {
   return adminGet("/api/admin/rule-groups");
 }
 
+/** The items outside rule groups whose group has to be checked. */
+export function getItemReviews(): Promise<ItemReview[]> {
+  return adminGet("/api/admin/item-reviews");
+}
+
+/** Puts the item in the group and passes its review; 404 and 409 say why it was refused. */
+export function confirmItemReview(itemId: number, productTypeCode: string): Promise<Result<AdminProduct>> {
+  return adminRequest(`/api/admin/item-reviews/${itemId}/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ productTypeCode }),
+  });
+}
+
+/** Asked for by the menu and by the page itself; one render asks the backend once. */
+export const getReviewCounts = cache((): Promise<ReviewCounts> => adminGet("/api/admin/review-counts"));
+
 /** Merges the ticked name groups into the rule group and passes its items; 409 says why it was refused. */
 export function confirmRuleGroup(code: string, mergeTypeCodes: string[]): Promise<Result<void>> {
   return adminRequest(`/api/admin/rule-groups/${encodeURIComponent(code)}/confirm`, {
@@ -151,6 +178,16 @@ export function reactivate(itemId: number): Promise<Result<AdminProduct>> {
 
 export function getFeedState(): Promise<FeedState> {
   return adminGet("/api/admin/feed");
+}
+
+/** Every look-up in the feed file there was, newest first. */
+export function getFeedChecks(params: { page: number; size: number }): Promise<Page<FeedSyncRun>> {
+  return adminGet("/api/admin/feed/checks" + query(params));
+}
+
+/** Every load of the feed file there was, newest first. */
+export function getFeedLoads(params: { page: number; size: number }): Promise<Page<FeedLoad>> {
+  return adminGet("/api/admin/feed/loads" + query(params));
 }
 
 /** The three feed jobs. 409 carries the reason one cannot start now; the admin reads it. */

@@ -13,6 +13,7 @@ import java.util.List;
  * @param retryAt        Shopee asked us not to load again before this time; null when there is nothing to wait for
  * @param waitingCount   items that still need something from the feed
  * @param checkableCount those not yet looked up in the stored file
+ * @param checks        the last few look-ups, newest first
  */
 public record FeedStateResponse(
 		File file,

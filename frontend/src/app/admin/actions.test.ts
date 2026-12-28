@@ -3,6 +3,7 @@ import { refresh } from "next/cache";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   addKeyword,
+  confirmItemReview,
   confirmRuleGroup,
   checkFeed,
   deleteFeed,
@@ -20,6 +21,7 @@ import type { Result } from "@/lib/api/http";
 import { adminProduct, importPreview, importResult, imageTarget } from "@/test/fixtures";
 import {
   addKeywordAction,
+  confirmItemReviewAction,
   confirmRuleGroupAction,
   checkFeedAction,
   deleteFeedAction,
@@ -35,6 +37,7 @@ import {
 
 vi.mock("@/lib/api/admin", () => ({
   addKeyword: vi.fn(),
+  confirmItemReview: vi.fn(),
   confirmRuleGroup: vi.fn(),
   checkFeed: vi.fn(),
   deleteFeed: vi.fn(),
@@ -229,6 +232,47 @@ describe("moveAction", () => {
   test("passes on why the move was refused", async () => {
     vi.mocked(moveProduct).mockResolvedValue(failed(404, { detail: "ไม่พบกลุ่ม PT999999" }));
     expect(await moveAction(null, form({ itemId: "1001", productTypeCode: "PT999999" }))).toMatchObject({
+      ok: false,
+      message: "ไม่พบกลุ่ม PT999999",
+    });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("confirmItemReviewAction", () => {
+  const confirmed = (fields: Partial<Parameters<typeof adminProduct>[0]> = {}) =>
+    vi.mocked(confirmItemReview).mockResolvedValue(okResult(adminProduct({ productTypeCode: "PT000002", ...fields })));
+
+  test.each([
+    ["PT000002", "ยืนยันกลุ่มแล้ว ขึ้นเว็บแล้ว"],
+    ["PT000001", "ย้ายไป PT000002 แล้ว ขึ้นเว็บแล้ว"],
+  ])("puts an item the system had in %s in the group chosen", async (from, message) => {
+    confirmed();
+    expect(await confirmItemReviewAction(null, form({ itemId: "57", from, productTypeCode: " pt000002 " }))).toEqual({ ok: true, message });
+    expect(confirmItemReview).toHaveBeenCalledWith(57, "PT000002");
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  test("says when the item still has to wait for a price", async () => {
+    confirmed({ status: "PRICE_PENDING", onUserSite: false });
+    expect(await confirmItemReviewAction(null, form({ itemId: "57", from: "PT000002", productTypeCode: "PT000002" }))).toEqual({
+      ok: true,
+      warning: true,
+      message: "ยืนยันกลุ่มแล้ว จะขึ้นเว็บเมื่อได้ราคาจากฟีด",
+    });
+  });
+
+  test("asks for a group code when none was typed", async () => {
+    expect(await confirmItemReviewAction(null, form({ itemId: "57", from: "PT000001", productTypeCode: "  " }))).toEqual({
+      ok: false,
+      message: "กรุณาใส่รหัสกลุ่ม เช่น PT000001",
+    });
+    expect(confirmItemReview).not.toHaveBeenCalled();
+  });
+
+  test("passes on why it was refused, and keeps the card as it is", async () => {
+    vi.mocked(confirmItemReview).mockResolvedValue(failed(404, { detail: "ไม่พบกลุ่ม PT999999" }));
+    expect(await confirmItemReviewAction(null, form({ itemId: "57", from: "PT000001", productTypeCode: "PT999999" }))).toMatchObject({
       ok: false,
       message: "ไม่พบกลุ่ม PT999999",
     });

@@ -13,7 +13,7 @@ import java.util.List;
  * @param similarGroups name groups outside this rule group that the user site shows and whose name is similar
  */
 public record RuleGroupReviewResponse(String code, String name, int pendingCount, List<NameGroup> nameGroups,
-		List<OffCardGroup> alreadyMerged, List<OffCardGroup> otherRuleGroups, List<SimilarGroup> similarGroups) {
+		List<OffCardGroup> alreadyMerged, List<OffCardGroup> otherRuleGroups, List<GroupOnSiteResponse> similarGroups) {
 
 	/**
 	 * @param mergedIntoCode the rule group this name group was already merged into; null when not merged
@@ -39,15 +39,6 @@ public record RuleGroupReviewResponse(String code, String name, int pendingCount
 	 * @param minPrice     null when it is none, like maxPrice
 	 */
 	public record OffCardGroup(String code, String name, int visibleCount, BigDecimal minPrice, BigDecimal maxPrice) {
-	}
-
-	/**
-	 * @param mergedIntoCode the rule group whose name the user site shows it under; null when not merged
-	 * @param visibleCount   items the user site shows; the prices and the image are of these
-	 * @param imageUrl       null when none of them has an image
-	 */
-	public record SimilarGroup(String code, String name, String mergedIntoCode, int visibleCount, BigDecimal minPrice,
-			BigDecimal maxPrice, String imageUrl) {
 	}
 
 }

@@ -2,6 +2,7 @@ package com.snapshop.controller;
 
 import static com.snapshop.TestCsv.csv;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
@@ -343,7 +344,56 @@ class AdminFeedControllerTest {
 	}
 
 	@Test
+	void theHistoryHasEveryCheckNewestFirstPageByPage() throws Exception {
+		jdbc.sql("""
+				INSERT INTO feed_sync_run (started_at, finished_at, requested_count, found_count, outcome, message)
+				SELECT now(), now(), n, n - 1, 'DONE', 'รอบ ' || n FROM generate_series(1, 27) n""").update();
+
+		mvc.perform(get("/api/admin/feed/checks").param("size", "25").with(ADMIN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.total").value(27))
+				.andExpect(jsonPath("$.items.length()").value(25))
+				.andExpect(jsonPath("$.items[0].runId").value(27))
+				.andExpect(jsonPath("$.items[0].requestedCount").value(27))
+				.andExpect(jsonPath("$.items[0].foundCount").value(26))
+				.andExpect(jsonPath("$.items[0].message").value("รอบ 27"));
+		mvc.perform(get("/api/admin/feed/checks").param("size", "25").param("page", "1").with(ADMIN))
+				.andExpect(jsonPath("$.items[*].runId", contains(2, 1)));
+		mvc.perform(get("/api/admin/feed").with(ADMIN))
+				.andExpect(jsonPath("$.checks[*].runId", contains(27, 26, 25, 24, 23)));
+	}
+
+	@Test
+	void theHistoryHasEveryLoadWithItsSizeAndWhyItFailed() throws Exception {
+		jdbc.sql("""
+				INSERT INTO feed_file (started_at, finished_at, outcome, size_bytes, message) VALUES
+				(now(), now(), 'DONE', 4000000000, NULL), (now(), now(), 'FAILED', NULL, 'หลุด')""").update();
+
+		mvc.perform(get("/api/admin/feed/loads").with(ADMIN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.total").value(2))
+				.andExpect(jsonPath("$.items[*].fileId", contains(2, 1)))
+				.andExpect(jsonPath("$.items[0].message").value("หลุด"))
+				.andExpect(jsonPath("$.items[0].sizeBytes").value(nullValue()))
+				.andExpect(jsonPath("$.items[1].outcome").value("DONE"))
+				.andExpect(jsonPath("$.items[1].sizeBytes").value(4000000000L));
+		mvc.perform(get("/api/admin/feed/loads").param("size", "1").param("page", "1").with(ADMIN))
+				.andExpect(jsonPath("$.items[*].fileId", contains(1)));
+	}
+
+	@Test
+	void refusesAHistoryPageThatCannotBe() throws Exception {
+		for (String list : List.of("checks", "loads")) {
+			mvc.perform(get("/api/admin/feed/" + list).param("size", "201").with(ADMIN)).andExpect(status().isBadRequest());
+			mvc.perform(get("/api/admin/feed/" + list).param("size", "0").with(ADMIN)).andExpect(status().isBadRequest());
+			mvc.perform(get("/api/admin/feed/" + list).param("page", "-1").with(ADMIN)).andExpect(status().isBadRequest());
+		}
+	}
+
+	@Test
 	void needsAdminLogin() throws Exception {
+		mvc.perform(get("/api/admin/feed/checks")).andExpect(status().isUnauthorized());
+		mvc.perform(get("/api/admin/feed/loads")).andExpect(status().isUnauthorized());
 		mvc.perform(get("/api/admin/feed")).andExpect(status().isUnauthorized());
 		mvc.perform(post("/api/admin/feed/file")).andExpect(status().isUnauthorized());
 		mvc.perform(delete("/api/admin/feed/file")).andExpect(status().isUnauthorized());

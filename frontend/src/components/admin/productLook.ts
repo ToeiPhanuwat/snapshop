@@ -9,6 +9,11 @@ export const pill = "inline-flex items-center gap-1 whitespace-nowrap rounded-fu
 export const codeChip =
   "rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-orange-400 hover:underline light:bg-slate-100 light:text-orange-700";
 export const mutedText = "text-slate-400 light:text-slate-500";
+/** The heading of a part of a page. */
+export const partHeading = "text-sm font-semibold";
+export const dividedRows = "divide-y divide-slate-800 light:divide-slate-100";
+export const hoveredRow = "transition-colors hover:bg-slate-800/40 light:hover:bg-orange-50/40";
+export const smallLink = "inline-flex items-center gap-1 text-xs font-medium text-orange-400 hover:underline light:text-orange-700";
 export const outlineButton =
   "cursor-pointer rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 disabled:cursor-default disabled:opacity-40 light:border-slate-200 light:text-slate-600 light:hover:bg-slate-100";
 export const primaryButton =
