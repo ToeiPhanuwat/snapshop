@@ -1,6 +1,7 @@
 // Sample backend data for component tests: each builder returns a valid value and takes the fields a test cares about.
 import type {
   AdminProduct,
+  AdminProductDetail,
   AdminProductStatus,
   AdminProductType,
   Category,
@@ -110,6 +111,29 @@ export function adminProduct(fields: Partial<AdminProduct> = {}): AdminProduct {
     lastSeenAt: "2026-11-17T03:00:00Z",
     link: "https://shopee.co.th/product/1/1001",
     imageUrl: null,
+    ...fields,
+  };
+}
+
+export function adminProductDetail(fields: Partial<AdminProductDetail> = {}): AdminProductDetail {
+  return {
+    product: adminProduct(),
+    sales: { soldText: "10พัน+", commissionRate: 7.5, commissionAmount: 29.93, fileImportedAt: "2026-12-19T14:55:00Z" },
+    shop: { shopId: 77, productUrl: "https://shopee.co.th/product/77/1001", affiliateUrl: "https://s.shopee.co.th/a1" },
+    groups: {
+      keywordName: "Dr. PONG",
+      nameGroup: { code: "PT000001", name: "Sunscreen 30ml" },
+      ruleGroup: null,
+      shownUnder: { code: "PT000001", name: "Sunscreen 30ml" },
+    },
+    feed: { syncedAt: null, need: null, missedInFileOf: null, listPrice: null, stock: null, itemRating: null, shopRating: null },
+    imports: {
+      latest: { importedAt: "2026-12-19T14:55:00Z", fileName: "day2.csv" },
+      first: { importedAt: "2026-12-08T12:49:00Z", fileName: "day1.csv" },
+    },
+    priceSince: "2026-12-19T14:55:00Z",
+    priceUntil: null,
+    priceHistory: [],
     ...fields,
   };
 }

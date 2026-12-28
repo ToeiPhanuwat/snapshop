@@ -5,6 +5,9 @@ import { SHOP_TYPE_LABEL, STATUS_LABEL } from "./format";
 import { choiceParam, listHref, pageParams, textParam, type AddressParams } from "./listAddress";
 import { PAGE_SIZES } from "./paging";
 
+/** The admin's product list; the page of one item is under it. */
+export const PRODUCTS_PATH = "/admin/products";
+
 export interface ProductFilters {
   /** Part of the name. */
   name: string;
@@ -37,13 +40,17 @@ export const NO_PRODUCT_FILTERS: ProductFilters = {
 /** Only digits, and few enough to be a number the backend can hold. */
 const ITEM_ID = /^\d{1,18}$/;
 
+export function isItemId(text: string): boolean {
+  return ITEM_ID.test(text);
+}
+
 /** Reads the address or the search form; a value the page does not offer counts as not given. */
 export function parseProductFilters(params: AddressParams): ProductFilters {
   const itemId = textParam(params, "itemId");
   return {
     name: textParam(params, "name"),
     shop: textParam(params, "shop"),
-    itemId: ITEM_ID.test(itemId) ? itemId : "",
+    itemId: isItemId(itemId) ? itemId : "",
     typeCode: textParam(params, "typeCode").toUpperCase(),
     shopType: choiceParam(params, "shopType", SHOP_TYPE_LABEL),
     status: choiceParam(params, "status", STATUS_LABEL),
@@ -52,7 +59,7 @@ export function parseProductFilters(params: AddressParams): ProductFilters {
 }
 
 export function productsHref({ page, size, ...search }: ProductFilters): string {
-  return listHref("/admin/products", search, { page, size });
+  return listHref(PRODUCTS_PATH, search, { page, size });
 }
 
 /** Whether anything narrows the list. */

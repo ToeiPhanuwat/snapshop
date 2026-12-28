@@ -109,6 +109,57 @@ export interface AdminProduct {
   imageUrl: string | null;
 }
 
+/** Everything stored about one item. For the admin only: the user site never shows the commission. */
+export interface AdminProductDetail {
+  product: AdminProduct;
+  /** What only an import file says; an import that finds the item at the same price leaves it as it is. */
+  sales: {
+    soldText: string | null;
+    /** In percent. */
+    commissionRate: number | null;
+    commissionAmount: number | null;
+    /** When the file these are from was imported. */
+    fileImportedAt: string;
+  };
+  shop: { shopId: number; productUrl: string; affiliateUrl: string | null };
+  groups: {
+    keywordName: string;
+    nameGroup: GroupName;
+    ruleGroup: GroupName | null;
+    /** The group the user site shows the item under. */
+    shownUnder: GroupName;
+  };
+  feed: {
+    /** When the feed last gave something for this price; null when it has not. */
+    syncedAt: string | null;
+    /** EXTRAS = picture, shop type, stock and ratings; PRICE = the price too; null = nothing. */
+    need: "EXTRAS" | "PRICE" | null;
+    /** When the feed file was loaded that did not have what the item waits for; null when none was searched. */
+    missedInFileOf: string | null;
+    listPrice: number | null;
+    stock: number | null;
+    itemRating: number | null;
+    shopRating: number | null;
+  };
+  /** The latest and the first import that found the item. */
+  imports: { latest: ImportedFile; first: ImportedFile };
+  priceSince: string;
+  /** When the admin took the item off sale; null while it is on sale. */
+  priceUntil: string | null;
+  /** Former prices, newest first. */
+  priceHistory: { price: number | null; validFrom: string; validTo: string }[];
+}
+
+export interface GroupName {
+  code: string;
+  name: string;
+}
+
+export interface ImportedFile {
+  importedAt: string;
+  fileName: string;
+}
+
 /** NAME = กลุ่มตามชื่อ (same English name); RULE = กลุ่มตามกฎ (same formula word). */
 export type TypeKind = "NAME" | "RULE";
 
