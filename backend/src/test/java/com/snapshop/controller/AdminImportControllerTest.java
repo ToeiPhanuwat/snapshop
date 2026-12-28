@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.snapshop.IntegrationTest;
 import com.snapshop.TestCsv;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
@@ -127,6 +128,51 @@ class AdminImportControllerTest {
 	}
 
 	@Test
+	void importAtTheSamePriceTakesOverTheNewSalesAndCommission() throws Exception {
+		upload(serum("100", "10", "5%", "฿5.00")).andExpect(status().isOk());
+
+		upload(serum("100", "1.2พัน", "7%", "฿7.00"))
+				.andExpect(jsonPath("$.priceChangedCount").value(0))
+				.andExpect(jsonPath("$.unchangedCount").value(1));
+
+		assertThat(storedVersions()).containsExactly("1:100.00:1.2พัน:7.00:7.00");
+		mvc.perform(get("/api/products/{itemId}", 1))
+				.andExpect(jsonPath("$.product.soldText").value("1.2พัน"))
+				.andExpect(jsonPath("$.product.soldCount").value(1200));
+	}
+
+	@Test
+	void salesAndCommissionTheFileDoesNotGiveKeepTheirStoredValues() throws Exception {
+		upload(serum("100", "10", "5%", "฿5.00")).andExpect(status().isOk());
+
+		upload(serum("100", "", "", "฿7.00")).andExpect(status().isOk());
+		assertThat(storedVersions()).containsExactly("1:100.00:10:5.00:7.00");
+
+		upload(serum("100", "20", "8%", "1.5พัน")).andExpect(status().isOk());
+		assertThat(storedVersions()).containsExactly("1:100.00:20:8.00:7.00");
+	}
+
+	@Test
+	void importWithAnAbbreviatedPriceTakesOverTheNewSalesAndCommission() throws Exception {
+		upload(serum("1000", "10", "5%", "฿50.00")).andExpect(status().isOk());
+
+		upload(serum("1.0พัน", "900", "7%", "฿71.89")).andExpect(jsonPath("$.unchangedCount").value(1));
+
+		assertThat(storedVersions()).containsExactly("1:1000.00:900:7.00:71.89");
+	}
+
+	@Test
+	void importAtTheSamePriceKeepsTheStoredNameAndShop() throws Exception {
+		upload(csv().item(1, "Dr.PONG Serum", "100", "Shop A", "E001", "Serum").file()).andExpect(status().isOk());
+
+		upload(csv().item(1, "Dr.PONG Serum new", "100", "Shop B", "E001", "Serum").file()).andExpect(status().isOk());
+
+		mvc.perform(get("/api/products/{itemId}", 1))
+				.andExpect(jsonPath("$.product.displayName").value("Dr.PONG Serum"))
+				.andExpect(jsonPath("$.product.shopName").value("Shop A"));
+	}
+
+	@Test
 	void previewOfRealFileChangesNothingAndMatchesTheRealImport() throws Exception {
 		preview(TestCsv.fixture())
 				.andExpect(status().isOk())
@@ -214,6 +260,19 @@ class AdminImportControllerTest {
 	private ResultActions preview(MockMultipartFile file) throws Exception {
 		return mvc.perform(multipart("/api/admin/imports/preview?category=DRPONG").file(file)
 				.with(httpBasic("test-admin", "test-admin-password")));
+	}
+
+	/** A file with one item, whose price, sales and commission are written as Shopee shows them. */
+	private static MockMultipartFile serum(String price, String sold, String commissionRate, String commission) {
+		return csv().line("1,,Dr.PONG Serum," + price + "," + sold + ",Shop A," + commissionRate + "," + commission
+				+ ",https://shopee.co.th/product/77/1,https://s.shopee.co.th/a1,E001,Serum,,").file();
+	}
+
+	/** Every stored row as id:price:sales:rate:amount, so a new price version would show as a second line. */
+	private List<String> storedVersions() {
+		return jdbc.sql("""
+				SELECT concat_ws(':', product_id, price, sold_text, commission_rate, commission_amount)
+				FROM marketplace_product ORDER BY product_id""").query(String.class).list();
 	}
 
 	private Map<String, Long> statusCounts() {
