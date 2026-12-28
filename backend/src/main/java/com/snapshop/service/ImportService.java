@@ -199,7 +199,7 @@ public class ImportService {
 		}
 
 		private void seenAgain(MarketplaceProduct product, SeenAgain s) {
-			product.markSeen(s.status(), s.affiliateUrl(), batchId, now);
+			product.markSeen(listing(s.row()), s.status(), batchId, now);
 			FeedNeed need = feedNeeds.get(product.getItemId());
 			if (need == null) {
 				product.priceGivenByFile();

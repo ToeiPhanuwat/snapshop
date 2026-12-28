@@ -102,11 +102,12 @@ class ImportPlannerTest {
 	@Test
 	void samePriceOnlyMarksItemSeen() {
 		state.active(1, 10, 100);
+		ImportRow row = row(1, "E001", "S", 100);
 
-		ImportPlan plan = plan(row(1, "E001", "S", 100));
+		ImportPlan plan = plan(row);
 
 		assertThat(plan.newVersions()).isEmpty();
-		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.OK, null));
+		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(row, ProductStatus.OK, 1001));
 	}
 
 	@Test
@@ -130,7 +131,7 @@ class ImportPlannerTest {
 
 		ImportPlan plan = plan(row(1, "E001", "S", null), row(2, "E001", "S", null));
 
-		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.OK, null));
+		assertSeenAgain(plan, 1001, ProductStatus.OK);
 		assertNewVersion(single(plan.newVersions()), 2, new Existing(10), ProductStatus.PRICE_PENDING);
 	}
 
@@ -140,7 +141,7 @@ class ImportPlannerTest {
 
 		ImportPlan plan = plan(row(1, "E001", "S", null));
 
-		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.PRICE_PENDING, null));
+		assertSeenAgain(plan, 1001, ProductStatus.PRICE_PENDING);
 	}
 
 	@Test
@@ -190,7 +191,7 @@ class ImportPlannerTest {
 
 		ImportPlan plan = plan(row(1, "E001", "S", 100), row(2, "E001", "S", 90));
 
-		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.REVIEW, null));
+		assertSeenAgain(plan, 1001, ProductStatus.REVIEW);
 		assertThat(single(plan.newVersions()).status()).isEqualTo(ProductStatus.REVIEW);
 	}
 
@@ -200,7 +201,7 @@ class ImportPlannerTest {
 
 		ImportPlan plan = plan(row(1, "E001", "S", null));
 
-		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.REVIEW, null));
+		assertSeenAgain(plan, 1001, ProductStatus.REVIEW);
 		assertThat(plan.feedItemIds()).containsExactly(1L);
 	}
 
@@ -221,7 +222,7 @@ class ImportPlannerTest {
 
 		ImportPlan plan = plan(row(1, "E001", "S", 100));
 
-		assertThat(plan.seenAgain()).containsExactly(new SeenAgain(1001, ProductStatus.OK, null));
+		assertSeenAgain(plan, 1001, ProductStatus.OK);
 	}
 
 	// ---- special items ----
@@ -360,6 +361,12 @@ class ImportPlannerTest {
 		assertThat(v.type()).isEqualTo(type);
 		assertThat(v.status()).isEqualTo(status);
 		assertThat(v.replacesProductId()).isNull();
+	}
+
+	private static void assertSeenAgain(ImportPlan plan, long productId, ProductStatus status) {
+		SeenAgain s = single(plan.seenAgain());
+		assertThat(s.productId()).isEqualTo(productId);
+		assertThat(s.status()).isEqualTo(status);
 	}
 
 	private static <T> T single(List<T> list) {
