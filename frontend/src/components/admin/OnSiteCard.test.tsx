@@ -14,6 +14,20 @@ test("says how much shoppers see, and leads to what they do not see and why", ()
   expect(card.getByRole("link", { name: /^รอราคาจากฟีด/ })).toHaveAttribute("href", "/admin/products?status=PRICE_PENDING");
 });
 
+test("names every reason there is, those an admin can do something about first", () => {
+  const products = statusCounts({ REVIEW: 1, PRICE_PENDING: 2, NOT_IN_LATEST: 3, OUT_OF_STOCK: 4, TEST: 5, DISCONTINUED: 6 });
+  render(<OnSiteCard products={products} groupsOnSite={0} />);
+  expect(screen.getByText("ไม่แสดงบนเว็บ 21 รายการ")).toBeInTheDocument();
+  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "รอตรวจ1",
+    "รอราคาจากฟีด2",
+    "ไม่อยู่ในรอบล่าสุด3",
+    "สินค้าหมด4",
+    "สินค้าทดสอบ5",
+    "เลิกขาย6",
+  ]);
+});
+
 test("lists no reasons when everything is on the site", () => {
   render(<OnSiteCard products={statusCounts({ OK: 3 })} groupsOnSite={2} />);
   expect(screen.queryByText(/ไม่แสดงบนเว็บ/)).toBeNull();
