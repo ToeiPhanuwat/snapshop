@@ -117,27 +117,27 @@ public class ImportPlanner {
 		private void addRow(ImportRow row, TypeRef type, boolean conflict) {
 			boolean known = isKnown(row);
 			TypeRef ruleType = rules.ruleTypeOf(row, known);
-			boolean needsReview = conflict || rules.needsReview(row, known);
 			ActiveVersion active = state.activeByItem().get(row.itemId());
+			boolean needsReview = conflict || rules.needsReview(row, known) || stillInReview(active);
 			ProductStatus status = statusOf(row, needsReview, priceKnown(row, active));
 			if (active == null) {
 				newVersions.add(new NewVersion(row, type, ruleType, status, null));
 				feedItemIds.add(row.itemId());
 			} else {
-				addCurrent(row, type, ruleType, keepReview(active.status(), status), active);
+				addCurrent(row, type, ruleType, status, active);
 			}
 		}
 
 		/** An item with a current version: seen again at the same price, or a new price version. */
-		private void addCurrent(ImportRow row, TypeRef type, TypeRef ruleType, ProductStatus kept,
+		private void addCurrent(ImportRow row, TypeRef type, TypeRef ruleType, ProductStatus status,
 				ActiveVersion active) {
 			if (row.price() == null || samePrice(active.price(), row.price())) {
-				seenAgain.add(new SeenAgain(active.productId(), kept, row.affiliateUrl()));
+				seenAgain.add(new SeenAgain(active.productId(), status, row.affiliateUrl()));
 				if (row.price() == null) {
 					feedItemIds.add(row.itemId());
 				}
 			} else {
-				newVersions.add(new NewVersion(row, type, ruleType, kept, active.productId()));
+				newVersions.add(new NewVersion(row, type, ruleType, status, active.productId()));
 				feedItemIds.add(row.itemId());
 			}
 		}
@@ -173,8 +173,8 @@ public class ImportPlanner {
 	}
 
 	/** REVIEW stays until an admin resolves it. */
-	private static ProductStatus keepReview(ProductStatus before, ProductStatus now) {
-		return before == ProductStatus.REVIEW && now == ProductStatus.OK ? ProductStatus.REVIEW : now;
+	private static boolean stillInReview(ActiveVersion active) {
+		return active != null && active.status() == ProductStatus.REVIEW;
 	}
 
 	private static boolean samePrice(BigDecimal stored, BigDecimal incoming) {
