@@ -1,7 +1,11 @@
 package com.snapshop.service.feed;
 
 import com.snapshop.config.FeedProperties;
+import com.snapshop.dto.request.HistoryPageRequest;
+import com.snapshop.dto.response.FeedLoadResponse;
 import com.snapshop.dto.response.FeedStateResponse;
+import com.snapshop.dto.response.FeedSyncRunResponse;
+import com.snapshop.dto.response.PageResponse;
 import com.snapshop.enums.ActiveFlag;
 import com.snapshop.exception.BusinessRuleException;
 import com.snapshop.repository.FeedFileRepository;
@@ -46,6 +50,16 @@ public class FeedJobs {
 	@Transactional(readOnly = true)
 	public FeedStateResponse state() {
 		return FeedStateResponse.of(current(), files.last().orElse(null), checks.recent());
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<FeedSyncRunResponse> checkHistory(HistoryPageRequest request) {
+		return checks.page(request.page(), request.size());
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<FeedLoadResponse> loadHistory(HistoryPageRequest request) {
+		return files.page(request.page(), request.size());
 	}
 
 	/** Makes room first: an expired file may still be there, and two would need twice the disk. */

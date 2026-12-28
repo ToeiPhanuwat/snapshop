@@ -1,8 +1,10 @@
 package com.snapshop.repository;
 
 import com.snapshop.dto.response.FeedLoadResponse;
+import com.snapshop.dto.response.PageResponse;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -73,14 +75,26 @@ public class FeedFileRepository {
 	}
 
 	public Optional<FeedLoadResponse> last() {
+		return rows(0, 1).stream().findFirst();
+	}
+
+	/** Every load, newest first. */
+	public PageResponse<FeedLoadResponse> page(int page, int size) {
+		long total = jdbc.sql("SELECT count(*) FROM feed_file").query(Long.class).single();
+		return new PageResponse<>(rows(page, size), page, size, total);
+	}
+
+	private List<FeedLoadResponse> rows(int page, int size) {
 		return jdbc.sql("""
-				SELECT started_at, finished_at, outcome, message FROM feed_file ORDER BY file_id DESC LIMIT 1""")
+				SELECT file_id, started_at, finished_at, outcome, size_bytes, message FROM feed_file
+				ORDER BY file_id DESC LIMIT :size OFFSET :skipped""")
+				.param("size", size).param("skipped", (long) page * size)
 				.query((rs, n) -> {
 					Timestamp finished = rs.getTimestamp("finished_at");
-					return new FeedLoadResponse(rs.getTimestamp("started_at").toInstant(),
+					return new FeedLoadResponse(rs.getLong("file_id"), rs.getTimestamp("started_at").toInstant(),
 							finished == null ? null : finished.toInstant(), rs.getString("outcome"),
-							rs.getString("message"));
-				}).optional();
+							rs.getObject("size_bytes", Long.class), rs.getString("message"));
+				}).list();
 	}
 
 }
