@@ -38,7 +38,8 @@ test("the admin previews the sample file, imports it and sees what changed", asy
   await expect(page.getByRole("row", { name: /e2e-import\.csv/ })).toContainText("Dr. PONG");
 
   await page.getByRole("link", { name: "มี 18 รายการรอข้อมูลจาก feed — ไปเช็คข้อมูล →" }).click();
-  await expect(page).toHaveURL(/\/admin#feed$/);
+  await expect(page).toHaveURL("/admin/feed");
+  await expect(page.getByRole("heading", { name: "ข้อมูลจาก feed" })).toBeVisible();
 });
 
 test("the same file dropped on the page shows that nothing would change, and cancelling leaves it at that", async ({ page }) => {

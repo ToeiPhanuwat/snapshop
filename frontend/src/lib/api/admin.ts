@@ -9,7 +9,9 @@ import type {
   AdminTypeSort,
   AdminTypeStatus,
   Category,
+  FeedLoad,
   FeedState,
+  FeedSyncRun,
   ImportPreview,
   ImportResult,
   Keyword,
@@ -151,6 +153,16 @@ export function reactivate(itemId: number): Promise<Result<AdminProduct>> {
 
 export function getFeedState(): Promise<FeedState> {
   return adminGet("/api/admin/feed");
+}
+
+/** Every look-up in the feed file there was, newest first. */
+export function getFeedChecks(params: { page: number; size: number }): Promise<Page<FeedSyncRun>> {
+  return adminGet("/api/admin/feed/checks" + query(params));
+}
+
+/** Every load of the feed file there was, newest first. */
+export function getFeedLoads(params: { page: number; size: number }): Promise<Page<FeedLoad>> {
+  return adminGet("/api/admin/feed/loads" + query(params));
 }
 
 /** The three feed jobs. 409 carries the reason one cannot start now; the admin reads it. */

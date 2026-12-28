@@ -39,7 +39,7 @@ async function Upload() {
 async function WaitingForFeed() {
   const { waitingCount } = await getFeedState();
   return waitingCount === 0 ? null : (
-    <Link href="/admin#feed" className={`flex items-center gap-3 rounded-2xl border p-4 text-sm ${TONE.orange}`}>
+    <Link href="/admin/feed" className={`flex items-center gap-3 rounded-2xl border p-4 text-sm ${TONE.orange}`}>
       <Rss className="size-4 shrink-0" aria-hidden="true" />
       <span>มี {waitingCount} รายการรอข้อมูลจาก feed — ไปเช็คข้อมูล →</span>
     </Link>

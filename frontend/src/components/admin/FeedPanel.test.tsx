@@ -1,151 +1,163 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { checkFeedAction, deleteFeedAction, loadFeedAction, type ActionState } from "@/app/admin/actions";
-import { deferred, feedRun, feedState } from "@/test/fixtures";
-import type { FeedSyncOutcome } from "@/types/api";
+import { deferred, feedLoad, feedState } from "@/test/fixtures";
+import type { FeedState } from "@/types/api";
 import { AutoRefresh } from "./AutoRefresh";
 import { FeedPanel } from "./FeedPanel";
 
 vi.mock("@/app/admin/actions", () => ({ loadFeedAction: vi.fn(), checkFeedAction: vi.fn(), deleteFeedAction: vi.fn() }));
 vi.mock("./AutoRefresh", () => ({ AutoRefresh: vi.fn(() => null) }));
 
+// jsdom has no modal dialogs
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+};
+
 const load = vi.mocked(loadFeedAction);
 const check = vi.mocked(checkFeedAction);
 const remove = vi.mocked(deleteFeedAction);
-const loadButton = () => screen.getByRole("button", { name: /โหลดไฟล์ feed/ });
-const checkButton = () => screen.getByRole("button", { name: /เช็คข้อมูลจาก feed/ });
-const deleteButton = () => screen.getByRole("button", { name: /ลบไฟล์ feed/ });
-const file = { loadedAt: "2026-12-19T03:00:00Z", expiresAt: "2026-12-19T09:00:00Z", sizeBytes: 5 * 1024 * 1024 };
+const NOW = "2026-12-28T08:00:00Z";
+const file = { loadedAt: "2026-12-28T07:12:00Z", expiresAt: "2026-12-28T13:12:00Z", sizeBytes: 3.9 * 1024 ** 3 };
+const button = (name: string) => screen.getByRole("button", { name });
 const refreshing = () => vi.mocked(AutoRefresh).mock.lastCall![0].active;
+const show = (state: Partial<FeedState>) => render(<FeedPanel title="ข้อมูลจาก feed" state={feedState(state)} now={NOW} />);
+/** 63 items wait and there is a file to look them up in. */
+const ready = { file, waitingCount: 63, checkableCount: 63, loadRefusal: "ไฟล์ยังไม่หมดอายุ" };
 
 beforeEach(() => {
   [load, check, remove].forEach((action) => action.mockReset());
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
 });
 
 describe("FeedPanel", () => {
-  test("greys out exactly the buttons the backend refuses and says why", () => {
-    render(<FeedPanel state={feedState({ checkRefusal: "ยังไม่มีไฟล์ feed", deleteRefusal: "ยังไม่มีไฟล์ feed" })} />);
-    expect(loadButton()).toBeEnabled();
-    expect(checkButton()).toBeDisabled();
-    expect(deleteButton()).toBeDisabled();
-    expect(checkButton()).toHaveAccessibleDescription("ยังไม่มีไฟล์ feed");
-    expect(loadButton()).not.toHaveAccessibleDescription();
+  test("without a file it offers the load, and the check says to load first", () => {
+    show({ waitingCount: 63, checkableCount: 63, checkRefusal: "ยังไม่มีไฟล์ feed ที่ใช้ได้ โหลดไฟล์ก่อน", deleteRefusal: "ไม่มีไฟล์" });
+    expect(screen.getByRole("region", { name: "ข้อมูลจาก feed" })).toHaveTextContent("ไม่มีไฟล์");
+    expect(button("โหลดไฟล์ feed")).toBeEnabled();
+    expect(button("เช็คข้อมูล")).toBeDisabled();
+    expect(button("เช็คข้อมูล")).toHaveAccessibleDescription("รอ 63 รายการ โหลดไฟล์ก่อนจึงเช็คได้");
+    expect(screen.queryByRole("button", { name: "ลบไฟล์" })).toBeNull();
   });
 
-  test("names what each button does while nothing runs", () => {
-    render(<FeedPanel state={feedState()} />);
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "โหลดไฟล์ feed", "เช็คข้อมูลจาก feed", "ลบไฟล์ feed",
-    ]);
+  test("says why the load is refused, as the backend words it", () => {
+    show({ waitingCount: 63, loadRefusal: "ยังไม่ได้ตั้งค่า FEED_URL", checkRefusal: "ยังไม่มีไฟล์" });
+    expect(button("โหลดไฟล์ feed")).toBeDisabled();
+    expect(button("โหลดไฟล์ feed")).toHaveAccessibleDescription("ยังไม่ได้ตั้งค่า FEED_URL");
   });
 
-  test("shows the stored file, when it expires and how many items wait", () => {
-    render(<FeedPanel state={feedState({ file, loadRefusal: "ยังไม่หมดอายุ", waitingCount: 12, checkableCount: 4 })} />);
-    expect(loadButton()).toBeDisabled();
-    expect(screen.getByText("ไฟล์ในเครื่อง").nextSibling).toHaveTextContent(/10:00.*5\.0 MB/);
-    expect(screen.getByText("หมดอายุ").nextSibling).toHaveTextContent("16:00");
-    expect(screen.getByText("รายการที่รอ").nextSibling).toHaveTextContent("12 (ยังไม่เช็คกับไฟล์นี้ 4)");
+  test("with a file it shows its size, its hours and how long it can still be used", () => {
+    show(ready);
+    expect(screen.getByText("ไฟล์ใช้ได้อีก 5 ชม. 12 นาที")).toBeInTheDocument();
+    expect(screen.getByText("3.9 GB โหลดเมื่อ 14:12 ใช้ได้ถึง 20:12")).toBeInTheDocument();
+    expect(screen.getByText("63 รายการยังไม่ได้เช็คกับไฟล์นี้")).toBeInTheDocument();
+    expect(button("เช็คข้อมูล")).toBeEnabled();
+    expect(button("ลบไฟล์")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "โหลดไฟล์ feed" })).toBeNull();
   });
 
-  test("without a file it only counts the waiting items", () => {
-    render(<FeedPanel state={feedState({ waitingCount: 12, checkableCount: 12 })} />);
-    expect(screen.getByText("ไฟล์ในเครื่อง").nextSibling).toHaveTextContent("ไม่มี");
-    expect(screen.queryByText("หมดอายุ")).not.toBeInTheDocument();
-    expect(screen.getByText("รายการที่รอ").nextSibling?.textContent).toBe("12");
+  test("when every waiting item was looked up it leads to those that still have no price", () => {
+    show({ file, waitingCount: 5, checkableCount: 0, checkRefusal: "เช็คครบแล้ว" });
+    expect(screen.getByText("เช็คกับไฟล์นี้ครบแล้ว ไม่พบ 5 รายการ เช็คใหม่ได้เมื่อมีไฟล์ใหม่")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ดูรายการที่ยังรอราคา" })).toHaveAttribute("href", "/admin/products?status=PRICE_PENDING");
+    expect(screen.queryByRole("button", { name: "เช็คข้อมูล" })).toBeNull();
+  });
+
+  test("with nothing waiting there is nothing to check, and a load is possible but not asked for", () => {
+    show({ checkRefusal: "ไม่มีรายการที่รอ" });
+    expect(screen.getByText("ไม่มีรายการรอข้อมูล")).toBeInTheDocument();
+    expect(button("โหลดไฟล์ feed")).toHaveAccessibleDescription("ยังไม่ต้องโหลด เพราะไม่มีรายการรอ");
+    expect(screen.queryByRole("button", { name: "เช็คข้อมูล" })).toBeNull();
   });
 
   test("after a 429 it says when loading is possible again", () => {
-    render(<FeedPanel state={feedState({ retryAt: "2026-12-19T05:30:00Z", loadRefusal: "429" })} />);
-    expect(screen.getByText("โหลดใหม่ได้หลัง").nextSibling).toHaveTextContent("12:30");
+    show({ waitingCount: 63, retryAt: "2026-12-28T09:30:00Z", loadRefusal: "429", checkRefusal: "ไม่มีไฟล์" });
+    expect(screen.getByText("Shopee จำกัดการโหลด")).toBeInTheDocument();
+    expect(button("โหลดไฟล์ feed")).toBeDisabled();
+    expect(button("โหลดไฟล์ feed")).toHaveAccessibleDescription("Shopee ให้รอ โหลดใหม่ได้หลัง 16:30 (อีก 1 ชม. 30 นาที)");
   });
 
-  test("shows how the last load ended, unless it ended well", () => {
-    const lastLoad = { startedAt: file.loadedAt, finishedAt: file.loadedAt, outcome: "FAILED" as const, message: "หลุด" };
-    const { rerender } = render(<FeedPanel state={feedState({ lastLoad })} />);
-    expect(screen.getByText("โหลดครั้งล่าสุด").nextSibling).toHaveTextContent("ล้มเหลว หลุด");
-
-    rerender(<FeedPanel state={feedState({ lastLoad: { ...lastLoad, outcome: "DONE" } })} />);
-    expect(screen.queryByText("โหลดครั้งล่าสุด")).not.toBeInTheDocument();
+  test("says how the last load failed and offers another try, until a file is there", () => {
+    const lastLoad = feedLoad({ outcome: "FAILED", message: "หลุด", startedAt: "2026-12-28T07:30:00Z" });
+    const { unmount } = show({ waitingCount: 63, lastLoad });
+    expect(button("ลองโหลดใหม่")).toHaveAccessibleDescription("ครั้งล่าสุด 14:30 ไม่สำเร็จ: หลุด");
+    unmount();
+    show({ ...ready, lastLoad });
+    expect(screen.queryByText(/ไม่สำเร็จ/)).toBeNull();
   });
 
   test.each([
-    ["LOAD", "กำลังโหลดไฟล์ feed…"],
-    ["CHECK", "กำลังเช็คข้อมูลจาก feed…"],
-  ] as const)("names the running job %s on its button and keeps reloading", (running, label) => {
-    render(<FeedPanel state={feedState({ running, loadRefusal: "x", checkRefusal: "x", deleteRefusal: "x" })} />);
-    expect(screen.getByRole("button", { name: label })).toBeDisabled();
+    ["LOAD", { waitingCount: 63 }, "กำลังโหลด…", "กำลังโหลดไฟล์"],
+    ["CHECK", ready, "กำลังเช็ค…", "กำลังเช็ค"],
+  ] as const)("while the job %s runs every button is off and the page goes on reloading", (running, state, label, pill) => {
+    show({ ...state, running, loadRefusal: "x", checkRefusal: "x", deleteRefusal: "x" });
+    expect(button(label)).toBeInTheDocument();
+    expect(screen.getByText(pill, { exact: true })).toBeInTheDocument();
+    for (const each of screen.getAllByRole("button", { hidden: false })) {
+      expect(each).toBeDisabled();
+    }
     expect(refreshing()).toBe(true);
   });
 
   test("reloads while a file can expire or a 429 wait can end, and rests otherwise", () => {
-    const { rerender } = render(<FeedPanel state={feedState()} />);
+    show({});
     expect(refreshing()).toBe(false);
-    rerender(<FeedPanel state={feedState({ file })} />);
+    show({ file });
     expect(refreshing()).toBe(true);
-    rerender(<FeedPanel state={feedState({ retryAt: file.expiresAt })} />);
+    show({ retryAt: file.expiresAt });
     expect(refreshing()).toBe(true);
   });
 
   test.each([
-    ["load", load, loadButton],
-    ["check", check, checkButton],
-    ["delete", remove, deleteButton],
-  ] as const)("while %s is being asked for, no button can be pressed; then the answer shows", async (_, action, button) => {
+    ["load", load, "โหลดไฟล์ feed", { waitingCount: 63 }],
+    ["check", check, "เช็คข้อมูล", ready],
+  ] as const)("while the %s is being asked for no button can be pressed; then a refusal shows", async (_, action, name, state) => {
     const answer = deferred<ActionState>();
     action.mockReturnValue(answer.promise);
-    render(<FeedPanel state={feedState({ file })} />);
+    show(state);
 
-    await userEvent.click(button());
-    for (const b of screen.getAllByRole("button")) {
-      expect(b).toBeDisabled();
+    await userEvent.click(button(name));
+    for (const each of screen.getAllByRole("button")) {
+      expect(each).toBeDisabled();
     }
     answer.resolve({ ok: false, message: "มีงานอื่นรันอยู่" });
 
     expect(await screen.findByText("มีงานอื่นรันอยู่")).toBeInTheDocument();
-    expect(button()).toBeEnabled();
+    expect(button(name)).toBeEnabled();
     expect(action).toHaveBeenCalledTimes(1);
   });
 
-  test("keeps the file when the admin does not confirm the delete", async () => {
-    vi.mocked(window.confirm).mockReturnValue(false);
-    render(<FeedPanel state={feedState({ file })} />);
-    await userEvent.click(deleteButton());
-    expect(window.confirm).toHaveBeenCalledTimes(1);
+  test("says nothing beside the button when the job has started: the button itself shows it", async () => {
+    load.mockResolvedValue({ ok: true, message: "เริ่มโหลดไฟล์ feed แล้ว" });
+    show({ waitingCount: 63 });
+    await userEvent.click(button("โหลดไฟล์ feed"));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("เริ่มโหลดไฟล์ feed แล้ว")).toBeNull();
+  });
+
+  test("asks before it deletes the file, and keeps it when told to", async () => {
+    show(ready);
+    await userEvent.click(button("ลบไฟล์"));
+    const dialog = within(screen.getByRole("dialog", { name: "ลบไฟล์ feed ในเครื่อง?" }));
+    await userEvent.click(dialog.getByRole("button", { name: "เก็บไว้" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(remove).not.toHaveBeenCalled();
   });
 
-  test("says no look-up has run yet", () => {
-    render(<FeedPanel state={feedState()} />);
-    expect(screen.getByText("ยังไม่เคยเช็คข้อมูลจาก feed")).toBeInTheDocument();
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
-  });
-
-  test.each<[FeedSyncOutcome, string]>([
-    ["RUNNING", "กำลังทำ"],
-    ["DONE", "เสร็จ"],
-    ["INCOMPLETE", "ไม่ครบ"],
-    ["RATE_LIMITED", "ถูกจำกัด (429)"],
-    ["FAILED", "ล้มเหลว"],
-  ])("shows a look-up that ended %s with its counts and note", (outcome, label) => {
-    const checks = [feedRun({ outcome, requestedCount: 40, foundCount: 12, message: "หมายเหตุ" })];
-    render(<FeedPanel state={feedState({ checks })} />);
-    const row = within(screen.getAllByRole("row")[1]);
-    for (const text of [label, "40", "12", "หมายเหตุ"]) {
-      expect(row.getByText(text)).toBeInTheDocument();
-    }
-  });
-
-  test("lists only the five latest look-ups", () => {
-    const checks = Array.from({ length: 7 }, (_, i) => feedRun({ runId: 7 - i, message: `run ${7 - i}` }));
-    render(<FeedPanel state={feedState({ checks })} />);
-    expect(screen.getAllByRole("row")).toHaveLength(1 + 5);
-    expect(screen.getByText("run 3")).toBeInTheDocument();
-    expect(screen.queryByText("run 2")).not.toBeInTheDocument();
+  test("deletes the file once confirmed, and shows why it could not", async () => {
+    const answer = deferred<ActionState>();
+    remove.mockReturnValue(answer.promise);
+    show(ready);
+    await userEvent.click(button("ลบไฟล์"));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "ลบไฟล์" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button("ลบไฟล์")).toBeDisabled();
+    expect(button("เช็คข้อมูล")).toBeDisabled();
+    answer.resolve({ ok: false, message: "กำลังเช็คข้อมูลอยู่" });
+    expect(await screen.findByText("กำลังเช็คข้อมูลอยู่")).toBeInTheDocument();
+    expect(remove).toHaveBeenCalledTimes(1);
   });
 });

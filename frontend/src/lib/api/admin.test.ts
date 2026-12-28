@@ -9,6 +9,8 @@ import {
   getAdminProducts,
   getAdminTypes,
   getTypeStatusCounts,
+  getFeedChecks,
+  getFeedLoads,
   getFeedState,
   getImageTargets,
   getKeywords,
@@ -114,6 +116,15 @@ describe("reads", () => {
     fetch.mockResolvedValue(json(200, [{ id: 1 }]));
     expect(await read()).toEqual([{ id: 1 }]);
     expect(backendCall()).toMatchObject({ url: `http://backend:8080${path}`, method: "GET" });
+  });
+
+  test.each([
+    ["getFeedChecks", getFeedChecks, "checks"],
+    ["getFeedLoads", getFeedLoads, "loads"],
+  ] as const)("%s asks for one page of the history", async (_, read, path) => {
+    fetch.mockResolvedValue(json(200, { items: [], page: 2, size: 25, total: 51 }));
+    expect(await read({ page: 2, size: 25 })).toMatchObject({ total: 51 });
+    expect(backendCall().url).toBe(`http://backend:8080/api/admin/feed/${path}?page=2&size=25`);
   });
 
   test("a failed read throws to the error page", async () => {

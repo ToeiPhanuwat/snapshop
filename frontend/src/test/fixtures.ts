@@ -4,6 +4,7 @@ import type {
   AdminProductStatus,
   AdminProductType,
   Category,
+  FeedLoad,
   FeedState,
   FeedSyncRun,
   ImportPreview,
@@ -43,6 +44,18 @@ export function feedRun(fields: Partial<FeedSyncRun> = {}): FeedSyncRun {
     requestedCount: 10,
     foundCount: 8,
     outcome: "DONE",
+    message: null,
+    ...fields,
+  };
+}
+
+export function feedLoad(fields: Partial<FeedLoad> = {}): FeedLoad {
+  return {
+    fileId: 1,
+    startedAt: "2026-11-17T02:00:00Z",
+    finishedAt: "2026-11-17T02:09:00Z",
+    outcome: "DONE",
+    sizeBytes: 3.9 * 1024 ** 3,
     message: null,
     ...fields,
   };

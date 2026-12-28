@@ -64,7 +64,8 @@ async function Products({ status }: { status: "REVIEW" | "NOT_IN_LATEST" | "PRIC
 }
 
 async function Feed() {
-  return <FeedPanel state={await getFeedState()} />;
+  const state = await getFeedState();
+  return <FeedPanel title="ไฟล์ feed ในเครื่อง" state={state} now={new Date().toISOString()} />;
 }
 
 async function RecentImports() {

@@ -251,9 +251,12 @@ export interface FeedSyncRun {
 
 /** One request to Shopee for the feed file. */
 export interface FeedLoad {
+  fileId: number;
   startedAt: string;
   finishedAt: string | null;
   outcome: Exclude<FeedSyncOutcome, "INCOMPLETE">;
+  /** null when no whole file came. */
+  sizeBytes: number | null;
   message: string | null;
 }
 
@@ -270,5 +273,6 @@ export interface FeedState {
   checkRefusal: string | null;
   deleteRefusal: string | null;
   lastLoad: FeedLoad | null;
+  /** The last few, newest first. */
   checks: FeedSyncRun[];
 }
