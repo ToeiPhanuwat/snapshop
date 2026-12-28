@@ -32,6 +32,8 @@
 | สถานะ | `OK` แสดงได้, `NOT_IN_LATEST` ไม่อยู่ในรอบล่าสุด, `TEST` สินค้าทดสอบ, `OUT_OF_STOCK` สินค้าหมด, `REVIEW` รอ admin ตัดสิน, `PRICE_PENDING` ราคาใน F1 เป็นตัวย่อ รอ `sale_price` จาก feed (ซ่อนจาก user) | `ProductStatus` |
 | สถานะกลุ่ม | สิ่งที่ admin เห็นในหน้ากลุ่ม คิดจากรายการในกลุ่ม ไม่ได้เก็บไว้: `ON_SITE` แสดงบนเว็บ, `HIDDEN` ไม่แสดง (ไม่มีรายการแสดงได้ หรือเป็นกลุ่มตามกฎที่ยังไม่ยุบรวม รายการจึงแสดงใต้กลุ่มตามชื่อ), `MERGED` กลุ่มตามชื่อที่รวมเข้ากลุ่มตามกฎแล้ว | `AdminTypeStatus` |
 | แสดงฝั่ง user | แถวปัจจุบัน + สถานะ `OK` + (กลุ่มที่มีรายการเดียวก็แสดง) | view `public_product` |
+| ไม่ขึ้นเว็บ | รายการที่ user ไม่เห็น หน้า admin แสดงคำนี้แยกจากป้ายสถานะซึ่งเป็นสาเหตุ | `onUserSite = false`, `ItemStatus` |
+| ค่าคอมมิชชัน | อัตรา (%) และจำนวนเงินที่ได้ต่อชิ้น จากไฟล์นำเข้ารอบที่ราคานั้นเริ่ม แสดงเฉพาะหน้ารายละเอียดของ admin | `commission_rate`, `commission_amount`, `AdminProductDetailResponse.Sales` |
 | ลิงก์หลัก | `affiliate_url` ถ้าว่างใช้ `product_url` | `ProductLink` |
 | พรีวิว | ผลที่การนำเข้าไฟล์จะทำ คำนวณด้วยโค้ดเดียวกับนำเข้าจริงแต่ไม่บันทึก | `ImportService.preview`, `ImportPreviewResponse` |
 | F1 | ไฟล์ลิงก์ affiliate จากปุ่ม "รับลิงก์แบบทีเดียวทั้งหมด" ในพอร์ทัล Shopee Affiliate (≤ 100 รายการต่อไฟล์) — [DATA-FLOW.md](DATA-FLOW.md#f1--ลิงก์-affiliate-จากพอร์ทัล) | นอกระบบ |
