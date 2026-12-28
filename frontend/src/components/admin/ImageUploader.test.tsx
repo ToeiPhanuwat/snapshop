@@ -413,6 +413,83 @@ describe("ImageUploader: correcting the list", () => {
   });
 });
 
+describe("ImageUploader: a long list", () => {
+  /** This many pictures, each of an item of its own that is in the system: 1001.jpg, 1002.jpg and so on. */
+  const many = (count: number) => Array.from({ length: count }, (_, i) => picture(`${1001 + i}.jpg`));
+  const pages = () => screen.queryByRole("navigation", { name: "เปลี่ยนหน้า" });
+  const goTo = (name: string) => userEvent.click(within(pages()!).getByRole("button", { name }));
+
+  beforeEach(() => {
+    lookup.mockImplementation(async (ids) => ids.filter((id) => id !== 999).map((itemId) => imageTarget({ itemId })));
+  });
+
+  test("is one page up to 50 pictures", async () => {
+    await listed(...many(50));
+    expect(rowCount()).toBe(50);
+    expect(pages()).not.toBeInTheDocument();
+    expect(screen.queryByText("แสดงต่อหน้า:")).not.toBeInTheDocument();
+    expect(button("นำเข้า 50 รูป")).toBeEnabled();
+  });
+
+  test("shows 50 pictures at a time, and a page is shown from its top", async () => {
+    await listed(...many(51));
+    expect(rowCount()).toBe(50);
+    expect(row("1050.jpg")).toBeInTheDocument();
+    expect(screen.getByText("กำลังแสดง 1 - 50 จากทั้งหมด 51 รูป")).toBeInTheDocument();
+
+    scrollIntoView.mockClear();
+    await goTo("หน้าถัดไป");
+    expect(rowCount()).toBe(1);
+    expect(row("1051.jpg")).toBeInTheDocument();
+    expect(scrollIntoView.mock.contexts).toEqual([screen.getByRole("region", { name: "รายการรูป" })]);
+  });
+
+  test("the import takes every page and says so", async () => {
+    await listed(...many(51));
+    await userEvent.click(button("นำเข้า 51 รูป (ทุกหน้า)"));
+    expect(await screen.findByText("นำเข้าสำเร็จ 51 รูป")).toBeInTheDocument();
+    expect(upload).toHaveBeenCalledTimes(51);
+  });
+
+  test("the number of pictures on a page can be changed, also back again", async () => {
+    await listed(...many(51));
+    await goTo("2");
+    await userEvent.click(button("100"));
+    expect(rowCount()).toBe(51);
+    expect(button("นำเข้า 51 รูป")).toBeEnabled();
+    await userEvent.click(button("25"));
+    expect(rowCount()).toBe(25);
+    expect(row("1001.jpg")).toBeInTheDocument();
+  });
+
+  test("another number and more pictures start at the first page", async () => {
+    await listed(...many(51), picture("999.jpg"));
+    await goTo("2");
+    await userEvent.click(group("พร้อมนำเข้า", 51));
+    expect(row("1001.jpg")).toBeInTheDocument();
+
+    await goTo("2");
+    drop(picture("111.jpg"));
+    expect(row("1001.jpg")).toBeInTheDocument();
+    expect(group("ทั้งหมด", 53)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("the page before is shown when the last one has become empty", async () => {
+    await listed(...many(51));
+    await goTo("2");
+    await userEvent.click(button("เอา 1051.jpg ออก"));
+    expect(rowCount()).toBe(50);
+    expect(pages()).not.toBeInTheDocument();
+  });
+
+  test("pictures of one item are next to each other among those to correct", async () => {
+    await listed(picture("999.jpg"), picture("1001.jpg"), ...many(50).slice(1), folderOf("old", picture("1001.jpg")));
+    await userEvent.click(group("ต้องแก้", 3));
+    const names = screen.getAllByLabelText(/^รหัสสินค้าของ /).map((input) => input.getAttribute("aria-label"));
+    expect(names).toEqual(["1001.jpg", "old/1001.jpg", "999.jpg"].map((name) => `รหัสสินค้าของ ${name}`));
+  });
+});
+
 describe("ImageUploader: importing", () => {
   test("waits until every id is checked, as one more picture may turn out to be for the same item", async () => {
     await listed(picture("111.jpg"));

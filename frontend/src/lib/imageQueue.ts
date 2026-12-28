@@ -77,6 +77,21 @@ export function queueOf(pictures: QueuedPicture[]): QueueRow[] {
   });
 }
 
+/** Pictures of one item next to each other so that they can be compared, before the ones that have no rival. */
+export function rivalsTogether(rows: QueueRow[]): QueueRow[] {
+  const perItem = new Map<number, QueueRow[]>();
+  const others: QueueRow[] = [];
+  for (const row of rows) {
+    const item = row.sameItem > 1 ? awaitedItem(row.picture) : null;
+    if (item === null) {
+      others.push(row);
+    } else {
+      perItem.set(item, [...(perItem.get(item) ?? []), row]);
+    }
+  }
+  return [...perItem.values(), others].flat();
+}
+
 /** The other pictures waiting for the same item: an item keeps one picture, so choosing one drops these. */
 export function rivalsOf(chosen: QueuedPicture, pictures: QueuedPicture[]): QueuedPicture[] {
   const item = awaitedItem(chosen);

@@ -1,5 +1,5 @@
 import { Check, CircleCheck, CircleX, ImageIcon, Pencil, type LucideIcon } from "lucide-react";
-import type { PictureGroup, QueueRow } from "@/lib/imageQueue";
+import { rivalsTogether, type PictureGroup, type QueueRow } from "@/lib/imageQueue";
 import { FilterCardFace, filterCardFrame } from "./FilterCard";
 import type { TONE } from "./productLook";
 
@@ -15,7 +15,13 @@ const CARDS: { group: ShownGroup; label: string; tone: keyof typeof TONE; icon: 
   { group: "failed", label: "ไม่สำเร็จ", tone: "rose", icon: CircleX, fillsLater: true },
 ];
 
-export const inGroup = (rows: QueueRow[], group: ShownGroup) => (group === "all" ? rows : rows.filter((row) => row.group === group));
+export function inGroup(rows: QueueRow[], group: ShownGroup): QueueRow[] {
+  if (group === "all") {
+    return rows;
+  }
+  const found = rows.filter((row) => row.group === group);
+  return group === "fix" ? rivalsTogether(found) : found;
+}
 
 /** How many pictures are in each group; pressing one shows only those. */
 export function ImageGroupCards({ rows, chosen, onChoose }: { rows: QueueRow[]; chosen: ShownGroup; onChoose: (group: ShownGroup) => void }) {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { pageIndex, pageParam } from "./paging";
+import { pageIndex, pageOf, pageParam } from "./paging";
 
 describe("pageIndex", () => {
   test.each([
@@ -24,5 +24,21 @@ describe("pageParam", () => {
   test("numbers pages from 1 and leaves the first one out of the address", () => {
     expect(pageParam(0)).toBeUndefined();
     expect(pageParam(1)).toBe("2");
+  });
+});
+
+describe("pageOf", () => {
+  const rows = ["a", "b", "c", "d", "e"];
+
+  test("cuts out the rows of the page", () => {
+    expect(pageOf(rows, { page: 0, size: 2 })).toEqual({ page: 0, rows: ["a", "b"] });
+    expect(pageOf(rows, { page: 1, size: 2 })).toEqual({ page: 1, rows: ["c", "d"] });
+    expect(pageOf(rows, { page: 2, size: 2 })).toEqual({ page: 2, rows: ["e"] });
+  });
+
+  test("gives the last page when the list has become shorter", () => {
+    expect(pageOf(rows, { page: 7, size: 2 })).toEqual({ page: 2, rows: ["e"] });
+    expect(pageOf(rows.slice(0, 4), { page: 2, size: 2 })).toEqual({ page: 1, rows: ["c", "d"] });
+    expect(pageOf([], { page: 3, size: 2 })).toEqual({ page: 0, rows: [] });
   });
 });

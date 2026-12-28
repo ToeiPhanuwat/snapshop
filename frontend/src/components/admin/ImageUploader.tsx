@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { lookupImageTargetsAction, uploadImageAction } from "@/app/admin/actions";
 import { itemIdTextOf, parseItemId } from "@/lib/imageFile";
 import { answerFor, idToAsk, isWaiting, queueOf, rivalsOf, targetOf, type PictureState, type QueuedPicture } from "@/lib/imageQueue";
+import { pageOf } from "@/lib/paging";
 import { chosenFolderFiles, droppedParts, filesIn, sortPicked, type PickedFile } from "@/lib/pictureFolder";
 import { useFileDrop } from "@/lib/useFileDrop";
 import { EmptyList } from "./AdminTable";
@@ -16,9 +17,20 @@ import { ImageImportBar, type ImportProgress, type ImportResult } from "./ImageI
 import { ImageIntakeNotice, type Intake } from "./ImageIntakeNotice";
 import { ImageQueueRow, QUEUE_GRID } from "./ImageQueueRow";
 import { mutedText, outlineButton, panel, TONE } from "./productLook";
+import { PageSizeLinks, TablePagination } from "./TablePagination";
 
 /** What the page is busy with, one thing at a time; it takes no picture and no change meanwhile. */
 type PageTask = { name: "reading"; folders: string[] } | ({ name: "importing" } & ImportProgress);
+
+/** Which of the pictures are shown. */
+interface View {
+  group: ShownGroup;
+  page: number;
+  size: number;
+}
+
+/** Up to this many pictures the list has no pages, and nothing on it speaks of pages. */
+const USUAL_PAGE_SIZE = 50;
 
 const smallButton = `inline-flex h-8 items-center gap-1.5 px-2.5 text-xs ${outlineButton}`;
 
@@ -45,9 +57,10 @@ export function ImageUploader() {
   const [task, setTask] = useState<PageTask | null>(null);
   const [intake, setIntake] = useState<Intake | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
-  const [shownGroup, setShownGroup] = useState<ShownGroup>("all");
+  const [view, setView] = useState<View>({ group: "all", page: 0, size: USUAL_PAGE_SIZE });
   const stopped = useRef(false);
   const picker = useRef<HTMLElement>(null);
+  const list = useRef<HTMLElement>(null);
   const latest = useRef(pictures);
   const busy = task !== null;
   const dragged = useFileDrop({ busy, onDrop: receive });
@@ -66,9 +79,20 @@ export function ImageUploader() {
   }, []);
 
   const rows = queueOf(pictures);
-  const shown = inGroup(rows, shownGroup);
+  const shown = inGroup(rows, view.group);
+  const { page, rows: onPage } = pageOf(shown, view);
+  const paged = shown.length > Math.min(view.size, USUAL_PAGE_SIZE);
   const unknown = pictures.filter((picture) => picture.state.name === "unknown");
   const unanswered = pictures.filter((picture) => picture.state.name === "unanswered");
+
+  function showGroup(group: ShownGroup) {
+    setView((current) => ({ ...current, group, page: 0 }));
+  }
+
+  function turnTo(next: View) {
+    setView(next);
+    list.current?.scrollIntoView({ block: "start" });
+  }
 
   function receive(drag: DataTransfer) {
     const { folders, files } = droppedParts(drag);
@@ -105,7 +129,7 @@ export function ImageUploader() {
     report({ kind: "taken", folders, added: added.length, refused: sorted.refused, skipped: sorted.skipped });
     if (added.length) {
       setResult(null);
-      setShownGroup("all");
+      showGroup("all");
       setPictures((current) => [...current, ...added]);
       void check(added);
     }
@@ -153,14 +177,14 @@ export function ImageUploader() {
     if (gone.length === pictures.length) {
       setIntake(null);
       setResult(null);
-      setShownGroup("all");
+      showGroup("all");
     }
   }
 
   function clearDone() {
     remove(pictures.filter((picture) => picture.state.name === "done"));
     setResult(null);
-    setShownGroup("all");
+    showGroup("all");
   }
 
   async function importWaiting() {
@@ -171,7 +195,7 @@ export function ImageUploader() {
     stopped.current = false;
     setIntake(null);
     setResult(null);
-    setShownGroup("all");
+    showGroup("all");
     for (const picture of waiting) {
       const target = targetOf(picture);
       if (stopped.current || !target) {
@@ -221,7 +245,7 @@ export function ImageUploader() {
       </section>
 
       {pictures.length ? (
-        <section aria-label="รายการรูป" className="space-y-3">
+        <section ref={list} aria-label="รายการรูป" className="scroll-mt-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold">รายการรูป</h2>
             <div className="flex flex-wrap gap-2">
@@ -236,7 +260,12 @@ export function ImageUploader() {
               </button>
             </div>
           </div>
-          <ImageGroupCards rows={rows} chosen={shownGroup} onChoose={setShownGroup} />
+          <ImageGroupCards rows={rows} chosen={view.group} onChoose={showGroup} />
+          {paged ? (
+            <div className="flex justify-end">
+              <PageSizeLinks filters={{ ...view, page }} onChange={setView} />
+            </div>
+          ) : null}
           {unanswered.length ? (
             <div role="status" className={`flex flex-col gap-3 rounded-xl border p-3 text-sm sm:flex-row sm:items-center ${TONE.amber}`}>
               <p className="flex min-w-0 flex-1 items-start gap-2">
@@ -263,7 +292,7 @@ export function ImageUploader() {
                 <span>สถานะ</span>
               </div>
               <ul>
-                {shown.map((row) => (
+                {onPage.map((row) => (
                   <ImageQueueRow
                     key={row.picture.id}
                     row={row}
@@ -277,8 +306,10 @@ export function ImageUploader() {
               </ul>
             </div>
           )}
+          {paged ? <TablePagination filters={{ ...view, page }} onChange={turnTo} total={shown.length} unit="รูป" /> : null}
           <ImageImportBar
             rows={rows}
+            severalPages={rows.length > view.size}
             progress={task?.name === "importing" ? task : null}
             result={result}
             disabled={busy}
