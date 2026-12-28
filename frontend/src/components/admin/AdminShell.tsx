@@ -3,9 +3,9 @@
 import { ExternalLink, Menu, X, Zap, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import { ADMIN_MENU, menuItemOf } from "@/lib/adminMenu";
+import { ADMIN_MENU, menuItemOf, type AdminMenuItem } from "@/lib/adminMenu";
 
 const SIDEBAR_ID = "admin-sidebar";
 
@@ -17,10 +17,12 @@ const menuButton = `${barButton} -ml-2 text-slate-300 light:text-slate-600`;
  * The frame of every admin page: the menu at the side and the bar on top. A wide screen folds the menu away; a
  * narrow one slides it over the page. Each has its own button and state, and CSS shows the one that fits.
  *
+ * Next.js makes the frame ahead of time, when the address of a page with an id in it is not known. What depends on
+ * the address is therefore in a Suspense of its own; without that the build fails.
+ *
  * @param counts how much waits on a page, by its address; shown after its menu entry
  */
 export function AdminShell({ counts = {}, children }: { counts?: Record<string, React.ReactNode>; children: React.ReactNode }) {
-  const current = menuItemOf(usePathname());
   const [folded, setFolded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = () => setDrawerOpen(false);
@@ -57,19 +59,9 @@ export function AdminShell({ counts = {}, children }: { counts?: Record<string, 
         </div>
 
         <nav aria-label="เมนูผู้ดูแล" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
-          {ADMIN_MENU.map((group) => (
-            <MenuGroup key={group.title} title={group.title}>
-              {group.items.map((item) => (
-                <MenuLink
-                  key={item.href}
-                  {...item}
-                  count={counts[item.href]}
-                  active={item === current}
-                  onChoose={closeDrawer}
-                />
-              ))}
-            </MenuGroup>
-          ))}
+          <Suspense fallback={<PageLinks counts={counts} onChoose={closeDrawer} />}>
+            <MarkedPageLinks counts={counts} onChoose={closeDrawer} />
+          </Suspense>
           <MenuGroup title="เว็บไซต์">
             <MenuLink href="/" label="ดูเว็บ user" icon={ExternalLink} active={false} onChoose={closeDrawer} />
           </MenuGroup>
@@ -100,7 +92,11 @@ export function AdminShell({ counts = {}, children }: { counts?: Record<string, 
             >
               <Menu className="size-5" aria-hidden="true" />
             </button>
-            <p className="truncate text-lg font-semibold text-white light:text-slate-800">{current?.label}</p>
+            <p className="truncate text-lg font-semibold text-white light:text-slate-800">
+              <Suspense>
+                <PageName />
+              </Suspense>
+            </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <ThemeToggle className={`${barButton} text-amber-400 light:text-slate-500`} />
@@ -120,6 +116,26 @@ export function AdminShell({ counts = {}, children }: { counts?: Record<string, 
       </div>
     </div>
   );
+}
+
+function PageName() {
+  return menuItemOf(usePathname())?.label;
+}
+
+type PageLinksProps = { counts: Record<string, React.ReactNode>; onChoose: () => void };
+
+function MarkedPageLinks(props: PageLinksProps) {
+  return <PageLinks {...props} current={menuItemOf(usePathname())} />;
+}
+
+function PageLinks({ counts, onChoose, current }: PageLinksProps & { current?: AdminMenuItem }) {
+  return ADMIN_MENU.map((group) => (
+    <MenuGroup key={group.title} title={group.title}>
+      {group.items.map((item) => (
+        <MenuLink key={item.href} {...item} count={counts[item.href]} active={item === current} onChoose={onChoose} />
+      ))}
+    </MenuGroup>
+  ));
 }
 
 function MenuGroup({ title, children }: { title: string; children: React.ReactNode }) {
