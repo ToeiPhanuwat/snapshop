@@ -204,7 +204,8 @@ Mutation test ด้วย Stryker (เทียบได้กับ PIT ขอ
 
 **E2E** รันบน compose project แยกชื่อ `snapshop-e2e` ซึ่งมีฐานข้อมูลของตัวเอง
 1. คัดลอก `.env.test.example` เป็น `.env.test` ที่ root แล้วเปลี่ยนรหัสผ่าน ห้ามใช้รหัส admin จริงหรือลิงก์ feed จริง และ `.env.test` ไม่ถูก commit
-2. ปิด stack dev ก่อน เพราะใช้พอร์ต 3000/8080/5432 เหมือนกัน (`docker compose stop`, `next dev` และ backend ที่รันนอก Docker)
+   - worktree ที่ Claude Code สร้างใหม่ได้ไฟล์นี้จากโฟลเดอร์หลักเอง (`.worktreeinclude`) worktree ที่มีอยู่ก่อนต้องคัดลอกเอง
+2. ปิด stack dev ก่อน เพราะใช้พอร์ต 3000/8080/5432 เหมือนกัน (`docker compose stop`, `next dev` และ backend ที่รันนอก Docker) แล้วเปิดกลับด้วย `docker compose --profile app start` เมื่อ E2E จบ
 3. รันตามลำดับ:
    ```bash
    cd frontend && npm run e2e:down && npm run e2e:up && npm run e2e
