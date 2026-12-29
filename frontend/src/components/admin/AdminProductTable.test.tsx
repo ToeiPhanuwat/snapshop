@@ -157,7 +157,19 @@ describe("moving an item", () => {
 
     await userEvent.click(button("ย้ายกลุ่ม"));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByText("ไม่พบกลุ่มสินค้า PT000002")).toBeInTheDocument();
   });
+});
+
+test("an item has a second row only for what came of a decision", async () => {
+  resolve.mockResolvedValue({ ok: false, message: "ไม่พบสินค้า" });
+  show({ status: "REVIEW" });
+  const rows = () => within(items()[0]).getAllByRole("row");
+  expect(rows()).toHaveLength(1);
+
+  await userEvent.click(button("ตรวจแล้ว"));
+  expect(await screen.findByText("ไม่พบสินค้า")).toBeInTheDocument();
+  expect(rows()).toHaveLength(2);
 });
 
 describe("one decision at a time", () => {
