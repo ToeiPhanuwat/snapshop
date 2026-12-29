@@ -2,32 +2,40 @@ import { describe, expect, test } from "vitest";
 import { CATEGORIES, feedState, importResult, MISSING_IMAGES, statusCounts } from "@/test/fixtures";
 import { importAge, latestImports, overviewSummary, tasksOf, type OverviewData } from "./overview";
 
-const review = { items: 0, ruleGroups: 0, ruleGroupItems: 0, mergeableRuleGroups: 0 };
+const review = { items: 0, ruleGroups: 0, ruleGroupItems: 0, mergeableRuleGroups: 0, imageGroups: 0 };
 const nothing: OverviewData = { feed: feedState(), review, products: statusCounts(), missingImages: [] };
 const file = { loadedAt: "2026-12-28T07:12:00Z", expiresAt: "2026-12-28T13:12:00Z", sizeBytes: 1 };
 
 const tasks = (data: Partial<OverviewData>) => tasksOf({ ...nothing, ...data });
-const [feedTask, itemTask, ruleTask, goneTask, imageTask] = [0, 1, 2, 3, 4].map((n) => (data: Partial<OverviewData>) => tasks(data)[n]);
+const [feedTask, itemTask, ruleTask, goneTask, sharedImageTask, imageTask] = [0, 1, 2, 3, 4, 5].map((n) => (data: Partial<OverviewData>) => tasks(data)[n]);
 
 describe("what there is to do", () => {
   test("is done when nothing waits", () => {
-    expect(tasks({}).map((task) => task.state)).toEqual(Array(5).fill("DONE"));
+    expect(tasks({}).map((task) => task.state)).toEqual(Array(6).fill("DONE"));
   });
 
   test("leads each kind of work to the page where it is done", () => {
-    const data = { feed: feedState({ waitingCount: 63, checkableCount: 63 }), review: { ...review, items: 3, ruleGroups: 2, ruleGroupItems: 9 } };
+    const data = { feed: feedState({ waitingCount: 63, checkableCount: 63 }), review: { ...review, items: 3, ruleGroups: 2, ruleGroupItems: 9, imageGroups: 7 } };
     const all = tasks({ ...data, products: statusCounts({ NOT_IN_LATEST: 38 }), missingImages: MISSING_IMAGES });
     expect(all.map(({ state, count, unit, href }) => [state, count, unit, href])).toEqual([
       ["TODO", 63, "รายการ", "/admin/feed"],
       ["TODO", 3, "รายการ", "/admin/item-review"],
       ["TODO", 2, "กลุ่ม", "/admin/rule-groups?status=WAITING"],
       ["TODO", 38, "รายการ", "/admin/products?status=NOT_IN_LATEST"],
+      ["TODO", 7, "กลุ่ม", "/admin/image-review"],
       ["TODO", 3, "รายการ", "/admin/image-export"],
     ]);
   });
 
   test("says why new items wait for a check of their group", () => {
     expect(itemTask({ review: { ...review, items: 3 } }).detail).toBe("ไฟล์จัดไว้กับสินค้าจากหลายกลุ่ม รอยืนยันกลุ่มก่อนขึ้นเว็บ");
+  });
+
+  test("says that a picture waits to be used by the other items", () => {
+    expect(sharedImageTask({ review: { ...review, imageGroups: 1 } })).toMatchObject({
+      title: "REVIEW รูปสินค้า",
+      detail: "มีรูปแล้ว รอเลือกว่ารายการไหนในกลุ่มใช้รูปเดียวกัน",
+    });
   });
 
   test("says how many of the items that wait for the feed are off the site for want of a price", () => {
@@ -89,9 +97,10 @@ describe("what there is to do", () => {
     expect(feedTask({ feed: null })).toMatchObject({ state: "UNKNOWN", detail: "อ่านสถานะ feed ไม่ได้ในตอนนี้" });
     expect(itemTask({ review: null })).toMatchObject({ state: "UNKNOWN", detail: "อ่านจำนวนไม่ได้ในตอนนี้" });
     expect(ruleTask({ review: null })).toMatchObject({ state: "UNKNOWN", title: "REVIEW กลุ่มตามกฎ" });
+    expect(sharedImageTask({ review: null }).state).toBe("UNKNOWN");
     expect(goneTask({ products: null }).state).toBe("UNKNOWN");
     expect(imageTask({ missingImages: null }).state).toBe("UNKNOWN");
-    expect(tasks({ missingImages: null }).slice(0, 4).map((task) => task.state)).toEqual(Array(4).fill("DONE"));
+    expect(tasks({ missingImages: null }).slice(0, 5).map((task) => task.state)).toEqual(Array(5).fill("DONE"));
   });
 });
 

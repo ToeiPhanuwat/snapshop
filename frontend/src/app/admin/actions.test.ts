@@ -3,6 +3,7 @@ import { refresh } from "next/cache";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   addKeyword,
+  confirmImageReview,
   confirmItemReview,
   confirmRuleGroup,
   checkFeed,
@@ -21,6 +22,7 @@ import type { Result } from "@/lib/api/http";
 import { adminProduct, importPreview, importResult, imageTarget } from "@/test/fixtures";
 import {
   addKeywordAction,
+  confirmImageReviewAction,
   confirmItemReviewAction,
   confirmRuleGroupAction,
   checkFeedAction,
@@ -37,6 +39,7 @@ import {
 
 vi.mock("@/lib/api/admin", () => ({
   addKeyword: vi.fn(),
+  confirmImageReview: vi.fn(),
   confirmItemReview: vi.fn(),
   confirmRuleGroup: vi.fn(),
   checkFeed: vi.fn(),
@@ -236,6 +239,37 @@ describe("moveAction", () => {
       message: "ไม่พบกลุ่ม PT999999",
     });
     expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("confirmImageReviewAction", () => {
+  const ticked = (...itemIds: string[]) => {
+    const data = form({ pictureItemId: "1", version: "3" });
+    itemIds.forEach((id) => data.append("itemIds", id));
+    return data;
+  };
+
+  test("lets the ticked items use the picture and says how many", async () => {
+    vi.mocked(confirmImageReview).mockResolvedValue(okResult(undefined));
+    expect(await confirmImageReviewAction(null, ticked("2", "4"))).toEqual({ ok: true, message: "ใช้รูปนี้กับ 2 รายการแล้ว" });
+    expect(confirmImageReview).toHaveBeenCalledWith({ pictureItemId: 1, version: 3, itemIds: [2, 4] });
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  test("shows why it was refused", async () => {
+    vi.mocked(confirmImageReview).mockResolvedValue(failed(409, { detail: "ไม่พบไฟล์ของรูปนี้" }));
+    expect(await confirmImageReviewAction(null, ticked("2"))).toMatchObject({ ok: false, message: "ไม่พบไฟล์ของรูปนี้" });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  test("asks for an item when none is ticked", async () => {
+    expect(await confirmImageReviewAction(null, ticked())).toEqual({ ok: false, message: "กรุณาเลือกรายการที่จะใช้รูปนี้" });
+    expect(confirmImageReview).not.toHaveBeenCalled();
+  });
+
+  test.each(["", "x", "-2", "1.5"])("sends nothing when an item id is %j", async (id) => {
+    await expect(confirmImageReviewAction(null, ticked("2", id))).rejects.toThrow();
+    expect(confirmImageReview).not.toHaveBeenCalled();
   });
 });
 

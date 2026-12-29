@@ -6,7 +6,7 @@ import { MenuCount } from "./MenuCount";
 vi.mock("@/lib/api/admin", () => ({ getReviewCounts: vi.fn() }));
 
 const log = vi.spyOn(console, "error");
-const counts = { items: 3, ruleGroups: 1204, ruleGroupItems: 2000, mergeableRuleGroups: 5 };
+const counts = { items: 3, ruleGroups: 1204, ruleGroupItems: 2000, mergeableRuleGroups: 5, imageGroups: 18 };
 
 beforeEach(() => {
   log.mockReset().mockReturnValue(undefined);
@@ -18,10 +18,12 @@ test("shows how much waits, and says so to a screen reader", async () => {
     <>
       {await MenuCount({ of: "items" })}
       {await MenuCount({ of: "ruleGroups" })}
+      {await MenuCount({ of: "imageGroups" })}
     </>,
   );
   expect(screen.getByText("3")).toHaveTextContent("รอตรวจ 3");
   expect(screen.getByText("1,204")).toHaveTextContent("รอตรวจ 1,204");
+  expect(screen.getByText("18")).toHaveTextContent("รอตรวจ 18");
 });
 
 test("shows nothing when nothing waits", async () => {

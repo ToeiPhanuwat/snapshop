@@ -13,7 +13,7 @@ export interface OverviewData {
   missingImages: MissingImages[] | null;
 }
 
-export type TaskKind = "FEED" | "ITEM_REVIEW" | "RULE_REVIEW" | "RULE_MERGE" | "NOT_IN_LATEST" | "NO_IMAGE";
+export type TaskKind = "FEED" | "ITEM_REVIEW" | "RULE_REVIEW" | "RULE_MERGE" | "NOT_IN_LATEST" | "IMAGE_REVIEW" | "NO_IMAGE";
 
 /** Only TODO is work: WAITS and RUNS are not finished, but there is nothing the admin can do about them now. */
 export type TaskState = "TODO" | "WAITS" | "RUNS" | "DONE" | "UNKNOWN";
@@ -47,6 +47,13 @@ export function tasksOf({ feed, review, products, missingImages }: OverviewData)
       unit: "รายการ",
       detail: "ซ่อนจากเว็บแล้ว ถ้าเลิกขายจริงให้ปิดสวิตช์ “เปิดขาย”",
       href: productsHref({ ...NO_PRODUCT_FILTERS, status: "NOT_IN_LATEST" }),
+    }),
+    counted(review?.imageGroups, {
+      kind: "IMAGE_REVIEW",
+      title: "REVIEW รูปสินค้า",
+      unit: "กลุ่ม",
+      detail: "มีรูปแล้ว รอเลือกว่ารายการไหนในกลุ่มใช้รูปเดียวกัน",
+      href: "/admin/image-review",
     }),
     counted(missingImages?.reduce((sum, { missingItemIds }) => sum + missingItemIds.length, 0), {
       kind: "NO_IMAGE",

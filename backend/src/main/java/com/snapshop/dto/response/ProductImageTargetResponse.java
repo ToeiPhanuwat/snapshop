@@ -5,7 +5,7 @@ package com.snapshop.dto.response;
  *
  * @param feedImageUrl     the feed's picture; while there is one, the user site shows it instead of the uploaded one
  * @param uploadedImageUrl the picture an admin uploaded for it or let it use, or null
- * @param sharedCount      other items that use the picture uploaded for this one; a new upload leaves them without
+ * @param sharedCount      other items that show the picture uploaded for this one; a new upload leaves them without
  */
 public record ProductImageTargetResponse(
 		long itemId,

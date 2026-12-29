@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import {
   addKeyword,
   checkFeed,
+  confirmImageReview,
   confirmItemReview,
   confirmRuleGroup,
   deleteFeed,
@@ -36,12 +37,17 @@ function failure(result: Extract<Result<unknown>, { ok: false }>): ActionState {
   return { ok: false, message: result.problem.detail ?? `เกิดข้อผิดพลาด (${result.status})`, errors: result.problem.errors };
 }
 
-function itemIdOf(formData: FormData): number {
-  const itemId = Number(formData.get("itemId"));
-  if (!Number.isSafeInteger(itemId) || itemId <= 0) {
-    throw new Error("itemId ไม่ถูกต้อง");
+/** A whole number above 0 that the page itself put in the form. */
+function numberOf(field: string, value: FormDataEntryValue | null): number {
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number <= 0) {
+    throw new Error(`${field} ไม่ถูกต้อง`);
   }
-  return itemId;
+  return number;
+}
+
+function itemIdOf(formData: FormData): number {
+  return numberOf("itemId", formData.get("itemId"));
 }
 
 function textOf(formData: FormData, field: string): string {
@@ -179,6 +185,24 @@ export async function confirmItemReviewAction(_: ActionState, formData: FormData
   return result.data.onUserSite
     ? { ok: true, message: `${done} ขึ้นเว็บแล้ว` }
     : { ok: true, warning: true, message: `${done} จะขึ้นเว็บเมื่อได้ราคาจากฟีด` };
+}
+
+/** Lets the ticked items use the uploaded picture of another one. */
+export async function confirmImageReviewAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const itemIds = formData.getAll("itemIds").map((id) => numberOf("itemIds", id));
+  if (itemIds.length === 0) {
+    return { ok: false, message: "กรุณาเลือกรายการที่จะใช้รูปนี้" };
+  }
+  const result = await confirmImageReview({
+    pictureItemId: numberOf("pictureItemId", formData.get("pictureItemId")),
+    version: numberOf("version", formData.get("version")),
+    itemIds,
+  });
+  if (!result.ok) {
+    return failure(result);
+  }
+  refresh();
+  return { ok: true, message: `ใช้รูปนี้กับ ${itemIds.length.toLocaleString("th-TH")} รายการแล้ว` };
 }
 
 /** Reloads the page also after a refusal: it was refused because the state is no longer the one on the page. */

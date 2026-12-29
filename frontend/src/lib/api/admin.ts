@@ -13,6 +13,7 @@ import type {
   FeedLoad,
   FeedState,
   FeedSyncRun,
+  ImageReview,
   ImportPreview,
   ImportResult,
   ItemReview,
@@ -152,6 +153,20 @@ export function confirmItemReview(itemId: number, productTypeCode: string): Prom
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ productTypeCode }),
+  });
+}
+
+/** The groups that have an uploaded picture, with the items that can use it. */
+export function getImageReviews(): Promise<ImageReview[]> {
+  return adminGet("/api/admin/image-reviews");
+}
+
+/** Lets the items use the picture in the version the admin saw; 409 says why it was refused, and then nothing changed. */
+export function confirmImageReview(confirmed: { pictureItemId: number; version: number; itemIds: number[] }): Promise<Result<void>> {
+  return adminRequest("/api/admin/image-reviews/confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(confirmed),
   });
 }
 

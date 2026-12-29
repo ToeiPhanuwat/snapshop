@@ -20,7 +20,9 @@ public class ProductImageRepository {
 	/** An item can take a picture while it has a current row; the link of its uploaded picture comes from the view. */
 	private static final String TARGET = """
 			SELECT p.item_id, p.name_prefix, p.name_core, p.shop_name, t.type_name, p.image_url, u.url AS uploaded_url,
-			       (SELECT count(*) FROM product_image b WHERE b.source_item_id = p.item_id) AS shared_count
+			       (SELECT count(*) FROM product_image b
+			        JOIN marketplace_product q ON q.item_id = b.item_id AND q.active_flag = 'Y' AND q.image_url IS NULL
+			        WHERE b.source_item_id = p.item_id) AS shared_count
 			FROM marketplace_product p
 			JOIN product_type t ON t.product_type_id = p.product_type_id
 			LEFT JOIN uploaded_image u ON u.item_id = p.item_id

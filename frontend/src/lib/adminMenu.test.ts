@@ -10,6 +10,7 @@ describe("the admin menu", () => {
     expect(currentLabel("/admin/images")).toBe("นำเข้ารูปสินค้า");
     expect(currentLabel("/admin/feed")).toBe("ข้อมูลจาก feed");
     expect(currentLabel("/admin/item-review")).toBe("REVIEW กลุ่มสินค้า");
+    expect(currentLabel("/admin/image-review")).toBe("REVIEW รูปสินค้า");
   });
 
   test("has no name for a page it does not list", () => {
@@ -19,7 +20,7 @@ describe("the admin menu", () => {
   test("links only to pages that exist, each once", () => {
     const hrefs = ADMIN_MENU.flatMap((group) => group.items.map((item) => item.href));
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    expect(hrefs).toHaveLength(9);
+    expect(hrefs).toHaveLength(10);
     for (const href of hrefs) {
       expect(existsSync(path.join("src/app", href, "page.tsx")), href).toBe(true);
     }

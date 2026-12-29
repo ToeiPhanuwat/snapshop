@@ -107,8 +107,8 @@ class AdminImageReviewApiTest {
 				.andExpect(jsonPath("$[0].pictures[0].url").value("/product-images/1?v=1"))
 				.andExpect(jsonPath("$[0].pictures[0].shopName").value("Shop 1"))
 				.andExpect(jsonPath("$[0].items[*].itemId", contains(1, 2, 3, 4)))
-				.andExpect(jsonPath("$[0].items[0].pictureItemId").value(1))
-				.andExpect(jsonPath("$[0].items[1].pictureItemId").isEmpty())
+				.andExpect(jsonPath("$[0].items[0].uploadedImageUrl").value("/product-images/1?v=1"))
+				.andExpect(jsonPath("$[0].items[1].uploadedImageUrl").isEmpty())
 				.andExpect(jsonPath("$[0].items[1].feedImageUrl").isEmpty())
 				.andExpect(jsonPath("$[0].items[1].displayName").value("Dr.PONG " + NO1))
 				.andExpect(jsonPath("$[0].items[1].shopName").value("Shop 2"))
@@ -152,8 +152,8 @@ class AdminImageReviewApiTest {
 		assertThat(pictures(1, 2, 3, 4, 5, 11)).isEqualTo("1:/product-images/1?v=1 2:/product-images/1?v=1 "
 				+ "3:/product-images/1?v=1 4:null 5:null 11:null");
 		assertThat(fileNames()).as("one file for all of them").isEqualTo("1.jpg");
-		reviews().andExpect(jsonPath("$[0].items[1].pictureItemId").value(1))
-				.andExpect(jsonPath("$[0].items[3].pictureItemId").isEmpty());
+		reviews().andExpect(jsonPath("$[0].items[1].uploadedImageUrl").value("/product-images/1?v=1"))
+				.andExpect(jsonPath("$[0].items[3].uploadedImageUrl").isEmpty());
 	}
 
 	@Test
@@ -216,6 +216,9 @@ class AdminImageReviewApiTest {
 		confirm(1, 1, 2, 3).andExpect(status().isNoContent());
 		target(1).andExpect(jsonPath("$[0].sharedCount").value(2));
 		target(2).andExpect(jsonPath("$[0].sharedCount").value(0));
+		jdbc.sql("UPDATE marketplace_product SET image_url = 'https://cf/feed-3' WHERE item_id = 3").update();
+		target(1).andExpect(jsonPath("$[0].sharedCount").value(1));
+		jdbc.sql("UPDATE marketplace_product SET image_url = NULL WHERE item_id = 3").update();
 
 		upload(1, TestImages.PNG).andExpect(jsonPath("$.sharedCount").value(0));
 
@@ -234,7 +237,8 @@ class AdminImageReviewApiTest {
 
 		assertThat(pictures(1, 2, 3)).isEqualTo("1:/product-images/1?v=1 2:/product-images/2?v=2 3:/product-images/1?v=1");
 		reviews().andExpect(jsonPath("$[0].pictures[*].itemId", contains(1, 2)))
-				.andExpect(jsonPath("$[0].items[*].pictureItemId", contains(1, 2, 1, null)));
+				.andExpect(jsonPath("$[0].items[*].uploadedImageUrl", contains("/product-images/1?v=1",
+						"/product-images/2?v=2", "/product-images/1?v=1", null)));
 	}
 
 	@Test
@@ -261,7 +265,8 @@ class AdminImageReviewApiTest {
 		Files.delete(imageDir.resolve("1.jpg"));
 
 		reviews().andExpect(jsonPath("$[0].pictures[*].itemId", contains(3)))
-				.andExpect(jsonPath("$[0].items[*].pictureItemId", contains(null, null, 3, null)));
+				.andExpect(jsonPath("$[0].items[*].uploadedImageUrl",
+						contains(null, null, "/product-images/3?v=1", null)));
 		confirm(1, 1, 4).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.detail", startsWith("ไม่พบไฟล์ของรูปนี้")));
 
@@ -299,6 +304,19 @@ class AdminImageReviewApiTest {
 		reviews().andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].pictures.length()").value(1))
 				.andExpect(jsonPath("$[0].items[*].itemId", contains(1, 2, 3, 4)));
+	}
+
+	@Test
+	void anItemMovedToAnotherGroupKeepsItsPictureButDoesNotBringItAlong() throws Exception {
+		upload(1, TestImages.JPEG);
+		confirm(1, 1, 2).andExpect(status().isNoContent());
+		upload(11, TestImages.JPEG);
+		mvc.perform(post("/api/admin/products/{itemId}/move", 2).with(ADMIN).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"productTypeCode\":\"" + code(NO2) + "\"}")).andExpect(status().isOk());
+
+		reviews().andExpect(jsonPath("$[?(@.typeName == '" + NO2 + "')].pictures[*].itemId", contains(11)))
+				.andExpect(jsonPath("$[?(@.typeName == '" + NO2 + "')].items[*].uploadedImageUrl",
+						contains("/product-images/1?v=1", "/product-images/11?v=1", null)));
 	}
 
 	@Test

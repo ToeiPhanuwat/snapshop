@@ -18,16 +18,16 @@ public record ImageReviewResponse(String typeCode, String typeName, String ruleT
 	}
 
 	/**
-	 * @param price         null while unknown
-	 * @param link          affiliate link, else product link
-	 * @param feedImageUrl  the feed's picture; while there is one, the user site shows it instead of an uploaded one
-	 * @param pictureItemId the item whose uploaded picture this one has: its own id, another item's, or null
+	 * @param price            null while unknown
+	 * @param link             affiliate link, else product link
+	 * @param feedImageUrl     the feed's picture; while there is one, the user site shows it instead of an uploaded one
+	 * @param uploadedImageUrl the uploaded picture it has, its own or that of another item, or null
 	 */
 	public record Item(long itemId, String displayName, String shopName, BigDecimal price, String link,
-			String feedImageUrl, Long pictureItemId) {
+			String feedImageUrl, String uploadedImageUrl) {
 
 		public boolean withoutPicture() {
-			return feedImageUrl == null && pictureItemId == null;
+			return feedImageUrl == null && uploadedImageUrl == null;
 		}
 
 	}

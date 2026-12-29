@@ -1,4 +1,4 @@
-import { ChevronRight, CircleAlert, CircleCheck, Eye, History, ImageOff, Layers, LoaderCircle, PackageSearch, Rss, type LucideIcon } from "lucide-react";
+import { ChevronRight, CircleAlert, CircleCheck, Eye, History, ImageOff, Images, Layers, LoaderCircle, PackageSearch, Rss, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { Task, TaskKind } from "@/lib/overview";
 import { IconTile } from "./IconTile";
@@ -11,6 +11,7 @@ const LOOK: Record<TaskKind, { icon: LucideIcon; tone: keyof typeof TONE }> = {
   RULE_REVIEW: { icon: Eye, tone: "amber" },
   RULE_MERGE: { icon: Layers, tone: "violet" },
   NOT_IN_LATEST: { icon: History, tone: "sky" },
+  IMAGE_REVIEW: { icon: Images, tone: "amber" },
   NO_IMAGE: { icon: ImageOff, tone: "rose" },
 };
 

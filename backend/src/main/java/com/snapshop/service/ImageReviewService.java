@@ -11,7 +11,6 @@ import com.snapshop.service.importing.ProductName;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
@@ -35,11 +34,12 @@ public class ImageReviewService {
 		List<UploadedPictureRow> pictures = images.uploaded();
 		Map<ImageGroupKey, List<UploadedPictureRow>> picturesOf = pictures.stream()
 				.collect(Collectors.groupingBy(UploadedPictureRow::group));
-		Set<Long> withFile = pictures.stream().map(UploadedPictureRow::itemId).collect(Collectors.toSet());
+		Map<Long, String> urls = pictures.stream()
+				.collect(Collectors.toMap(UploadedPictureRow::itemId, UploadedPictureRow::url));
 		return repository.findReviewItems().stream()
 				.filter(item -> picturesOf.containsKey(item.group()))
 				.collect(Collectors.groupingBy(ImageReviewItemRow::group)).entrySet().stream()
-				.map(group -> review(group.getValue(), picturesOf.get(group.getKey()), withFile))
+				.map(group -> review(group.getValue(), picturesOf.get(group.getKey()), urls))
 				.sorted(Comparator.comparing(ImageReviewResponse::missingCount).reversed()
 						.thenComparing(ImageReviewResponse::typeName)
 						.thenComparing(ImageReviewResponse::ruleTypeName, Comparator.nullsLast(Comparator.naturalOrder())))
@@ -56,13 +56,13 @@ public class ImageReviewService {
 	}
 
 	private static ImageReviewResponse review(List<ImageReviewItemRow> items, List<UploadedPictureRow> pictures,
-			Set<Long> withFile) {
+			Map<Long, String> urls) {
 		ImageReviewItemRow any = items.getFirst();
 		return new ImageReviewResponse(any.typeCode(), any.typeName(), any.ruleTypeName(),
 				pictures.stream().map(p -> new Picture(p.itemId(), p.version(), p.url(), p.shopName())).toList(),
 				items.stream().map(item -> new Item(item.itemId(), new ProductName(item.namePrefix(), item.nameCore()).raw(),
 						item.shopName(), item.price(), item.link(), item.feedImageUrl(),
-						withFile.contains(item.pictureItemId()) ? item.pictureItemId() : null)).toList());
+						urls.get(item.pictureItemId()))).toList());
 	}
 
 }
