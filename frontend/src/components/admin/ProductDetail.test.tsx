@@ -47,6 +47,18 @@ describe("the item itself", () => {
     expect(screen.getByText("ไม่อยู่ในรอบล่าสุด")).toBeInTheDocument();
     expect(screen.queryByText("แสดงบนเว็บ")).not.toBeInTheDocument();
   });
+
+  test("keeps its own name while the page of the item seen before is still in the document, hidden", () => {
+    const page = (displayName: string) => <ProductDetail detail={adminProductDetail({ product: adminProduct({ displayName }) })} />;
+    render(
+      <>
+        <div style={{ display: "none" }}>{page("สินค้าก่อนหน้า")}</div>
+        {page("สินค้าที่เปิดอยู่")}
+      </>,
+      { wrapper: AdminNoticeProvider },
+    );
+    expect(card("สินค้าที่เปิดอยู่")).toContainElement(saleSwitch());
+  });
 });
 
 describe("the decisions", () => {
