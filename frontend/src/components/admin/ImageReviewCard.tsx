@@ -18,7 +18,7 @@ const line = "border-slate-800 light:border-slate-200";
 /** Items the admin decides on come first. */
 const ORDER: PictureUse[] = ["NONE", "OTHER", "THIS", "FEED"];
 
-const USE_LOOK: Record<Exclude<PictureUse, "NONE">, { label: string; tone: keyof typeof TONE }> = {
+const USE_LOOK: Partial<Record<PictureUse, { label: string; tone: keyof typeof TONE }>> = {
   OTHER: { label: "มีรูปอื่นแล้ว", tone: "sky" },
   THIS: { label: "ใช้รูปนี้อยู่", tone: "emerald" },
   FEED: { label: "ใช้รูปจาก feed", tone: "violet" },
@@ -214,7 +214,7 @@ function ItemRow({
   saving: boolean;
 }) {
   const locked = use === "THIS" || use === "FEED";
-  const look = use === "NONE" ? null : USE_LOOK[use];
+  const look = USE_LOOK[use];
   return (
     <li className={`flex min-w-0 items-center gap-3 border-b px-3 py-2 ${line}`}>
       <label className={`flex min-w-0 flex-1 items-center gap-3 ${locked ? "opacity-60" : "cursor-pointer has-disabled:cursor-default"}`}>

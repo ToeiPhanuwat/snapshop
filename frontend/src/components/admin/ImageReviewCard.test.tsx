@@ -89,12 +89,15 @@ describe("ImageReviewCard", () => {
   });
 
   test("an item with another picture is offered but not ticked", async () => {
-    show({ pictures: [reviewPicture(1)], items: [used(1), used(2, 9), imageReviewItem(3)] });
+    show({ pictures: [reviewPicture(1)], items: [used(1), used(2, 9), imageReviewItem(3), imageReviewItem(4)] });
     expect(tick(2)).not.toBeChecked();
     expect(row(2).getByText("มีรูปอื่นแล้ว")).toBeInTheDocument();
     expect(row(2).getByRole("presentation")).toHaveAttribute("src", "/product-images/9?v=1");
     await userEvent.click(all());
-    expect(screen.getByText(/2 รายการใช้รูปนี้ · ในนี้แทนรูปเดิม 1 รายการ/)).toBeInTheDocument();
+    const outcome = screen.getByText("หลังยืนยัน").parentElement;
+    expect(outcome).toHaveTextContent(/^หลังยืนยัน 3 รายการใช้รูปนี้ · ในนี้แทนรูปเดิม 1 รายการ$/);
+    await userEvent.click(tick(4));
+    expect(outcome).toHaveTextContent(/^หลังยืนยัน 2 รายการใช้รูปนี้ · ในนี้แทนรูปเดิม 1 รายการ · เหลือ 1 รายการยังไม่มีรูป จะขึ้นที่นี่อีก$/);
     await userEvent.click(button("ใช้รูปนี้กับ 2 รายการ"));
     expect(sent().itemIds).toEqual(["3", "2"]);
   });
@@ -108,9 +111,20 @@ describe("ImageReviewCard", () => {
     expect(screen.getByText("เลือก 1 จาก 1 รายการ")).toBeInTheDocument();
   });
 
+  test("a ticked item that got a feed picture meanwhile is no longer ticked", async () => {
+    const { rerender } = show();
+    await userEvent.click(all());
+    await userEvent.click(all());
+    rerender(page(imageReview({ items: [used(1), imageReviewItem(2, { feedImageUrl: "https://cf/2" }), imageReviewItem(3)] })));
+    expect(tick(2)).not.toBeChecked();
+    expect(tick(3)).toBeChecked();
+    expect(button("ใช้รูปนี้กับ 1 รายการ")).toBeEnabled();
+  });
+
   test("with more pictures one is chosen, and the items it was uploaded for change with it", async () => {
     show({ pictures: [reviewPicture(1), reviewPicture(2, { version: 4 })], items: [used(1), used(2, 2), imageReviewItem(3)] });
     expect(screen.getByRole("group", { name: "กลุ่มนี้มี 2 รูป เลือกรูปเดียว" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "รูปของ Lotus's 1" })).toBeChecked();
     expect(screen.queryByRole("checkbox", { name: /Lotus's 1\b/ })).toBeNull();
     await userEvent.click(tick(3));
 
@@ -133,8 +147,8 @@ describe("ImageReviewCard", () => {
   });
 
   test("lists the items without a picture first, and names them only when their names differ", () => {
-    show({ items: [used(1), used(2), imageReviewItem(3), used(4, 9), imageReviewItem(5)] });
-    expect(screen.getAllByRole("listitem").map((li) => /Lotus's (\d)/.exec(li.textContent)![1])).toEqual(["3", "5", "4", "2"]);
+    show({ items: [used(1), imageReviewItem(6, { feedImageUrl: "https://cf/6" }), used(2), imageReviewItem(3), used(4, 9), imageReviewItem(5)] });
+    expect(screen.getAllByRole("listitem").map((li) => /Lotus's (\d)/.exec(li.textContent)![1])).toEqual(["3", "5", "4", "2", "6"]);
     expect(screen.queryByText("Dr.PONG Cushion NO.01 15g")).toBeNull();
   });
 

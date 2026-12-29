@@ -62,6 +62,10 @@ describe("listImageReviews", () => {
     expect(listImageReviews(all, { ...NO_IMAGE_REVIEW_FILTERS, status: "COMPLETE" })).toMatchObject({ groups: [toner], total: 1 });
   });
 
+  test("counts nothing when no picture was uploaded", () => {
+    expect(listImageReviews([], NO_IMAGE_REVIEW_FILTERS)).toEqual({ groups: [], total: 0, page: 0, counts: { WAITING: 0, COMPLETE: 0 }, missing: 0 });
+  });
+
   test("gives one page, and the last one when the list has become shorter", () => {
     expect(listImageReviews(all, { status: "WAITING", page: 1, size: 1 })).toMatchObject({ groups: [serum], total: 2, page: 1 });
     expect(listImageReviews([cushion], { status: "WAITING", page: 1, size: 1 })).toMatchObject({ groups: [cushion], page: 0 });
