@@ -5,6 +5,7 @@ import { cache } from "react";
 import { basicAuthHeader, isAdminAuthorization } from "@/lib/auth";
 import type {
   AdminProduct,
+  AdminProductDetail,
   AdminProductStatus,
   AdminProductType,
   AdminTypeSort,
@@ -25,7 +26,7 @@ import type {
   ShopType,
   TypeKind,
 } from "@/types/api";
-import { query, request, type Result } from "./http";
+import { query, request, requestOrNull, type Result } from "./http";
 
 /** Every admin call checks the caller again: proxy.ts is only the first gate. */
 async function requireAdmin(): Promise<void> {
@@ -60,6 +61,12 @@ export function getAdminProducts(
   params: AdminProductSearch & { status?: AdminProductStatus | ""; page?: number; size: number },
 ): Promise<Page<AdminProduct>> {
   return adminGet("/api/admin/products" + query({ ...params }));
+}
+
+/** Everything stored about one item; null when there is no such item. */
+export async function getAdminProduct(itemId: string): Promise<AdminProductDetail | null> {
+  await requireAdmin();
+  return requestOrNull(`/api/admin/products/${itemId}`, { headers: { Authorization: basicAuthHeader() } });
 }
 
 /** How many items the search finds in each status. */

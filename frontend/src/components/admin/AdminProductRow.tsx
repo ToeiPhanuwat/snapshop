@@ -1,32 +1,24 @@
 "use client";
 
-import { Check, Copy, ExternalLink, FolderInput } from "lucide-react";
+import { Copy, ExternalLink, FolderInput } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useState } from "react";
-import { moveAction, resolveAction, saleAction } from "@/app/admin/actions";
 import { CopyButton } from "@/components/ui/CopyButton";
-import { SHOP_TYPE_LABEL, STATUS_LABEL } from "@/lib/format";
+import { SHOP_TYPE_LABEL } from "@/lib/format";
 import { NO_PRODUCT_FILTERS, productsHref } from "@/lib/productFilters";
 import type { AdminProduct } from "@/types/api";
-import { ActionMessage } from "./ActionMessage";
-import { itemSubject, useAnnouncedAction } from "./AdminNotice";
+import { DecisionDetails, hasDetails, PassReview, useItemDecisions } from "./ItemDecisions";
+import { ItemLink } from "./ItemLink";
+import { ItemStatus } from "./ItemStatus";
 import { ItemThumbnail } from "./ItemThumbnail";
-import { codeChip, inputBox, mutedText, pill, primaryButton, rowIcon, SHOP_TONE, STATUS_LOOK, TONE } from "./productLook";
+import { codeChip, mutedText, pill, rowIcon, SHOP_TONE, TONE } from "./productLook";
 import { SaleSwitch } from "./SaleSwitch";
 
 const cell = "px-4 py-3.5";
 
 /** One item with the admin's decisions: passed review, on or off sale, into another group. */
 export function AdminProductRow({ product, price, lastSeen }: { product: AdminProduct; price: string; lastSeen: string }) {
-  const [resolveState, resolve, resolving] = useActionState(resolveAction, null);
-  const [moveState, move, moving] = useActionState(moveAction, null);
-  const [saleForm, settingSale] = useAnnouncedAction(saleAction, itemSubject);
-  const [moveOpen, setMoveOpen] = useState(false);
-  // One decision at a time: while any runs, none of the others can be made.
-  const busy = resolving || moving || settingSale;
-  const onSale = product.status !== "DISCONTINUED";
-  const showMove = moveOpen && onSale;
-  const itemId = <input type="hidden" name="itemId" value={product.itemId} />;
+  const decisions = useItemDecisions(product);
+  const { onSale, busy, moveOpen, toggleMove, saleForm } = decisions;
 
   return (
     <tbody className="border-b border-slate-800 last:border-0 light:border-slate-100">
@@ -36,7 +28,7 @@ export function AdminProductRow({ product, price, lastSeen }: { product: AdminPr
             <ItemThumbnail src={product.imageUrl} alt={product.displayName} themed />
             <div className="min-w-0">
               <div className="mb-0.5 flex items-center gap-1.5 font-[family-name:var(--font-jetbrains),monospace]">
-                <span className={`text-[11px] ${mutedText}`}>{product.itemId}</span>
+                <ItemLink itemId={product.itemId} />
                 <Link
                   href={productsHref({ ...NO_PRODUCT_FILTERS, typeCode: product.productTypeCode })}
                   prefetch={false}
@@ -63,19 +55,8 @@ export function AdminProductRow({ product, price, lastSeen }: { product: AdminPr
         <td className={`${cell} whitespace-nowrap text-right text-sm font-bold`}>{price}</td>
         <td className={cell}>
           <div className="flex flex-col items-start gap-1.5">
-            <span className={`${pill} ${TONE[STATUS_LOOK[product.status].tone]}`}>{STATUS_LABEL[product.status]}</span>
-            {product.status === "REVIEW" ? (
-              <form action={resolve}>
-                {itemId}
-                <button
-                  disabled={busy}
-                  className={`${pill} cursor-pointer border-transparent bg-emerald-600 text-white hover:bg-emerald-700 disabled:cursor-default disabled:opacity-50`}
-                >
-                  <Check className="size-3" aria-hidden="true" />
-                  ตรวจแล้ว
-                </button>
-              </form>
-            ) : null}
+            <ItemStatus status={product.status} onUserSite={product.onUserSite} />
+            <PassReview decisions={decisions} />
           </div>
         </td>
         <td className={cell}>
@@ -85,9 +66,9 @@ export function AdminProductRow({ product, price, lastSeen }: { product: AdminPr
         <td className={`${cell} whitespace-nowrap`}>
           <button
             type="button"
-            onClick={() => setMoveOpen(!moveOpen)}
+            onClick={toggleMove}
             disabled={!onSale}
-            aria-expanded={showMove}
+            aria-expanded={moveOpen}
             aria-label="ย้ายกลุ่ม"
             title="ย้ายกลุ่ม"
             className={rowIcon}
@@ -109,23 +90,10 @@ export function AdminProductRow({ product, price, lastSeen }: { product: AdminPr
           </a>
         </td>
       </tr>
-      {showMove || resolveState || moveState ? (
+      {hasDetails(decisions) ? (
         <tr>
           <td colSpan={7} className="px-4 pb-3.5">
-            <div className="flex flex-wrap items-center gap-3">
-              {showMove ? (
-                <form action={move} className="flex items-center gap-2">
-                  {itemId}
-                  <span className={`text-xs ${mutedText}`}>ย้ายไปกลุ่ม</span>
-                  <input name="productTypeCode" placeholder="PT000001" aria-label="ย้ายไปกลุ่ม" className={`h-8 w-28 ${inputBox}`} />
-                  <button disabled={busy} className={`h-8 rounded-lg px-3 text-xs ${primaryButton}`}>
-                    ย้าย
-                  </button>
-                </form>
-              ) : null}
-              <ActionMessage state={resolveState} themed />
-              <ActionMessage state={moveState} themed />
-            </div>
+            <DecisionDetails decisions={decisions} />
           </td>
         </tr>
       ) : null}

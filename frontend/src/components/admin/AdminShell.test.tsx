@@ -1,10 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { use } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AdminShell } from "./AdminShell";
 
-const nav = vi.hoisted(() => ({ pathname: "/admin" }));
-vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
+const nav = vi.hoisted((): { pathname: string | Promise<string> } => ({ pathname: "/admin" }));
+vi.mock("next/navigation", () => ({ usePathname: () => (typeof nav.pathname === "string" ? nav.pathname : use(nav.pathname)) }));
 
 const menu = () => screen.getByRole("navigation", { name: "เมนูผู้ดูแล" });
 const link = (name: string) => within(menu()).getByRole("link", { name });
@@ -25,6 +26,23 @@ describe("AdminShell", () => {
     expect(within(screen.getByRole("banner")).getByText("นำเข้าไฟล์")).toBeInTheDocument();
     expect(link("นำเข้าไฟล์")).toHaveAttribute("aria-current", "page");
     expect(link("ภาพรวม")).not.toHaveAttribute("aria-current");
+  });
+
+  test("on the page of one item the menu entry of its list stays marked", () => {
+    nav.pathname = "/admin/products/1001";
+    render(<AdminShell>x</AdminShell>);
+    expect(within(screen.getByRole("banner")).getByText("สินค้า")).toBeInTheDocument();
+    expect(link("สินค้า")).toHaveAttribute("aria-current", "page");
+    expect(link("ภาพรวม")).not.toHaveAttribute("aria-current");
+  });
+
+  test("while the address is not known yet, as in a page made ahead of time, only the mark and the name wait", () => {
+    nav.pathname = new Promise(() => {});
+    render(<AdminShell>page content</AdminShell>);
+    expect(screen.getByRole("main")).toHaveTextContent("page content");
+    expect(link("สินค้า")).toHaveAttribute("href", "/admin/products");
+    expect(link("สินค้า")).not.toHaveAttribute("aria-current");
+    expect(drawerButton()).toBeInTheDocument();
   });
 
   test("shows after a menu entry how much waits on its page", () => {
