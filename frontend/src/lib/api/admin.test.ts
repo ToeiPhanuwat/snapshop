@@ -226,7 +226,7 @@ describe("writes", () => {
 
   test("confirmImageReview sends the picture the admin saw and the items to use it", async () => {
     fetch.mockResolvedValue(new Response(null, { status: 204 }));
-    const confirmed = { pictureItemId: 1, version: 3, itemIds: [2, 4] };
+    const confirmed = { pictureItemId: 1, version: 3, items: [{ itemId: 2, recordedImageUrl: null }] };
     expect(await confirmImageReview(confirmed)).toEqual({ ok: true, data: undefined });
     const call = backendCall();
     expect(call).toMatchObject({ url: "http://backend:8080/api/admin/image-reviews/confirm", method: "POST" });

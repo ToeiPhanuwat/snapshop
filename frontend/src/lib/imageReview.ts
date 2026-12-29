@@ -42,6 +42,17 @@ export function pictureUse(item: ImageReviewItem, chosen: ReviewPicture): Pictur
   return item.uploadedImageUrl === chosen.url ? "THIS" : "OTHER";
 }
 
+/**
+ * How many items lose their picture when the ticked ones take another: those that use the picture of a ticked item and
+ * are not ticked themselves. Some may be in another group, so they are counted by the backend.
+ */
+export function leftWithout(ticked: ImageReviewItem[], pictures: ReviewPicture[]): number {
+  return pictures
+    .filter((picture) => ticked.some(({ itemId }) => itemId === picture.itemId))
+    .map(({ itemId, url, sharedCount }) => sharedCount - ticked.filter((item) => item.itemId !== itemId && item.uploadedImageUrl === url).length)
+    .reduce((sum, count) => sum + count, 0);
+}
+
 /** One page of the groups in a status, in the order given; the counts are of both. */
 export function listImageReviews(all: ImageReview[], { status, page, size }: ImageReviewFilters) {
   const { WAITING = [], COMPLETE = [] } = Object.groupBy(all, (review): ImageReviewStatus => (missingIn(review) > 0 ? "WAITING" : "COMPLETE"));

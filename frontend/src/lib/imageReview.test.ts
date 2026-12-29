@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { imageReview, imageReviewItem, reviewPicture } from "@/test/fixtures";
 import {
   imageReviewsHref,
+  leftWithout,
   listImageReviews,
   NO_IMAGE_REVIEW_FILTERS,
   parseImageReviewFilters,
@@ -47,6 +48,25 @@ describe("the picture an item has", () => {
     expect(withoutPicture(imageReviewItem(1))).toBe(true);
     expect(withoutPicture(imageReviewItem(1, { feedImageUrl: "https://cf/1" }))).toBe(false);
     expect(withoutPicture(imageReviewItem(1, { uploadedImageUrl: picture.url }))).toBe(false);
+  });
+});
+
+describe("items left without a picture when the ticked ones take another", () => {
+  const used = (itemId: number, pictureOf: number) => imageReviewItem(itemId, { uploadedImageUrl: `/product-images/${pictureOf}?v=1` });
+  const pictures = [reviewPicture(1), reviewPicture(2, { sharedCount: 77 }), reviewPicture(3, { sharedCount: 5 })];
+
+  test("are none when no ticked item has a picture of its own", () => {
+    expect(leftWithout([], pictures)).toBe(0);
+    expect(leftWithout([imageReviewItem(4), used(5, 2)], pictures)).toBe(0);
+  });
+
+  test("are those that use the picture of a ticked item", () => {
+    expect(leftWithout([used(2, 2)], pictures)).toBe(77);
+    expect(leftWithout([used(2, 2), used(3, 3)], pictures)).toBe(82);
+  });
+
+  test("are not those that are ticked themselves", () => {
+    expect(leftWithout([used(2, 2), used(5, 2), used(6, 2), used(7, 3), imageReviewItem(8)], pictures)).toBe(75);
   });
 });
 

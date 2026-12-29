@@ -66,8 +66,8 @@ export function tasksOf({ feed, review, products, missingImages }: OverviewData)
 }
 
 /** Work that can always be done as long as there is any. */
-function counted(count: number | undefined, task: Omit<Task, "state" | "count">): Task {
-  if (count === undefined) {
+function counted(count: number | null | undefined, task: Omit<Task, "state" | "count">): Task {
+  if (count == null) {
     return { ...task, state: "UNKNOWN", count: 0, detail: "อ่านจำนวนไม่ได้ในตอนนี้" };
   }
   return { ...task, state: count > 0 ? "TODO" : "DONE", count };

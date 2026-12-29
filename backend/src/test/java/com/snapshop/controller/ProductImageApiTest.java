@@ -17,12 +17,14 @@ import com.snapshop.IntegrationTest;
 import com.snapshop.TestImages;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.postgresql.util.PSQLException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpMethod;
@@ -82,7 +84,7 @@ class ProductImageApiTest {
 				.andExpect(jsonPath("$.uploadedImageUrl").value("/product-images/1?v=1"))
 				.andExpect(jsonPath("$.feedImageUrl").isEmpty());
 
-		assertThat(imageDir.resolve("1.jpg")).hasBinaryContent(TestImages.JPEG);
+		assertThat(imageDir.resolve("1-1.jpg")).hasBinaryContent(TestImages.JPEG);
 		mvc.perform(get("/api/product-images/{itemId}", 1))
 				.andExpect(status().isOk())
 				.andExpect(header().string("Content-Type", "image/jpeg"))
@@ -102,10 +104,9 @@ class ProductImageApiTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.uploadedImageUrl").value("/product-images/1?v=2"));
 
-		assertThat(imageDir.resolve("1.png")).hasBinaryContent(TestImages.PNG);
-		assertThat(imageDir.resolve("1.jpg")).doesNotExist();
+		assertThat(imageDir.resolve("1-2.png")).hasBinaryContent(TestImages.PNG);
 		try (Stream<Path> files = Files.list(imageDir)) {
-			assertThat(files).as("no half-written files left behind").containsExactly(imageDir.resolve("1.png"));
+			assertThat(files).as("no half-written files left behind").containsExactly(imageDir.resolve("1-2.png"));
 		}
 		mvc.perform(get("/api/product-images/{itemId}", 1))
 				.andExpect(header().string("Content-Type", "image/png"))
@@ -113,22 +114,64 @@ class ProductImageApiTest {
 	}
 
 	@Test
-	void uploadClearsFilesOfOtherFormatsLeftBehindByAnEarlierCrash() throws Exception {
-		Files.write(imageDir.resolve("1.png"), TestImages.PNG);
-		Files.write(imageDir.resolve("1.webp"), TestImages.WEBP);
-		Files.write(imageDir.resolve("2.png"), TestImages.PNG);
+	void uploadClearsFilesOfTheItemLeftBehindByAnEarlierCrash() throws Exception {
+		for (String left : new String[] {"1.png", "1-1.webp", "1-7.jpg", "2.png", "11-1.png", "notes.txt"}) {
+			Files.write(imageDir.resolve(left), TestImages.PNG);
+		}
 
 		upload(1, TestImages.JPEG).andExpect(status().isOk());
 
 		try (Stream<Path> files = Files.list(imageDir)) {
-			assertThat(files).as("only item 1's own format is kept; other items are untouched")
-					.containsExactlyInAnyOrder(imageDir.resolve("1.jpg"), imageDir.resolve("2.png"));
+			assertThat(files.map(file -> file.getFileName().toString()))
+					.as("only the new file of item 1 is kept; everything else is untouched")
+					.containsExactlyInAnyOrder("1-1.jpg", "2.png", "11-1.png", "notes.txt");
+		}
+	}
+
+	@Test
+	void anUploadThatIsNotRecordedLeavesTheOldPictureInUse() throws Exception {
+		byte[] newPicture = Arrays.copyOf(TestImages.JPEG, TestImages.JPEG.length + 1);
+		upload(1, TestImages.JPEG).andExpect(status().isOk());
+		borrow(2, 1);
+		jdbc.sql("ALTER TABLE product_image ADD CONSTRAINT test_refuses CHECK (byte_size <> " + newPicture.length
+				+ ")").update();
+		try {
+			assertThatThrownBy(() -> upload(1, newPicture)).hasRootCauseInstanceOf(PSQLException.class);
+		} finally {
+			jdbc.sql("ALTER TABLE product_image DROP CONSTRAINT test_refuses").update();
+		}
+
+		mvc.perform(get("/api/product-images/{itemId}", 1)).andExpect(content().bytes(TestImages.JPEG));
+		mvc.perform(get("/api/products/{itemId}", 2))
+				.andExpect(jsonPath("$.product.imageUrl").value("/product-images/1?v=1"));
+
+		upload(1, newPicture).andExpect(jsonPath("$.uploadedImageUrl").value("/product-images/1?v=2"));
+
+		mvc.perform(get("/api/product-images/{itemId}", 1)).andExpect(content().bytes(newPicture));
+		try (Stream<Path> files = Files.list(imageDir)) {
+			assertThat(files).containsExactly(imageDir.resolve("1-2.jpg"));
+		}
+	}
+
+	@Test
+	void aPictureStoredBeforeFileNamesHadAVersionIsStillUsed() throws Exception {
+		jdbc.sql("INSERT INTO product_image (item_id, format, byte_size, version) VALUES (1, 'PNG', 9, 3)").update();
+		Files.write(imageDir.resolve("1.png"), TestImages.PNG);
+
+		mvc.perform(get("/api/product-images/{itemId}", 1)).andExpect(content().bytes(TestImages.PNG));
+		mvc.perform(get("/api/admin/image-reviews").with(ADMIN))
+				.andExpect(jsonPath("$[0].pictures[0].url").value("/product-images/1?v=3"));
+
+		upload(1, TestImages.JPEG).andExpect(jsonPath("$.uploadedImageUrl").value("/product-images/1?v=4"));
+
+		try (Stream<Path> files = Files.list(imageDir)) {
+			assertThat(files).containsExactly(imageDir.resolve("1-4.jpg"));
 		}
 	}
 
 	@Test
 	void aFolderThatCannotBeWrittenIsReportedInWordsAndRecordsNothing() throws Exception {
-		Files.createDirectories(imageDir.resolve("1.jpg").resolve("blocker"));
+		Files.createDirectories(imageDir.resolve("1-1.jpg").resolve("blocker"));
 
 		upload(1, TestImages.JPEG)
 				.andExpect(status().isInternalServerError())
@@ -140,7 +183,7 @@ class ProductImageApiTest {
 	@Test
 	void aRecordedPictureWhoseFileIsGoneIsNotFound() throws Exception {
 		upload(1, TestImages.JPEG).andExpect(status().isOk());
-		Files.delete(imageDir.resolve("1.jpg"));
+		Files.delete(imageDir.resolve("1-1.jpg"));
 
 		mvc.perform(get("/api/product-images/{itemId}", 1)).andExpect(status().isNotFound());
 	}

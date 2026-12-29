@@ -298,6 +298,7 @@ export function imageReviewItem(itemId: number, fields: Partial<ImageReviewItem>
     link: `https://s.shopee.co.th/a${itemId}`,
     feedImageUrl: null,
     uploadedImageUrl: null,
+    recordedImageUrl: fields.uploadedImageUrl ?? null,
     ...fields,
   };
 }
@@ -307,6 +308,7 @@ export const reviewPicture = (itemId: number, fields: Partial<ReviewPicture> = {
   version: 1,
   url: `/product-images/${itemId}?v=1`,
   shopName: `Lotus's ${itemId}`,
+  sharedCount: 0,
   ...fields,
 });
 

@@ -22,7 +22,12 @@ const all = () => screen.getByRole("checkbox", { name: "เลือกทั้
 const row = (itemId: number) => within(tick(itemId).closest("li")!);
 const sent = () => {
   const data = confirm.mock.lastCall![1];
-  return { pictureItemId: data.get("pictureItemId"), version: data.get("version"), itemIds: data.getAll("itemIds") };
+  return {
+    pictureItemId: data.get("pictureItemId"),
+    version: data.get("version"),
+    itemIds: data.getAll("itemIds"),
+    recordedImageUrls: data.getAll("recordedImageUrls"),
+  };
 };
 const used = (itemId: number, pictureOf = 1) => imageReviewItem(itemId, { uploadedImageUrl: `/product-images/${pictureOf}?v=1` });
 
@@ -51,7 +56,7 @@ describe("ImageReviewCard", () => {
 
     await userEvent.click(button("ใช้รูปนี้กับ 3 รายการ"));
 
-    expect(sent()).toEqual({ pictureItemId: "1", version: "1", itemIds: ["2", "3", "4"] });
+    expect(sent()).toEqual({ pictureItemId: "1", version: "1", itemIds: ["2", "3", "4"], recordedImageUrls: ["", "", ""] });
     expect(await screen.findByText("Cushion NO.01 15g: ใช้รูปนี้กับ 3 รายการแล้ว")).toBeInTheDocument();
   });
 
@@ -99,7 +104,31 @@ describe("ImageReviewCard", () => {
     await userEvent.click(tick(4));
     expect(outcome).toHaveTextContent(/^หลังยืนยัน 2 รายการใช้รูปนี้ · ในนี้แทนรูปเดิม 1 รายการ · เหลือ 1 รายการยังไม่มีรูป จะขึ้นที่นี่อีก$/);
     await userEvent.click(button("ใช้รูปนี้กับ 2 รายการ"));
-    expect(sent().itemIds).toEqual(["3", "2"]);
+    expect(sent()).toMatchObject({ itemIds: ["3", "2"], recordedImageUrls: ["", "/product-images/9?v=1"] });
+  });
+
+  test("sends the picture an item is recorded with also when its file is gone", async () => {
+    show({ items: [used(1), imageReviewItem(2, { recordedImageUrl: "/product-images/9?v=1" })] });
+    await userEvent.click(button("ใช้รูปนี้กับ 1 รายการ"));
+    expect(sent()).toMatchObject({ itemIds: ["2"], recordedImageUrls: ["/product-images/9?v=1"] });
+  });
+
+  test("warns how many items lose their picture when the item it was uploaded for takes another", async () => {
+    show({
+      pictures: [reviewPicture(1), reviewPicture(2, { sharedCount: 1077 })],
+      items: [used(1), used(2, 2), used(3, 2), used(4, 2), imageReviewItem(5)],
+    });
+    const warning = /จะไม่มีรูปจนกว่าจะ REVIEW ใหม่/;
+    expect(screen.queryByText(warning)).toBeNull();
+
+    await userEvent.click(tick(2));
+    expect(screen.getByText("อีก 1,077 รายการที่ใช้รูปเดิมนั้นจะไม่มีรูปจนกว่าจะ REVIEW ใหม่")).toBeInTheDocument();
+
+    await userEvent.click(tick(3));
+    expect(screen.getByText("อีก 1,076 รายการที่ใช้รูปเดิมนั้นจะไม่มีรูปจนกว่าจะ REVIEW ใหม่")).toBeInTheDocument();
+
+    await userEvent.click(tick(2));
+    expect(screen.queryByText(warning)).toBeNull();
   });
 
   test("an item with a feed picture cannot be chosen", () => {
@@ -135,7 +164,7 @@ describe("ImageReviewCard", () => {
     expect(tick(1)).not.toBeChecked();
     expect(tick(3)).toBeChecked();
     await userEvent.click(button("ใช้รูปนี้กับ 1 รายการ"));
-    expect(sent()).toEqual({ pictureItemId: "2", version: "4", itemIds: ["3"] });
+    expect(sent()).toEqual({ pictureItemId: "2", version: "4", itemIds: ["3"], recordedImageUrls: [""] });
   });
 
   test("falls back to a picture that is still there when the chosen one is gone", async () => {

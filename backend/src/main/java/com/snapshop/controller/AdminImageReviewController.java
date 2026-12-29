@@ -32,7 +32,7 @@ public class AdminImageReviewController {
 	@PostMapping("/confirm")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void confirm(@Valid @RequestBody ConfirmImageReviewRequest request) {
-		service.confirm(request.pictureItemId(), request.version(), request.itemIds());
+		service.confirm(request);
 	}
 
 }

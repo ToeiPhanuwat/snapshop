@@ -1,8 +1,9 @@
 package com.snapshop.repository;
 
-import com.snapshop.enums.ImageFormat;
-
-/** A picture that was uploaded for an item, with the group and shop of the item's newest version. */
-public record UploadedPictureRow(ImageGroupKey group, long itemId, int version, ImageFormat format, String url,
-		String shopName) {
+/**
+ * A picture that was uploaded for an item, with the group and shop of the item's newest version.
+ *
+ * @param sharedCount other items that show it
+ */
+public record UploadedPictureRow(ImageGroupKey group, PictureFile file, String url, String shopName, int sharedCount) {
 }

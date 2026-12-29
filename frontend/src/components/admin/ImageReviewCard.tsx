@@ -1,12 +1,12 @@
 "use client";
 
 import { Check, ExternalLink, LoaderCircle } from "lucide-react";
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { confirmImageReviewAction } from "@/app/admin/actions";
 import { ProductImage } from "@/components/product/ProductImage";
 import { picturePlaceholder } from "@/components/ui/styles";
 import { formatPrice } from "@/lib/format";
-import { missingIn, pictureUse, withoutPicture, type PictureUse } from "@/lib/imageReview";
+import { leftWithout, missingIn, pictureUse, withoutPicture, type PictureUse } from "@/lib/imageReview";
 import type { ImageReview, ImageReviewItem, ReviewPicture } from "@/types/api";
 import { useAnnouncedAction } from "./AdminNotice";
 import { mutedText, panel, pill, primaryButton, rowIcon, TONE } from "./productLook";
@@ -44,6 +44,10 @@ export function ImageReviewCard({ review }: { review: ImageReview }) {
   const isTicked = (item: ImageReviewItem) => ticks.get(item.itemId) ?? withoutPicture(item);
   const ticked = free.filter(({ item }) => isTicked(item));
   const replaced = ticked.filter(({ use }) => use === "OTHER").length;
+  const losing = leftWithout(
+    ticked.map(({ item }) => item),
+    pictures,
+  );
   const missing = missingIn(review);
   const allTicked = free.length > 0 && ticked.length === free.length;
   const sameName = new Set(items.map((item) => item.displayName)).size === 1;
@@ -114,11 +118,19 @@ export function ImageReviewCard({ review }: { review: ImageReview }) {
         <input type="hidden" name="pictureItemId" value={picture.itemId} />
         <input type="hidden" name="version" value={picture.version} />
         {ticked.map(({ item }) => (
-          <input key={item.itemId} type="hidden" name="itemIds" value={item.itemId} />
+          <Fragment key={item.itemId}>
+            <input type="hidden" name="itemIds" value={item.itemId} />
+            <input type="hidden" name="recordedImageUrls" value={item.recordedImageUrl ?? ""} />
+          </Fragment>
         ))}
-        <p className={`min-w-0 flex-1 text-xs ${mutedText}`}>
-          <span className="font-semibold">หลังยืนยัน</span> {outcome(ticked.length, replaced, missing - (ticked.length - replaced))}
-        </p>
+        <div className="min-w-0 flex-1 text-xs">
+          <p className={mutedText}>
+            <span className="font-semibold">หลังยืนยัน</span> {outcome(ticked.length, replaced, missing - (ticked.length - replaced))}
+          </p>
+          {losing > 0 ? (
+            <p className="mt-1 text-amber-400 light:text-amber-700">อีก {n(losing)} รายการที่ใช้รูปเดิมนั้นจะไม่มีรูปจนกว่าจะ REVIEW ใหม่</p>
+          ) : null}
+        </div>
         <button
           disabled={saving || ticked.length === 0}
           className={`flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-sm ${primaryButton}`}

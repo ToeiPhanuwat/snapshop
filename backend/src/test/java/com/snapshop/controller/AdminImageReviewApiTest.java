@@ -8,6 +8,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -151,7 +152,7 @@ class AdminImageReviewApiTest {
 
 		assertThat(pictures(1, 2, 3, 4, 5, 11)).isEqualTo("1:/product-images/1?v=1 2:/product-images/1?v=1 "
 				+ "3:/product-images/1?v=1 4:null 5:null 11:null");
-		assertThat(fileNames()).as("one file for all of them").isEqualTo("1.jpg");
+		assertThat(fileNames()).as("one file for all of them").isEqualTo("1-1.jpg");
 		reviews().andExpect(jsonPath("$[0].items[1].uploadedImageUrl").value("/product-images/1?v=1"))
 				.andExpect(jsonPath("$[0].items[3].uploadedImageUrl").isEmpty());
 	}
@@ -207,6 +208,69 @@ class AdminImageReviewApiTest {
 		upload(1, TestImages.JPEG);
 
 		confirm(1, 1).andExpect(status().isBadRequest());
+		confirmSeeing(1, 1, "{\"recordedImageUrl\":null}").andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void aPictureUploadedForAnItemAfterTheAdminSawItWithoutIsKept() throws Exception {
+		upload(1, TestImages.JPEG);
+		upload(2, TestImages.PNG);
+
+		confirmSeeing(1, 1, seen(2, null), seen(3, null)).andExpect(status().isConflict())
+				.andExpect(jsonPath("$.detail").value("รูปหรือกลุ่มของสินค้าเปลี่ยนไปแล้ว รีเฟรชหน้าแล้วตรวจใหม่"));
+
+		assertThat(pictures(2, 3)).isEqualTo("2:/product-images/2?v=1 3:null");
+		mvc.perform(get("/api/product-images/{itemId}", 2)).andExpect(content().bytes(TestImages.PNG));
+	}
+
+	@Test
+	void anotherPictureConfirmedAfterTheAdminSawTheItemIsKept() throws Exception {
+		upload(1, TestImages.JPEG);
+		upload(2, TestImages.PNG);
+		confirm(2, 1, 3).andExpect(status().isNoContent());
+
+		confirmSeeing(1, 1, seen(3, null)).andExpect(status().isConflict());
+
+		assertThat(pictures(3)).isEqualTo("3:/product-images/2?v=1");
+	}
+
+	@Test
+	void theSameRequestSentAgainIsNoChangeOfMind() throws Exception {
+		upload(1, TestImages.JPEG);
+
+		confirmSeeing(1, 1, seen(2, null)).andExpect(status().isNoContent());
+		confirmSeeing(1, 1, seen(2, null)).andExpect(status().isNoContent());
+
+		assertThat(pictures(2)).isEqualTo("2:/product-images/1?v=1");
+	}
+
+	@Test
+	void saysHowManyOtherItemsShowEachPicture() throws Exception {
+		upload(1, TestImages.JPEG);
+		upload(2, TestImages.PNG);
+		confirm(2, 1, 3, 4).andExpect(status().isNoContent());
+
+		reviews().andExpect(jsonPath("$[0].pictures[*].sharedCount", contains(0, 2)));
+
+		jdbc.sql("UPDATE marketplace_product SET image_url = 'https://cf/feed-4' WHERE item_id = 4").update();
+
+		reviews().andExpect(jsonPath("$[0].pictures[*].sharedCount", contains(0, 1)));
+	}
+
+	@Test
+	void aPictureFolderThatCannotBeReadHidesOnlyTheCountOfPictures() throws Exception {
+		jdbc.sql("UPDATE marketplace_product SET status = 'REVIEW' WHERE item_id = 5").update();
+		Files.delete(imageDir);
+		Files.createFile(imageDir);
+		try {
+			mvc.perform(get("/api/admin/review-counts").with(ADMIN)).andExpect(status().isOk())
+					.andExpect(jsonPath("$.items").value(1))
+					.andExpect(jsonPath("$.imageGroups").isEmpty());
+			reviews().andExpect(status().isInternalServerError());
+		} finally {
+			Files.delete(imageDir);
+			Files.createDirectory(imageDir);
+		}
 	}
 
 	@Test
@@ -251,7 +315,7 @@ class AdminImageReviewApiTest {
 
 		assertThat(pictures(2, 3)).as("3 used the picture that is gone, and nobody confirmed the new one for it")
 				.isEqualTo("2:/product-images/1?v=1 3:null");
-		assertThat(fileNames()).isEqualTo("1.jpg");
+		assertThat(fileNames()).isEqualTo("1-1.jpg");
 		mvc.perform(get("/api/product-images/{itemId}", 2)).andExpect(status().isNotFound());
 		upload(2, TestImages.WEBP);
 		assertThat(pictures(2)).as("a link no browser has seen").isEqualTo("2:/product-images/2?v=2");
@@ -262,15 +326,20 @@ class AdminImageReviewApiTest {
 		upload(1, TestImages.JPEG);
 		confirm(1, 1, 2).andExpect(status().isNoContent());
 		upload(3, TestImages.JPEG);
-		Files.delete(imageDir.resolve("1.jpg"));
+		Files.delete(imageDir.resolve("1-1.jpg"));
 
 		reviews().andExpect(jsonPath("$[0].pictures[*].itemId", contains(3)))
 				.andExpect(jsonPath("$[0].items[*].uploadedImageUrl",
-						contains(null, null, "/product-images/3?v=1", null)));
+						contains(null, null, "/product-images/3?v=1", null)))
+				.andExpect(jsonPath("$[0].items[*].recordedImageUrl", contains("/product-images/1?v=1",
+						"/product-images/1?v=1", "/product-images/3?v=1", null)));
 		confirm(1, 1, 4).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.detail", startsWith("ไม่พบไฟล์ของรูปนี้")));
 
-		Files.delete(imageDir.resolve("3.jpg"));
+		confirm(3, 1, 2).andExpect(status().isNoContent());
+		assertThat(pictures(2)).isEqualTo("2:/product-images/3?v=1");
+
+		Files.delete(imageDir.resolve("3-1.jpg"));
 
 		reviews().andExpect(jsonPath("$").isEmpty());
 		imageGroups(0);
@@ -307,16 +376,37 @@ class AdminImageReviewApiTest {
 	}
 
 	@Test
-	void anItemMovedToAnotherGroupKeepsItsPictureButDoesNotBringItAlong() throws Exception {
+	void anItemMovedToAnotherGroupGivesUpTheSharedPictureAndWaitsForReview() throws Exception {
+		upload(1, TestImages.JPEG);
+		confirm(1, 1, 2, 3).andExpect(status().isNoContent());
+		upload(11, TestImages.JPEG);
+
+		move(2, NO2).andExpect(jsonPath("$.imageUrl").isEmpty());
+
+		assertThat(pictures(1, 2, 3)).isEqualTo("1:/product-images/1?v=1 2:null 3:/product-images/1?v=1");
+		reviews().andExpect(jsonPath("$[?(@.typeName == '" + NO2 + "')].pictures[*].itemId", contains(11)))
+				.andExpect(jsonPath("$[?(@.typeName == '" + NO2 + "')].items[*].itemId", contains(2, 11, 12)))
+				.andExpect(jsonPath("$[?(@.typeName == '" + NO2 + "')].items[*].uploadedImageUrl",
+						contains(null, "/product-images/11?v=1", null)));
+	}
+
+	@Test
+	void anItemKeptInItsGroupKeepsTheSharedPicture() throws Exception {
 		upload(1, TestImages.JPEG);
 		confirm(1, 1, 2).andExpect(status().isNoContent());
-		upload(11, TestImages.JPEG);
-		mvc.perform(post("/api/admin/products/{itemId}/move", 2).with(ADMIN).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"productTypeCode\":\"" + code(NO2) + "\"}")).andExpect(status().isOk());
 
-		reviews().andExpect(jsonPath("$[?(@.typeName == '" + NO2 + "')].pictures[*].itemId", contains(11)))
-				.andExpect(jsonPath("$[?(@.typeName == '" + NO2 + "')].items[*].uploadedImageUrl",
-						contains("/product-images/1?v=1", "/product-images/11?v=1", null)));
+		move(2, NO1).andExpect(jsonPath("$.imageUrl").value("/product-images/1?v=1"));
+	}
+
+	@Test
+	void anItemMovedToAnotherGroupKeepsThePictureUploadedForIt() throws Exception {
+		upload(1, TestImages.JPEG);
+		confirm(1, 1, 2).andExpect(status().isNoContent());
+
+		move(1, NO2).andExpect(jsonPath("$.imageUrl").value("/product-images/1?v=1"));
+
+		assertThat(pictures(2)).as("confirmed for this product, whatever the owner turned out to be")
+				.isEqualTo("2:/product-images/1?v=1");
 	}
 
 	@Test
@@ -335,17 +425,35 @@ class AdminImageReviewApiTest {
 	void needsAdminLogin() throws Exception {
 		mvc.perform(get("/api/admin/image-reviews")).andExpect(status().isUnauthorized());
 		mvc.perform(post("/api/admin/image-reviews/confirm").contentType(MediaType.APPLICATION_JSON)
-				.content("{\"pictureItemId\":1,\"version\":1,\"itemIds\":[2]}")).andExpect(status().isUnauthorized());
+				.content("{\"pictureItemId\":1,\"version\":1,\"items\":[{\"itemId\":2}]}")).andExpect(status().isUnauthorized());
 	}
 
 	private ResultActions reviews() throws Exception {
 		return mvc.perform(get("/api/admin/image-reviews").with(ADMIN));
 	}
 
+	/** Confirms from a page that was loaded just now. */
 	private ResultActions confirm(long pictureItemId, int version, long... itemIds) throws Exception {
+		return confirmSeeing(pictureItemId, version, LongStream.of(itemIds).mapToObj(id -> seen(id,
+				jdbc.sql("SELECT url FROM uploaded_image WHERE item_id = ?").param(id).query(String.class).optional()
+						.orElse(null))).toArray(String[]::new));
+	}
+
+	private ResultActions confirmSeeing(long pictureItemId, int version, String... items) throws Exception {
 		return mvc.perform(post("/api/admin/image-reviews/confirm").with(ADMIN).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"pictureItemId\":%d,\"version\":%d,\"itemIds\":[%s]}".formatted(pictureItemId, version,
-						LongStream.of(itemIds).mapToObj(Long::toString).collect(Collectors.joining(",")))));
+				.content("{\"pictureItemId\":%d,\"version\":%d,\"items\":[%s]}".formatted(pictureItemId, version,
+						String.join(",", items))));
+	}
+
+	private static String seen(long itemId, String recordedImageUrl) {
+		return "{\"itemId\":%d,\"recordedImageUrl\":%s}".formatted(itemId,
+				recordedImageUrl == null ? "null" : '"' + recordedImageUrl + '"');
+	}
+
+	private ResultActions move(long itemId, String typeName) throws Exception {
+		return mvc.perform(post("/api/admin/products/{itemId}/move", itemId).with(ADMIN)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"productTypeCode\":\"" + code(typeName) + "\"}")).andExpect(status().isOk());
 	}
 
 	private ResultActions upload(long itemId, byte[] bytes) throws Exception {

@@ -38,6 +38,12 @@ describe("what there is to do", () => {
     });
   });
 
+  test("says that the pictures to review cannot be counted when their folder cannot be read, and still counts the rest", () => {
+    const counts = { ...review, items: 3, imageGroups: null };
+    expect(sharedImageTask({ review: counts })).toMatchObject({ state: "UNKNOWN", detail: "อ่านจำนวนไม่ได้ในตอนนี้" });
+    expect(itemTask({ review: counts })).toMatchObject({ state: "TODO", count: 3 });
+  });
+
   test("says how many of the items that wait for the feed are off the site for want of a price", () => {
     const feed = feedState({ waitingCount: 63, checkableCount: 63 });
     expect(feedTask({ feed, products: statusCounts({ PRICE_PENDING: 12 }) }).detail).toBe(

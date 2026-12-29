@@ -187,22 +187,25 @@ export async function confirmItemReviewAction(_: ActionState, formData: FormData
     : { ok: true, warning: true, message: `${done} จะขึ้นเว็บเมื่อได้ราคาจากฟีด` };
 }
 
-/** Lets the ticked items use the uploaded picture of another one. */
+/** Lets the ticked items use the uploaded picture of another one. The form names each item with the picture it had. */
 export async function confirmImageReviewAction(_: ActionState, formData: FormData): Promise<ActionState> {
-  const itemIds = formData.getAll("itemIds").map((id) => numberOf("itemIds", id));
-  if (itemIds.length === 0) {
+  const recorded = formData.getAll("recordedImageUrls");
+  const items = formData
+    .getAll("itemIds")
+    .map((id, i) => ({ itemId: numberOf("itemIds", id), recordedImageUrl: String(recorded[i] ?? "") || null }));
+  if (items.length === 0) {
     return { ok: false, message: "กรุณาเลือกรายการที่จะใช้รูปนี้" };
   }
   const result = await confirmImageReview({
     pictureItemId: numberOf("pictureItemId", formData.get("pictureItemId")),
     version: numberOf("version", formData.get("version")),
-    itemIds,
+    items,
   });
   if (!result.ok) {
     return failure(result);
   }
   refresh();
-  return { ok: true, message: `ใช้รูปนี้กับ ${itemIds.length.toLocaleString("th-TH")} รายการแล้ว` };
+  return { ok: true, message: `ใช้รูปนี้กับ ${items.length.toLocaleString("th-TH")} รายการแล้ว` };
 }
 
 /** Reloads the page also after a refusal: it was refused because the state is no longer the one on the page. */

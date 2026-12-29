@@ -99,6 +99,8 @@ export interface ReviewPicture {
   version: number;
   url: string;
   shopName: string;
+  /** Other items that show it; they are left without once its owner uses another picture. */
+  sharedCount: number;
 }
 
 export interface ImageReviewItem {
@@ -111,6 +113,8 @@ export interface ImageReviewItem {
   feedImageUrl: string | null;
   /** The uploaded picture it has, its own or that of another item. */
   uploadedImageUrl: string | null;
+  /** The same, also when the file is gone; a confirmation sends it back. */
+  recordedImageUrl: string | null;
 }
 
 /** Which items of one search keyword have no picture at all, of those that are or can get on the user site. */
@@ -311,6 +315,15 @@ export interface ItemReview {
   similarGroups: SimilarGroup[];
 }
 
+/** What an admin confirms on the review page of pictures. */
+export interface ImageReviewConfirmation {
+  /** The item whose uploaded picture is used, and the version of it the admin saw. */
+  pictureItemId: number;
+  version: number;
+  /** The items that use it from now on, each with the picture it was recorded with when the admin saw it. */
+  items: Pick<ImageReviewItem, "itemId" | "recordedImageUrl">[];
+}
+
 /** How much waits on the review pages. */
 export interface ReviewCounts {
   /** Items whose own group has to be checked. */
@@ -320,8 +333,8 @@ export interface ReviewCounts {
   ruleGroupItems: number;
   /** Rule groups where nothing waits, but whose name groups can be merged. */
   mergeableRuleGroups: number;
-  /** Groups with an uploaded picture and items without one. */
-  imageGroups: number;
+  /** Groups with an uploaded picture and items without one; null when the picture folder cannot be read. */
+  imageGroups: number | null;
 }
 
 export interface RuleNameGroup {

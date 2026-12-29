@@ -31,6 +31,13 @@ test("shows nothing when nothing waits", async () => {
   expect(await MenuCount({ of: "items" })).toBeNull();
 });
 
+test("shows nothing for the one count that cannot be read", async () => {
+  vi.mocked(getReviewCounts).mockResolvedValue({ ...counts, imageGroups: null });
+  expect(await MenuCount({ of: "imageGroups" })).toBeNull();
+  render(await MenuCount({ of: "items" }));
+  expect(screen.getByText("3")).toBeInTheDocument();
+});
+
 test("a menu without its counts is still a menu: a failure shows nothing and is logged", async () => {
   const failure = new Error("Backend 500");
   vi.mocked(getReviewCounts).mockRejectedValue(failure);

@@ -1,5 +1,6 @@
 package com.snapshop.repository;
 
+import com.snapshop.dto.request.ConfirmImageReviewRequest;
 import com.snapshop.dto.response.MissingImagesResponse;
 import com.snapshop.enums.ImageFormat;
 import java.sql.ResultSet;
@@ -8,7 +9,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -17,16 +17,20 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ProductImageRepository {
 
+	/** Other items that show the picture uploaded for this one: current ones that the feed gave no picture. */
+	private static final String SHARED_COUNT = """
+			(SELECT count(*) FROM product_image b
+			 JOIN marketplace_product q ON q.item_id = b.item_id AND q.active_flag = 'Y' AND q.image_url IS NULL
+			 WHERE b.source_item_id = %s) AS shared_count""";
+
 	/** An item can take a picture while it has a current row; the link of its uploaded picture comes from the view. */
 	private static final String TARGET = """
 			SELECT p.item_id, p.name_prefix, p.name_core, p.shop_name, t.type_name, p.image_url, u.url AS uploaded_url,
-			       (SELECT count(*) FROM product_image b
-			        JOIN marketplace_product q ON q.item_id = b.item_id AND q.active_flag = 'Y' AND q.image_url IS NULL
-			        WHERE b.source_item_id = p.item_id) AS shared_count
+			       %s
 			FROM marketplace_product p
 			JOIN product_type t ON t.product_type_id = p.product_type_id
 			LEFT JOIN uploaded_image u ON u.item_id = p.item_id
-			WHERE p.active_flag = 'Y'""";
+			WHERE p.active_flag = 'Y'""".formatted(SHARED_COUNT.formatted("p.item_id"));
 
 	/**
 	 * Current items that the user site shows or still can. The others (a test shop, sold out, gone from the latest
@@ -92,9 +96,10 @@ public class ProductImageRepository {
 
 	/** Every picture that was uploaded and not replaced by one of another item, by item id. */
 	public List<UploadedPictureRow> findUploaded() {
-		return jdbc.sql(UPLOADED + " ORDER BY i.item_id")
-				.query((rs, i) -> new UploadedPictureRow(group(rs), rs.getLong("item_id"), rs.getInt("version"),
-						ImageFormat.valueOf(rs.getString("format")), rs.getString("url"), rs.getString("shop_name")))
+		return jdbc.sql("SELECT i.*, %s FROM (%s) i ORDER BY i.item_id"
+						.formatted(SHARED_COUNT.formatted("i.item_id"), UPLOADED))
+				.query((rs, i) -> new UploadedPictureRow(group(rs), file(rs), rs.getString("url"),
+						rs.getString("shop_name"), rs.getInt("shared_count")))
 				.list();
 	}
 
@@ -104,40 +109,56 @@ public class ProductImageRepository {
 				SELECT p.product_type_id, p.rule_type_id, t.product_type_code, t.type_name, r.type_name AS rule_type_name,
 				       p.item_id, p.name_prefix, p.name_core, p.shop_name, p.price,
 				       coalesce(p.affiliate_url, p.product_url) AS link, p.image_url,
-				       coalesce(i.source_item_id, i.item_id) AS picture_item_id
+				       u.url AS recorded_url
 				FROM marketplace_product p
 				JOIN product_type t ON t.product_type_id = p.product_type_id
 				LEFT JOIN product_type r ON r.product_type_id = p.rule_type_id
-				LEFT JOIN product_image i ON i.item_id = p.item_id
+				LEFT JOIN uploaded_image u ON u.item_id = p.item_id
 				WHERE %s
 				ORDER BY p.item_id""".formatted(NEEDS_PICTURE))
 				.query((rs, i) -> new ImageReviewItemRow(group(rs), rs.getString("product_type_code"),
 						rs.getString("type_name"), rs.getString("rule_type_name"), rs.getLong("item_id"),
 						rs.getString("name_prefix"), rs.getString("name_core"), rs.getString("shop_name"),
 						rs.getBigDecimal("price"), rs.getString("link"), rs.getString("image_url"),
-						rs.getObject("picture_item_id", Long.class)))
+						rs.getString("recorded_url")))
 				.list();
 	}
 
-	/** The format of the item's own file; empty when it has none, also when it uses the picture of another item. */
-	public Optional<ImageFormat> findFormat(long itemId) {
-		return jdbc.sql("SELECT format FROM product_image WHERE item_id = :itemId AND format IS NOT NULL")
-				.param("itemId", itemId).query((rs, i) -> ImageFormat.valueOf(rs.getString("format"))).optional();
+	/** The item's own file; empty when it has none, also when it uses the picture of another item. */
+	public Optional<PictureFile> findFile(long itemId) {
+		return jdbc.sql("SELECT item_id, version, format FROM product_image WHERE item_id = :itemId AND format IS NOT NULL")
+				.param("itemId", itemId).query((rs, i) -> file(rs)).optional();
+	}
+
+	/** The version that the item's next upload gets. No version is given twice, so a link never changes its picture. */
+	public int nextVersion(long itemId) {
+		return jdbc.sql("SELECT coalesce(max(version), 0) + 1 FROM product_image WHERE item_id = :itemId")
+				.param("itemId", itemId).query(Integer.class).single();
 	}
 
 	/**
-	 * Records the item's own picture; a second upload replaces the first and moves its version on. Nobody confirmed the
-	 * new picture for the items that used the old one, so in the same statement they are left without.
+	 * Records the item's own picture in place of the one it had. Nobody confirmed the new picture for the items that
+	 * used the old one, so in the same statement they are left without.
 	 */
-	public void save(long itemId, ImageFormat format, int byteSize) {
+	public void save(PictureFile file, int byteSize) {
 		jdbc.sql("""
 				WITH freed AS (
 				    UPDATE product_image SET source_item_id = NULL, updated_at = now() WHERE source_item_id = :itemId
 				)
-				INSERT INTO product_image (item_id, format, byte_size) VALUES (:itemId, :format, :byteSize)
-				ON CONFLICT (item_id) DO UPDATE SET format = EXCLUDED.format, byte_size = EXCLUDED.byte_size,
-				       source_item_id = NULL, version = product_image.version + 1, updated_at = now()""")
-				.param("itemId", itemId).param("format", format.name()).param("byteSize", byteSize).update();
+				INSERT INTO product_image (item_id, version, format, byte_size)
+				VALUES (:itemId, :version, :format, :byteSize)
+				ON CONFLICT (item_id) DO UPDATE SET version = EXCLUDED.version, format = EXCLUDED.format,
+				       byte_size = EXCLUDED.byte_size, source_item_id = NULL, updated_at = now()""")
+				.param("itemId", file.itemId()).param("version", file.version()).param("format", file.format().name())
+				.param("byteSize", byteSize).update();
+	}
+
+	/** Leaves the item without the picture of another item; one uploaded for the item itself stays. */
+	public void stopSharing(long itemId) {
+		jdbc.sql("""
+				UPDATE product_image SET source_item_id = NULL, updated_at = now()
+				WHERE item_id = :itemId AND source_item_id IS NOT NULL""")
+				.param("itemId", itemId).update();
 	}
 
 	/**
@@ -145,20 +166,23 @@ public class ProductImageRepository {
 	 * picture given up here are left without. One statement for all or none.
 	 *
 	 * @return false when nothing was done: the picture is not in that version any more, or not every item needs a
-	 *         picture and is in the picture's name group and rule group
+	 *         picture, is in the picture's name group and rule group, and still has the picture the admin saw. One that
+	 *         uses the wanted picture already is fine, so the same request can be sent twice.
 	 */
-	public boolean share(long pictureItemId, int version, Set<Long> itemIds) {
+	public boolean share(long pictureItemId, int version, List<ConfirmImageReviewRequest.Item> items) {
 		return jdbc.sql("""
 				WITH picture AS (
 				    SELECT * FROM (%s) uploaded WHERE item_id = :pictureItemId AND version = :version
 				), members AS (
 				    SELECT p.item_id, s.item_id AS source_item_id
-				    FROM marketplace_product p
+				    FROM unnest(:itemIds::bigint[], :recordedUrls::text[]) AS seen (item_id, url)
+				    JOIN marketplace_product p ON p.item_id = seen.item_id
 				    JOIN picture s ON s.product_type_id = p.product_type_id
 				                  AND s.rule_type_id IS NOT DISTINCT FROM p.rule_type_id AND s.item_id <> p.item_id
-				    WHERE p.item_id IN (:itemIds) AND %s
+				    LEFT JOIN uploaded_image u ON u.item_id = p.item_id
+				    WHERE %s AND (u.url IS NOT DISTINCT FROM seen.url OR u.url = s.url)
 				), confirmed AS (
-				    SELECT * FROM members WHERE (SELECT count(*) FROM members) = :count
+				    SELECT DISTINCT * FROM members WHERE (SELECT count(*) FROM members) = :count
 				), freed AS (
 				    UPDATE product_image SET source_item_id = NULL, updated_at = now()
 				    WHERE source_item_id IN (SELECT item_id FROM confirmed)
@@ -168,11 +192,18 @@ public class ProductImageRepository {
 				ON CONFLICT (item_id) DO UPDATE SET source_item_id = EXCLUDED.source_item_id, format = NULL,
 				       byte_size = NULL, updated_at = now()""".formatted(UPLOADED, NEEDS_PICTURE))
 				.param("pictureItemId", pictureItemId).param("version", version)
-				.param("itemIds", itemIds).param("count", itemIds.size()).update() > 0;
+				.param("itemIds", items.stream().map(ConfirmImageReviewRequest.Item::itemId).toArray(Long[]::new))
+				.param("recordedUrls",
+						items.stream().map(ConfirmImageReviewRequest.Item::recordedImageUrl).toArray(String[]::new))
+				.param("count", items.size()).update() > 0;
 	}
 
 	private static ImageGroupKey group(ResultSet rs) throws SQLException {
 		return new ImageGroupKey(rs.getLong("product_type_id"), rs.getObject("rule_type_id", Long.class));
+	}
+
+	private static PictureFile file(ResultSet rs) throws SQLException {
+		return new PictureFile(rs.getLong("item_id"), rs.getInt("version"), ImageFormat.valueOf(rs.getString("format")));
 	}
 
 	private static ProductImageTargetRow target(ResultSet rs, int i) throws SQLException {

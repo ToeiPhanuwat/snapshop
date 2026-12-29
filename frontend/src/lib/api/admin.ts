@@ -15,6 +15,7 @@ import type {
   FeedState,
   FeedSyncRun,
   ImageReview,
+  ImageReviewConfirmation,
   ImportPreview,
   ImportResult,
   ItemReview,
@@ -168,8 +169,8 @@ export function getImageReviews(): Promise<ImageReview[]> {
   return adminGet("/api/admin/image-reviews");
 }
 
-/** Lets the items use the picture in the version the admin saw; 409 says why it was refused, and then nothing changed. */
-export function confirmImageReview(confirmed: { pictureItemId: number; version: number; itemIds: number[] }): Promise<Result<void>> {
+/** Lets the items use the picture. When something is no longer as the admin saw it, 409 says so and nothing changed. */
+export function confirmImageReview(confirmed: ImageReviewConfirmation): Promise<Result<void>> {
   return adminRequest("/api/admin/image-reviews/confirm", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

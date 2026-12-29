@@ -1,5 +1,6 @@
 package com.snapshop.service;
 
+import com.snapshop.dto.request.ConfirmImageReviewRequest;
 import com.snapshop.dto.response.ImageReviewResponse;
 import com.snapshop.dto.response.ImageReviewResponse.Item;
 import com.snapshop.dto.response.ImageReviewResponse.Picture;
@@ -11,6 +12,7 @@ import com.snapshop.service.importing.ProductName;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
@@ -37,8 +39,7 @@ public class ImageReviewService {
 		List<UploadedPictureRow> pictures = images.uploaded();
 		Map<ImageGroupKey, List<UploadedPictureRow>> picturesOf = pictures.stream()
 				.collect(Collectors.groupingBy(UploadedPictureRow::group));
-		Map<Long, String> urls = pictures.stream()
-				.collect(Collectors.toMap(UploadedPictureRow::itemId, UploadedPictureRow::url));
+		Set<String> urls = pictures.stream().map(UploadedPictureRow::url).collect(Collectors.toSet());
 		return repository.findReviewItems().stream()
 				.filter(item -> picturesOf.containsKey(item.group()))
 				.collect(Collectors.groupingBy(ImageReviewItemRow::group)).entrySet().stream()
@@ -54,18 +55,20 @@ public class ImageReviewService {
 		return (int) groups().stream().filter(group -> group.missingCount() > 0).count();
 	}
 
-	public void confirm(long pictureItemId, int version, List<Long> itemIds) {
-		images.share(pictureItemId, version, itemIds);
+	public void confirm(ConfirmImageReviewRequest request) {
+		images.share(request.pictureItemId(), request.version(), request.items());
 	}
 
 	private static ImageReviewResponse review(List<ImageReviewItemRow> items, List<UploadedPictureRow> pictures,
-			Map<Long, String> urls) {
+			Set<String> urls) {
 		ImageReviewItemRow any = items.getFirst();
 		return new ImageReviewResponse(any.typeCode(), any.typeName(), any.ruleTypeName(),
-				pictures.stream().map(p -> new Picture(p.itemId(), p.version(), p.url(), p.shopName())).toList(),
+				pictures.stream().map(p -> new Picture(p.file().itemId(), p.file().version(), p.url(), p.shopName(),
+						p.sharedCount())).toList(),
 				items.stream().map(item -> new Item(item.itemId(), new ProductName(item.namePrefix(), item.nameCore()).raw(),
 						item.shopName(), item.price(), item.link(), item.feedImageUrl(),
-						urls.get(item.pictureItemId()))).toList());
+						urls.contains(item.recordedImageUrl()) ? item.recordedImageUrl() : null,
+						item.recordedImageUrl())).toList());
 	}
 
 }

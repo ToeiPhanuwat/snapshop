@@ -21,6 +21,7 @@ import com.snapshop.repository.AdminProductRow;
 import com.snapshop.repository.ImportBatchRepository;
 import com.snapshop.repository.ImportLockRepository;
 import com.snapshop.repository.MarketplaceProductRepository;
+import com.snapshop.repository.ProductImageRepository;
 import com.snapshop.repository.ProductQueryRepository;
 import com.snapshop.repository.ProductTypeRepository;
 import com.snapshop.service.importing.ProductName;
@@ -43,16 +44,18 @@ public class AdminProductService {
 	private final AdminProductDetailRepository details;
 	private final ImportLockRepository importLock;
 	private final ImportBatchRepository batches;
+	private final ProductImageRepository images;
 
 	public AdminProductService(MarketplaceProductRepository products, ProductTypeRepository types,
 			ProductQueryRepository queries, AdminProductDetailRepository details, ImportLockRepository importLock,
-			ImportBatchRepository batches) {
+			ImportBatchRepository batches, ProductImageRepository images) {
 		this.products = products;
 		this.types = types;
 		this.queries = queries;
 		this.details = details;
 		this.importLock = importLock;
 		this.batches = batches;
+		this.images = images;
 	}
 
 	@Transactional(readOnly = true)
@@ -92,7 +95,8 @@ public class AdminProductService {
 
 	/**
 	 * Moves every version of the item, so its price history stays with it. Only within the item's search keyword: an
-	 * import of either keyword would otherwise skip or hide the item.
+	 * import of either keyword would otherwise skip or hide the item. A picture shared within the group it leaves shows
+	 * another product, so the item goes back to waiting for one.
 	 */
 	public AdminProductResponse move(long itemId, String productTypeCode) {
 		ProductType from = types.findById(current(itemId).getProductTypeId()).orElseThrow();
@@ -104,7 +108,10 @@ public class AdminProductService {
 		if (!target.getCategoryCode().equals(from.getCategoryCode())) {
 			throw new BusinessRuleException("ย้ายข้ามคำค้นไม่ได้ เลือกกลุ่มที่อยู่ในคำค้นเดียวกับสินค้า");
 		}
-		products.findByItemIdOrderByIdDesc(itemId).forEach(p -> p.moveTo(target.getId()));
+		if (!target.getId().equals(from.getId())) {
+			products.findByItemIdOrderByIdDesc(itemId).forEach(p -> p.moveTo(target.getId()));
+			images.stopSharing(itemId);
+		}
 		return reload(itemId);
 	}
 

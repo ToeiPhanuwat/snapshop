@@ -245,14 +245,24 @@ describe("moveAction", () => {
 describe("confirmImageReviewAction", () => {
   const ticked = (...itemIds: string[]) => {
     const data = form({ pictureItemId: "1", version: "3" });
-    itemIds.forEach((id) => data.append("itemIds", id));
+    itemIds.forEach((id) => {
+      data.append("itemIds", id);
+      data.append("recordedImageUrls", id === "4" ? "/product-images/9?v=1" : "");
+    });
     return data;
   };
 
-  test("lets the ticked items use the picture and says how many", async () => {
+  test("lets the ticked items use the picture, with the one each had on the page, and says how many", async () => {
     vi.mocked(confirmImageReview).mockResolvedValue(okResult(undefined));
     expect(await confirmImageReviewAction(null, ticked("2", "4"))).toEqual({ ok: true, message: "ใช้รูปนี้กับ 2 รายการแล้ว" });
-    expect(confirmImageReview).toHaveBeenCalledWith({ pictureItemId: 1, version: 3, itemIds: [2, 4] });
+    expect(confirmImageReview).toHaveBeenCalledWith({
+      pictureItemId: 1,
+      version: 3,
+      items: [
+        { itemId: 2, recordedImageUrl: null },
+        { itemId: 4, recordedImageUrl: "/product-images/9?v=1" },
+      ],
+    });
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
