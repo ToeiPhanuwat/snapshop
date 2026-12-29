@@ -150,6 +150,27 @@ describe("ImageReviewCard", () => {
     expect(button("ใช้รูปนี้กับ 1 รายการ")).toBeEnabled();
   });
 
+  test("a ticked item that got a picture of its own meanwhile is no longer ticked", async () => {
+    const { rerender } = show();
+    await userEvent.click(all());
+    await userEvent.click(all());
+    await userEvent.click(tick(4));
+    rerender(page(imageReview({ pictures: [reviewPicture(1), reviewPicture(2)], items: [used(1), used(2, 2), imageReviewItem(3), imageReviewItem(4)] })));
+    expect(tick(2)).not.toBeChecked();
+    expect(tick(3)).toBeChecked();
+    expect(tick(4)).not.toBeChecked();
+    await userEvent.click(button("ใช้รูปนี้กับ 1 รายการ"));
+    expect(sent().itemIds).toEqual(["3"]);
+  });
+
+  test("an item ticked to replace its picture is no longer ticked once it has yet another one", async () => {
+    const { rerender } = show({ items: [used(1), used(2, 8)] });
+    await userEvent.click(tick(2));
+    expect(tick(2)).toBeChecked();
+    rerender(page(imageReview({ items: [used(1), used(2, 9)] })));
+    expect(tick(2)).not.toBeChecked();
+  });
+
   test("with more pictures one is chosen, and the items it was uploaded for change with it", async () => {
     show({ pictures: [reviewPicture(1), reviewPicture(2, { version: 4 })], items: [used(1), used(2, 2), imageReviewItem(3)] });
     expect(screen.getByRole("group", { name: "กลุ่มนี้มี 2 รูป เลือกรูปเดียว" })).toBeInTheDocument();

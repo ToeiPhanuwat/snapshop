@@ -2,6 +2,7 @@ package com.snapshop.controller;
 
 import static com.snapshop.TestCsv.csv;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -18,6 +19,11 @@ import com.snapshop.TestImages;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
@@ -35,6 +41,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * One uploaded picture for the same product of many branches.
@@ -64,6 +71,9 @@ class AdminImageReviewApiTest {
 
 	@Autowired
 	JdbcClient jdbc;
+
+	@Autowired
+	TransactionTemplate transactions;
 
 	@BeforeEach
 	void branchesWithoutPictures() throws Exception {
@@ -232,6 +242,25 @@ class AdminImageReviewApiTest {
 		confirmSeeing(1, 1, seen(3, null)).andExpect(status().isConflict());
 
 		assertThat(pictures(3)).isEqualTo("3:/product-images/2?v=1");
+	}
+
+	@Test
+	void aPictureUploadedWhileTheConfirmationRunsIsKept() throws Exception {
+		upload(1, TestImages.JPEG);
+
+		assertThat(confirmDuring(() -> upload(2, TestImages.PNG).andExpect(status().isOk()))).isEqualTo(409);
+
+		assertThat(pictures(2, 3)).isEqualTo("2:/product-images/2?v=1 3:null");
+		mvc.perform(get("/api/product-images/{itemId}", 2)).andExpect(content().bytes(TestImages.PNG));
+	}
+
+	@Test
+	void anItemMovedWhileTheConfirmationRunsDoesNotTakeThePictureAlong() throws Exception {
+		upload(1, TestImages.JPEG);
+
+		assertThat(confirmDuring(() -> move(2, NO2))).isEqualTo(409);
+
+		assertThat(pictures(2, 3)).isEqualTo("2:null 3:null");
 	}
 
 	@Test
@@ -443,6 +472,32 @@ class AdminImageReviewApiTest {
 		return mvc.perform(post("/api/admin/image-reviews/confirm").with(ADMIN).contentType(MediaType.APPLICATION_JSON)
 				.content("{\"pictureItemId\":%d,\"version\":%d,\"items\":[%s]}".formatted(pictureItemId, version,
 						String.join(",", items))));
+	}
+
+	/**
+	 * Confirms the picture of item 1 for items 2 and 3, seen without one, while the change is made but not yet saved.
+	 *
+	 * @return the status of the confirmation
+	 */
+	private int confirmDuring(Callable<?> change) throws Exception {
+		try (ExecutorService otherTab = Executors.newSingleThreadExecutor()) {
+			return transactions.execute(transaction -> {
+				try {
+					change.call();
+					Future<Integer> confirmation = otherTab.submit(() -> confirmSeeing(1, 1, seen(2, null), seen(3, null))
+							.andReturn().getResponse().getStatus());
+					await().until(() -> confirmation.isDone() || waitsForALock());
+					return confirmation;
+				} catch (Exception e) {
+					throw new IllegalStateException(e);
+				}
+			}).get(10, TimeUnit.SECONDS);
+		}
+	}
+
+	private boolean waitsForALock() {
+		return jdbc.sql("SELECT count(*) > 0 FROM pg_stat_activity WHERE datname = current_database() "
+				+ "AND wait_event_type = 'Lock'").query(Boolean.class).single();
 	}
 
 	private static String seen(long itemId, String recordedImageUrl) {

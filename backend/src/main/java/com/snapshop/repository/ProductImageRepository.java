@@ -12,8 +12,14 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
-/** Which items have an uploaded picture, their own or that of another item. The picture files themselves live on disk. */
+/**
+ * Which items have an uploaded picture, their own or that of another item. The picture files themselves live on disk.
+ * <p>
+ * Changes are made one at a time, each seeing what the one before it saved. A confirmation compares what the admin saw
+ * with what is stored, which means nothing when an upload or a move is saved in between.
+ */
 @Repository
 public class ProductImageRepository {
 
@@ -47,6 +53,8 @@ public class ProductImageRepository {
 			JOIN LATERAL (SELECT m.shop_name, m.product_type_id, m.rule_type_id FROM marketplace_product m
 			              WHERE m.item_id = i.item_id ORDER BY m.product_id DESC LIMIT 1) o ON true
 			WHERE i.format IS NOT NULL""";
+
+	private static final long PICTURE_LOCK_KEY = 7_400_003L;
 
 	private final JdbcClient jdbc;
 
@@ -140,7 +148,9 @@ public class ProductImageRepository {
 	 * Records the item's own picture in place of the one it had. Nobody confirmed the new picture for the items that
 	 * used the old one, so in the same statement they are left without.
 	 */
+	@Transactional
 	public void save(PictureFile file, int byteSize) {
+		lockForThisTransaction();
 		jdbc.sql("""
 				WITH freed AS (
 				    UPDATE product_image SET source_item_id = NULL, updated_at = now() WHERE source_item_id = :itemId
@@ -154,7 +164,9 @@ public class ProductImageRepository {
 	}
 
 	/** Leaves the item without the picture of another item; one uploaded for the item itself stays. */
+	@Transactional
 	public void stopSharing(long itemId) {
+		lockForThisTransaction();
 		jdbc.sql("""
 				UPDATE product_image SET source_item_id = NULL, updated_at = now()
 				WHERE item_id = :itemId AND source_item_id IS NOT NULL""")
@@ -169,7 +181,9 @@ public class ProductImageRepository {
 	 *         picture, is in the picture's name group and rule group, and still has the picture the admin saw. One that
 	 *         uses the wanted picture already is fine, so the same request can be sent twice.
 	 */
+	@Transactional
 	public boolean share(long pictureItemId, int version, List<ConfirmImageReviewRequest.Item> items) {
+		lockForThisTransaction();
 		return jdbc.sql("""
 				WITH picture AS (
 				    SELECT * FROM (%s) uploaded WHERE item_id = :pictureItemId AND version = :version
@@ -196,6 +210,11 @@ public class ProductImageRepository {
 				.param("recordedUrls",
 						items.stream().map(ConfirmImageReviewRequest.Item::recordedImageUrl).toArray(String[]::new))
 				.param("count", items.size()).update() > 0;
+	}
+
+	/** Its own statement, so that the next one sees what was saved while this one waited. */
+	private void lockForThisTransaction() {
+		jdbc.sql("SELECT pg_advisory_xact_lock(?)").param(PICTURE_LOCK_KEY).query().singleRow();
 	}
 
 	private static ImageGroupKey group(ResultSet rs) throws SQLException {

@@ -24,6 +24,11 @@ const USE_LOOK: Partial<Record<PictureUse, { label: string; tone: keyof typeof T
   FEED: { label: "ใช้รูปจาก feed", tone: "violet" },
 };
 
+/** A choice for the picture the item had then; once it has another one, the admin has not chosen yet. */
+type Tick = { on: boolean } & Pick<ImageReviewItem, "recordedImageUrl">;
+
+const tickOf = ({ itemId, recordedImageUrl }: ImageReviewItem, on: boolean): [number, Tick] => [itemId, { on, recordedImageUrl }];
+
 const n = (value: number) => value.toLocaleString("th-TH");
 
 /** The items of one product and the uploaded picture they can share; the ticked ones use it once confirmed. */
@@ -31,7 +36,7 @@ export function ImageReviewCard({ review }: { review: ImageReview }) {
   const { typeCode, typeName, ruleTypeName, pictures, items } = review;
   const [chosenId, setChosenId] = useState<number | null>(null);
   /** What the admin ticked or unticked, by item id. An item left alone is ticked while it has no picture. */
-  const [ticks, setTicks] = useState<ReadonlyMap<number, boolean>>(new Map());
+  const [ticks, setTicks] = useState<ReadonlyMap<number, Tick>>(new Map());
   const [form, saving] = useAnnouncedAction(confirmImageReviewAction, () => typeName);
   const headingId = useId();
 
@@ -41,7 +46,10 @@ export function ImageReviewCard({ review }: { review: ImageReview }) {
     .map((item) => ({ item, use: pictureUse(item, picture) }))
     .sort((a, b) => ORDER.indexOf(a.use) - ORDER.indexOf(b.use));
   const free = rows.filter(({ use }) => use === "NONE" || use === "OTHER");
-  const isTicked = (item: ImageReviewItem) => ticks.get(item.itemId) ?? withoutPicture(item);
+  const isTicked = (item: ImageReviewItem) => {
+    const tick = ticks.get(item.itemId);
+    return tick?.recordedImageUrl === item.recordedImageUrl ? tick.on : withoutPicture(item);
+  };
   const ticked = free.filter(({ item }) => isTicked(item));
   const replaced = ticked.filter(({ use }) => use === "OTHER").length;
   const losing = leftWithout(
@@ -89,7 +97,7 @@ export function ImageReviewCard({ review }: { review: ImageReview }) {
                   if (box) box.indeterminate = ticked.length > 0 && !allTicked;
                 }}
                 checked={allTicked}
-                onChange={() => setTicks(new Map(free.map(({ item }) => [item.itemId, !allTicked])))}
+                onChange={() => setTicks(new Map(free.map(({ item }) => tickOf(item, !allTicked))))}
                 disabled={saving || free.length === 0}
                 className={tickBox}
               />
@@ -107,7 +115,7 @@ export function ImageReviewCard({ review }: { review: ImageReview }) {
                 use={use}
                 named={!sameName}
                 ticked={use === "THIS" || (use !== "FEED" && isTicked(item))}
-                tick={(on) => setTicks(new Map(ticks).set(item.itemId, on))}
+                tick={(on) => setTicks(new Map([...ticks, tickOf(item, on)]))}
                 saving={saving}
               />
             ))}
