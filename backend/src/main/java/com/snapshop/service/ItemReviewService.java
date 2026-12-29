@@ -7,6 +7,7 @@ import com.snapshop.dto.response.ItemReviewResponse.Item;
 import com.snapshop.dto.response.ReviewCountsResponse;
 import com.snapshop.enums.ActiveFlag;
 import com.snapshop.enums.ProductStatus;
+import com.snapshop.exception.ImageStorageException;
 import com.snapshop.model.MarketplaceProduct;
 import com.snapshop.model.ProductType;
 import com.snapshop.repository.ImportLockRepository;
@@ -22,6 +23,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,19 +37,23 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class ItemReviewService {
 
+	private static final Logger log = LoggerFactory.getLogger(ItemReviewService.class);
+
 	private final MarketplaceProductRepository products;
 	private final ProductTypeRepository types;
 	private final ImportLockRepository lock;
 	private final GroupCatalogs catalogs;
 	private final AdminProductService decisions;
+	private final ImageReviewService imageReviews;
 
 	ItemReviewService(MarketplaceProductRepository products, ProductTypeRepository types, ImportLockRepository lock,
-			GroupCatalogs catalogs, AdminProductService decisions) {
+			GroupCatalogs catalogs, AdminProductService decisions, ImageReviewService imageReviews) {
 		this.products = products;
 		this.types = types;
 		this.lock = lock;
 		this.catalogs = catalogs;
 		this.decisions = decisions;
+		this.imageReviews = imageReviews;
 	}
 
 	@Transactional(readOnly = true)
@@ -77,7 +84,17 @@ public class ItemReviewService {
 				products.countByActiveFlagAndStatusAndRuleTypeIdIsNull(ActiveFlag.Y, ProductStatus.REVIEW),
 				waiting.size(),
 				products.countByActiveFlagAndStatusAndRuleTypeIdIsNotNull(ActiveFlag.Y, ProductStatus.REVIEW),
-				mergeable.size());
+				mergeable.size(), imageGroups());
+	}
+
+	/** Null when the picture folder cannot be read: what waits on the other pages does not depend on it. */
+	private Integer imageGroups() {
+		try {
+			return imageReviews.waitingCount();
+		} catch (ImageStorageException e) {
+			log.error(e.getMessage(), e);
+			return null;
+		}
 	}
 
 	/**

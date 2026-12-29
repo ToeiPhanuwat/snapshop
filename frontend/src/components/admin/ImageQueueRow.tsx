@@ -46,10 +46,12 @@ function lookOf({ picture, sameItem }: QueueRow, importing: boolean): Look {
       const look: Look = importing
         ? { tone: "slate", icon: ImageIcon, label: "รอนำเข้า" }
         : { tone: "emerald", icon: Check, label: "พร้อมนำเข้า" };
-      if (state.target.feedImageUrl) {
-        return { ...look, note: FEED_FIRST, noteTone: "amber" };
+      const { feedImageUrl, uploadedImageUrl, sharedCount } = state.target;
+      const shared = sharedCount > 0 ? ` อีก ${sharedCount.toLocaleString("th-TH")} รายการที่ใช้รูปนี้จะไม่มีรูปจนกว่าจะ REVIEW ใหม่` : "";
+      if (feedImageUrl) {
+        return { ...look, note: `${FEED_FIRST}${shared}`, noteTone: "amber" };
       }
-      return state.target.uploadedImageUrl ? { ...look, note: "จะแทนรูปเดิม" } : look;
+      return uploadedImageUrl ? { ...look, note: `จะแทนรูปเดิม${shared}`, noteTone: shared ? "amber" : "muted" } : look;
     }
     case "importing":
       return { tone: "sky", icon: LoaderCircle, label: "กำลังนำเข้า" };

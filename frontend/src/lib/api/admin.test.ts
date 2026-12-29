@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   addKeyword,
+  confirmImageReview,
   confirmItemReview,
   confirmRuleGroup,
   checkFeed,
@@ -21,6 +22,7 @@ import {
   getMissingImages,
   getProductStatusCounts,
   getRecentImports,
+  getImageReviews,
   getReviewCounts,
   getRuleGroups,
   importFile,
@@ -140,6 +142,7 @@ describe("reads", () => {
     ["getMissingImages", getMissingImages, "/api/admin/missing-images"],
     ["getRuleGroups", getRuleGroups, "/api/admin/rule-groups"],
     ["getItemReviews", getItemReviews, "/api/admin/item-reviews"],
+    ["getImageReviews", getImageReviews, "/api/admin/image-reviews"],
     ["getReviewCounts", getReviewCounts, "/api/admin/review-counts"],
     ["getLatestImports", getLatestImports, "/api/admin/imports/latest"],
   ] as const)("%s returns what the backend lists", async (_, read, path) => {
@@ -219,6 +222,16 @@ describe("writes", () => {
     expect(call).toMatchObject({ url: "http://backend:8080/api/admin/item-reviews/57/confirm", method: "POST" });
     expect(call.headers.get("Content-Type")).toBe("application/json");
     expect(JSON.parse(call.body as string)).toEqual({ productTypeCode: "PT000002" });
+  });
+
+  test("confirmImageReview sends the picture the admin saw and the items to use it", async () => {
+    fetch.mockResolvedValue(new Response(null, { status: 204 }));
+    const confirmed = { pictureItemId: 1, version: 3, items: [{ itemId: 2, recordedImageUrl: null }] };
+    expect(await confirmImageReview(confirmed)).toEqual({ ok: true, data: undefined });
+    const call = backendCall();
+    expect(call).toMatchObject({ url: "http://backend:8080/api/admin/image-reviews/confirm", method: "POST" });
+    expect(call.headers.get("Content-Type")).toBe("application/json");
+    expect(JSON.parse(call.body as string)).toEqual(confirmed);
   });
 
   test("addKeyword sends the keyword as JSON", async () => {

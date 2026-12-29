@@ -19,6 +19,11 @@ const MENU_COUNTS = {
       <MenuCount of="ruleGroups" />
     </Suspense>
   ),
+  "/admin/image-review": (
+    <Suspense>
+      <MenuCount of="imageGroups" />
+    </Suspense>
+  ),
 };
 
 /** Every admin page, in the user site's dark and light themes. */

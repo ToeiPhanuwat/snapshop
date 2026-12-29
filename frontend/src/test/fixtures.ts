@@ -8,12 +8,15 @@ import type {
   FeedLoad,
   FeedState,
   FeedSyncRun,
+  ImageReview,
+  ImageReviewItem,
   ImportPreview,
   ImportResult,
   ItemReview,
   MissingImages,
   Product,
   ProductImageTarget,
+  ReviewPicture,
   RuleGroupReview,
   SimilarGroup,
 } from "@/types/api";
@@ -281,6 +284,42 @@ export function imageTarget(fields: Partial<ProductImageTarget> = {}): ProductIm
     typeName: "Dr.PONG Serum",
     feedImageUrl: null,
     uploadedImageUrl: null,
+    sharedCount: 0,
+    ...fields,
+  };
+}
+
+export function imageReviewItem(itemId: number, fields: Partial<ImageReviewItem> = {}): ImageReviewItem {
+  return {
+    itemId,
+    displayName: "Dr.PONG Cushion NO.01 15g",
+    shopName: `Lotus's ${itemId}`,
+    price: 199,
+    link: `https://s.shopee.co.th/a${itemId}`,
+    feedImageUrl: null,
+    uploadedImageUrl: null,
+    recordedImageUrl: fields.uploadedImageUrl ?? null,
+    ...fields,
+  };
+}
+
+export const reviewPicture = (itemId: number, fields: Partial<ReviewPicture> = {}): ReviewPicture => ({
+  itemId,
+  version: 1,
+  url: `/product-images/${itemId}?v=1`,
+  shopName: `Lotus's ${itemId}`,
+  sharedCount: 0,
+  ...fields,
+});
+
+/** A picture was uploaded for item 1; items 2 to 4 have none. */
+export function imageReview(fields: Partial<ImageReview> = {}): ImageReview {
+  return {
+    typeCode: "PT000031",
+    typeName: "Cushion NO.01 15g",
+    ruleTypeName: "Dr.PONG Cushion",
+    pictures: [reviewPicture(1)],
+    items: [imageReviewItem(1, { uploadedImageUrl: "/product-images/1?v=1" }), imageReviewItem(2), imageReviewItem(3), imageReviewItem(4)],
     ...fields,
   };
 }

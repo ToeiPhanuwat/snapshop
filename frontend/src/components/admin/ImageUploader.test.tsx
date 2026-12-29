@@ -121,6 +121,19 @@ describe("ImageUploader: adding pictures", () => {
     expect(within(row("333.jpg")).getByText("เว็บจะยังแสดงรูปจาก feed")).toBeInTheDocument();
   });
 
+  test("warns that a new picture takes the old one from the items that share it", async () => {
+    const shared = { uploadedImageUrl: "/product-images/1?v=1", sharedCount: 1204 };
+    lookup.mockResolvedValue([
+      imageTarget({ itemId: 111, ...shared }),
+      imageTarget({ itemId: 222, ...shared, feedImageUrl: "https://cf/feed" }),
+    ]);
+    await listed(picture("111.jpg"), picture("222.jpg"));
+
+    const warning = "อีก 1,204 รายการที่ใช้รูปนี้จะไม่มีรูปจนกว่าจะ REVIEW ใหม่";
+    expect(within(row("111.jpg")).getByText(`จะแทนรูปเดิม ${warning}`)).toBeInTheDocument();
+    expect(within(row("222.jpg")).getByText(`เว็บจะยังแสดงรูปจาก feed ${warning}`)).toBeInTheDocument();
+  });
+
   test("names the picked files it cannot use, takes the others, and the message can be closed", async () => {
     await listed(picture("1.gif", "image/gif"), new File([new Uint8Array(5 * 1024 * 1024 + 1)], "222.jpg", { type: "image/jpeg" }), picture("111.jpg"));
 

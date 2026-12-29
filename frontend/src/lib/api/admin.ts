@@ -14,6 +14,8 @@ import type {
   FeedLoad,
   FeedState,
   FeedSyncRun,
+  ImageReview,
+  ImageReviewConfirmation,
   ImportPreview,
   ImportResult,
   ItemReview,
@@ -159,6 +161,20 @@ export function confirmItemReview(itemId: number, productTypeCode: string): Prom
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ productTypeCode }),
+  });
+}
+
+/** The groups that have an uploaded picture, with the items that can use it. */
+export function getImageReviews(): Promise<ImageReview[]> {
+  return adminGet("/api/admin/image-reviews");
+}
+
+/** Lets the items use the picture. When something is no longer as the admin saw it, 409 says so and nothing changed. */
+export function confirmImageReview(confirmed: ImageReviewConfirmation): Promise<Result<void>> {
+  return adminRequest("/api/admin/image-reviews/confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(confirmed),
   });
 }
 

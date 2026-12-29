@@ -78,6 +78,43 @@ export interface ProductImageTarget {
   /** The feed's picture; while there is one, the user site shows it instead of the uploaded one. */
   feedImageUrl: string | null;
   uploadedImageUrl: string | null;
+  /** Other items that show the picture uploaded for this one; a new upload leaves them without. */
+  sharedCount: number;
+}
+
+/** Items of one name group and one rule group: they can all use one uploaded picture. */
+export interface ImageReview {
+  typeCode: string;
+  typeName: string;
+  /** null when the items have no rule group. */
+  ruleTypeName: string | null;
+  /** The uploaded pictures to choose from; never empty. */
+  pictures: ReviewPicture[];
+  items: ImageReviewItem[];
+}
+
+/** An uploaded picture, named by the item it was uploaded for. */
+export interface ReviewPicture {
+  itemId: number;
+  version: number;
+  url: string;
+  shopName: string;
+  /** Other items that show it; they are left without once its owner uses another picture. */
+  sharedCount: number;
+}
+
+export interface ImageReviewItem {
+  itemId: number;
+  displayName: string;
+  shopName: string;
+  price: number | null;
+  link: string;
+  /** The feed's picture; while there is one, the user site shows it instead of an uploaded one. */
+  feedImageUrl: string | null;
+  /** The uploaded picture it has, its own or that of another item. */
+  uploadedImageUrl: string | null;
+  /** The same, also when the file is gone; a confirmation sends it back. */
+  recordedImageUrl: string | null;
 }
 
 /** Which items of one search keyword have no picture at all, of those that are or can get on the user site. */
@@ -278,7 +315,16 @@ export interface ItemReview {
   similarGroups: SimilarGroup[];
 }
 
-/** How much waits on the two review pages. */
+/** What an admin confirms on the review page of pictures. */
+export interface ImageReviewConfirmation {
+  /** The item whose uploaded picture is used, and the version of it the admin saw. */
+  pictureItemId: number;
+  version: number;
+  /** The items that use it from now on, each with the picture it was recorded with when the admin saw it. */
+  items: Pick<ImageReviewItem, "itemId" | "recordedImageUrl">[];
+}
+
+/** How much waits on the review pages. */
 export interface ReviewCounts {
   /** Items whose own group has to be checked. */
   items: number;
@@ -287,6 +333,8 @@ export interface ReviewCounts {
   ruleGroupItems: number;
   /** Rule groups where nothing waits, but whose name groups can be merged. */
   mergeableRuleGroups: number;
+  /** Groups with an uploaded picture and items without one; null when the picture folder cannot be read. */
+  imageGroups: number | null;
 }
 
 export interface RuleNameGroup {
