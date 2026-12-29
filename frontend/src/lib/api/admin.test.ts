@@ -8,6 +8,7 @@ import {
   confirmRuleGroup,
   checkFeed,
   deleteFeed,
+  getAdminProduct,
   getAdminProducts,
   getAdminTypes,
   getTypeStatusCounts,
@@ -65,6 +66,28 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+describe("getAdminProduct", () => {
+  test("asks for one item as the admin", async () => {
+    fetch.mockResolvedValue(json(200, { product: { itemId: 1001 } }));
+    expect(await getAdminProduct("1001")).toEqual({ product: { itemId: 1001 } });
+    expect(backendCall().url).toBe("http://backend:8080/api/admin/products/1001");
+    expect(backendCall().headers.get("authorization")).toBe(adminLogin);
+  });
+
+  test("an item that does not exist is null; any other failure is an error", async () => {
+    fetch.mockResolvedValueOnce(json(404, { detail: "ไม่พบสินค้า 1001" }));
+    expect(await getAdminProduct("1001")).toBeNull();
+    fetch.mockResolvedValueOnce(json(500, {}));
+    await expect(getAdminProduct("1001")).rejects.toThrow("Backend 500");
+  });
+
+  test("a caller without the login never reaches the backend", async () => {
+    callerSends(null);
+    await expect(getAdminProduct("1001")).rejects.toThrow("Unauthorized");
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
 
 describe("admin gate", () => {

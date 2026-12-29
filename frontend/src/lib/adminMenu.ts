@@ -26,6 +26,8 @@ export const ADMIN_MENU: { title: string; items: AdminMenuItem[] }[] = [
   },
 ];
 
-export function currentLabel(pathname: string): string | undefined {
-  return ADMIN_MENU.flatMap((group) => group.items).find((item) => item.href === pathname)?.label;
+/** The entry a page belongs to: its own or, for the page of one item, that of the list the item is in. */
+export function menuItemOf(pathname: string): AdminMenuItem | undefined {
+  const items = ADMIN_MENU.flatMap((group) => group.items);
+  return items.find(({ href }) => href === pathname) ?? items.find(({ href }) => href !== "/admin" && pathname.startsWith(`${href}/`));
 }

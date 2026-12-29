@@ -229,7 +229,7 @@ flowchart TD
 
 ## 7. จัดการสินค้ารายตัว
 
-หน้า `/admin/products`
+หน้า `/admin/products` เป็นตารางทุกรายการ กดรหัสสินค้าเพื่อเปิด `/admin/products/{itemId}` ซึ่งแสดงข้อมูลทั้งหมดของรายการนั้น คำสั่งด้านล่างใช้ได้ทั้งสองหน้า
 
 | การกระทำ | API | ผล |
 |---|---|---|
@@ -237,6 +237,10 @@ flowchart TD
 | ย้ายกลุ่ม | `POST /api/admin/products/{itemId}/move` | ย้ายทุกเวอร์ชันราคา เฉพาะกลุ่มตามชื่อในคำค้นเดียวกัน |
 | ปิดขาย | `POST /api/admin/products/{itemId}/deactivate` | `active_flag = N` เหตุผล `DISCONTINUED` |
 | เปิดขายอีกครั้ง | `POST /api/admin/products/{itemId}/reactivate` | กลับมาพร้อมราคาและสถานะเดิม (`REVIEW` ถือว่าตรวจแล้ว) · ถ้าไม่อยู่ในรอบนำเข้าล่าสุด → `NOT_IN_LATEST` |
+
+- **คอลัมน์สถานะ:** รายการที่ user ไม่เห็นมีคำว่า "ไม่ขึ้นเว็บ" แยกจากป้ายสถานะซึ่งเป็นสาเหตุ (เช่น "ไม่อยู่ในรอบล่าสุด") อ่านจาก `onUserSite` ที่ backend ตัดสินด้วย view `public_product` ไม่ได้คิดจากสถานะ
+- **หน้ารายละเอียด** (`GET /api/admin/products/{itemId}`): ราคา ยอดขาย ค่าคอมมิชชัน, ร้านและลิงก์, กลุ่มตามชื่อ/ตามกฎ/ที่แสดงบนเว็บ, ข้อมูลจาก feed และสิ่งที่ยังรอ, รอบนำเข้าล่าสุดและรอบแรกที่พบ, ประวัติราคา (ล่าสุดอยู่บน) ค่าคอมมิชชันมีเฉพาะ API นี้ ฝั่ง user ไม่มี
+- ยอดขายและค่าคอมมิชชันเปลี่ยนทุกครั้งที่นำเข้าแล้วพบรายการนี้ หน้ารายละเอียดจึงบอกวันที่ของรอบที่พบล่าสุดกำกับ (ค่าที่ไฟล์รอบนั้นไม่ให้เป็นค่าเดิมจากรอบก่อน)
 
 หน้า `/admin/types` ดูกลุ่มทั้งหมดได้อย่างเดียว (`GET /api/admin/product-types`)
 
@@ -334,6 +338,7 @@ stateDiagram-v2
 | `/admin/feed` | `/api/admin/feed/**` | `FeedJobs` | `feed_file`, `feed_sync_run`, `marketplace_product` |
 | `/admin/item-review` | `/api/admin/item-reviews/**` | `ItemReviewService` | `marketplace_product`, `product_type`, `product_image` |
 | `/admin/products` | `/api/admin/products/**` | `AdminProductService` | `marketplace_product`, `product_type` |
+| `/admin/products/{itemId}` | `/api/admin/products/{itemId}` | `AdminProductService` | `marketplace_product`, `product_type`, `search_keyword`, `import_batch`, `feed_file` |
 | `/admin/types` | `/api/admin/product-types/**` | `AdminProductService` | `product_type`, `marketplace_product` |
 | `/admin/rule-groups` | `/api/admin/rule-groups/**` | `RuleGroupReviewService` | `product_type`, `marketplace_product` |
 | `/admin/import` | `/api/admin/imports/**`, `/api/admin/keywords` | `ImportService`, `KeywordService` | `import_batch`, `product_type`, `marketplace_product`, `search_keyword` |

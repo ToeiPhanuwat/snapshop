@@ -68,6 +68,31 @@ describe("AdminProductTable", () => {
     expect(within(without).getByText("ยังไม่มีรูป")).toBeInTheDocument();
   });
 
+  test("the item's id leads to its own page; its name is only text", () => {
+    show({ itemId: 40381629969, displayName: "Dr.PONG Sunscreen" });
+    expect(screen.getByRole("link", { name: "40381629969" })).toHaveAttribute("href", "/admin/products/40381629969");
+    expect(screen.queryByRole("link", { name: /Dr\.PONG Sunscreen/ })).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ["NOT_IN_LATEST", "ไม่อยู่ในรอบล่าสุด"],
+    ["REVIEW", "รอตรวจ"],
+    ["PRICE_PENDING", "รอราคาจากฟีด"],
+    ["OUT_OF_STOCK", "สินค้าหมด"],
+    ["TEST", "สินค้าทดสอบ"],
+    ["DISCONTINUED", "เลิกขาย"],
+  ] as const)("an item that shoppers do not see says so apart from the reason (%s)", (status, reason) => {
+    show({ status, onUserSite: false });
+    expect(screen.getByText("ไม่ขึ้นเว็บ")).toBeInTheDocument();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+  });
+
+  test("an item on the site shows only its status", () => {
+    show({ status: "OK", onUserSite: true });
+    expect(screen.getByText("ปกติ")).toBeInTheDocument();
+    expect(screen.queryByText("ไม่ขึ้นเว็บ")).not.toBeInTheDocument();
+  });
+
   test("offers the review button only for an item waiting for review", () => {
     show({ status: "REVIEW" }, { status: "OK" });
     const [waiting, ok] = items();
@@ -132,7 +157,19 @@ describe("moving an item", () => {
 
     await userEvent.click(button("ย้ายกลุ่ม"));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByText("ไม่พบกลุ่มสินค้า PT000002")).toBeInTheDocument();
   });
+});
+
+test("an item has a second row only for what came of a decision", async () => {
+  resolve.mockResolvedValue({ ok: false, message: "ไม่พบสินค้า" });
+  show({ status: "REVIEW" });
+  const rows = () => within(items()[0]).getAllByRole("row");
+  expect(rows()).toHaveLength(1);
+
+  await userEvent.click(button("ตรวจแล้ว"));
+  expect(await screen.findByText("ไม่พบสินค้า")).toBeInTheDocument();
+  expect(rows()).toHaveLength(2);
 });
 
 describe("one decision at a time", () => {
