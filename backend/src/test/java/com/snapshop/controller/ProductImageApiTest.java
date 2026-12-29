@@ -2,6 +2,7 @@ package com.snapshop.controller;
 
 import static com.snapshop.TestCsv.csv;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
@@ -156,6 +158,56 @@ class ProductImageApiTest {
 	}
 
 	@Test
+	void anItemThatBorrowsAPictureShowsItEverywhereAnUploadedOneShows() throws Exception {
+		upload(1, TestImages.JPEG).andExpect(status().isOk());
+		upload(1, TestImages.PNG).andExpect(status().isOk());
+		borrow(2, 1);
+
+		mvc.perform(get("/api/products/{itemId}", 2))
+				.andExpect(jsonPath("$.product.imageUrl").value("/product-images/1?v=2"));
+		mvc.perform(get("/api/admin/products").with(ADMIN))
+				.andExpect(jsonPath("$.items[*].imageUrl", contains("/product-images/1?v=2", "/product-images/1?v=2")));
+		mvc.perform(get("/api/admin/product-images").param("itemIds", "2").with(ADMIN))
+				.andExpect(jsonPath("$[0].uploadedImageUrl").value("/product-images/1?v=2"));
+		mvc.perform(get("/api/admin/missing-images").with(ADMIN))
+				.andExpect(jsonPath("$[0].code").value("DRPONG"))
+				.andExpect(jsonPath("$[0].totalCount").value(2))
+				.andExpect(jsonPath("$[0].missingItemIds").isEmpty());
+	}
+
+	@Test
+	void feedPictureComesBeforeTheBorrowedOne() throws Exception {
+		upload(1, TestImages.JPEG).andExpect(status().isOk());
+		borrow(2, 1);
+		jdbc.sql("UPDATE marketplace_product SET image_url = 'https://cf/feed-2' WHERE item_id = 2").update();
+
+		mvc.perform(get("/api/products/{itemId}", 2))
+				.andExpect(jsonPath("$.product.imageUrl").value("https://cf/feed-2"));
+	}
+
+	@Test
+	void anItemThatNoLongerBorrowsHasNoPicture() throws Exception {
+		upload(1, TestImages.JPEG).andExpect(status().isOk());
+		borrow(2, 1);
+		jdbc.sql("UPDATE product_image SET source_item_id = NULL WHERE item_id = 2").update();
+
+		mvc.perform(get("/api/products/{itemId}", 2)).andExpect(jsonPath("$.product.imageUrl").isEmpty());
+		mvc.perform(get("/api/products/{itemId}", 1))
+				.andExpect(jsonPath("$.product.imageUrl").value("/product-images/1?v=1"));
+	}
+
+	@Test
+	void theDatabaseRefusesPictureRowsThatMakeNoSense() throws Exception {
+		upload(1, TestImages.JPEG).andExpect(status().isOk());
+		upload(2, TestImages.JPEG).andExpect(status().isOk());
+
+		assertRefused("UPDATE product_image SET source_item_id = 1 WHERE item_id = 2", "own file and a borrowed one");
+		assertRefused("UPDATE product_image SET byte_size = NULL WHERE item_id = 2", "a file without its size");
+		assertRefused("INSERT INTO product_image (item_id, source_item_id) VALUES (3, 3)", "borrowing from itself");
+		assertRefused("INSERT INTO product_image (item_id, source_item_id) VALUES (3, 999)", "a source without a row");
+	}
+
+	@Test
 	void adminListShowsThePictureTheUserSiteShows() throws Exception {
 		upload(1, TestImages.JPEG).andExpect(status().isOk());
 		upload(2, TestImages.PNG).andExpect(status().isOk());
@@ -211,6 +263,15 @@ class ProductImageApiTest {
 				.andExpect(status().isUnauthorized());
 		upload(1, TestImages.JPEG).andExpect(status().isOk());
 		mvc.perform(get("/api/product-images/{itemId}", 1)).andExpect(status().isOk());
+	}
+
+	private void borrow(long itemId, long sourceItemId) {
+		jdbc.sql("INSERT INTO product_image (item_id, source_item_id) VALUES (:itemId, :sourceItemId)")
+				.param("itemId", itemId).param("sourceItemId", sourceItemId).update();
+	}
+
+	private void assertRefused(String sql, String why) {
+		assertThatThrownBy(() -> jdbc.sql(sql).update()).as(why).isInstanceOf(DataIntegrityViolationException.class);
 	}
 
 	private ResultActions upload(long itemId, byte[] bytes) throws Exception {
