@@ -1,6 +1,6 @@
 # Flow ของทั้งระบบ
 
-เอกสารนี้อธิบายว่าแต่ละส่วนของระบบเรียกกันอย่างไร อ้างอิงจากโค้ด ณ 2026-12-27 (migration ถึง V10)
+เอกสารนี้อธิบายว่าแต่ละส่วนของระบบเรียกกันอย่างไร อ้างอิงจากโค้ด ณ 2026-12-29 (migration ถึง V11)
 ที่มาของข้อมูลและกฎการตัดสินใจอยู่ใน [DATA-FLOW.md](DATA-FLOW.md) · ศัพท์อยู่ใน [GLOSSARY.md](GLOSSARY.md) · กฎนำเข้าอยู่ใน [README.md](../README.md#กฎการนำเข้า-สรุป)
 
 ## สารบัญ
@@ -177,7 +177,7 @@ sequenceDiagram
 
 ## 6. REVIEW
 
-รายการใหม่ที่รอ admin ตัดสินอยู่หน้าเดียวเท่านั้น: มีกลุ่มตามกฎ → REVIEW กลุ่มตามกฎ, ไม่มี → REVIEW กลุ่มสินค้า จำนวนที่รอของทั้งสองหน้าอยู่หลังชื่อเมนู (`GET /api/admin/review-counts` นับอย่างเดียว เพราะเมนูเรียกทุกหน้า) เมนูไม่รอตัวเลขนี้ และถ้าอ่านไม่ได้จะไม่แสดงเลข
+รายการใหม่ที่รอ admin ตัดสินอยู่หน้าเดียวเท่านั้น: มีกลุ่มตามกฎ → REVIEW กลุ่มตามกฎ, ไม่มี → REVIEW กลุ่มสินค้า จำนวนที่รอของทั้งสองหน้า และของ [REVIEW รูปสินค้า](#review-รูปสินค้า) อยู่หลังชื่อเมนู (`GET /api/admin/review-counts` นับอย่างเดียว เพราะเมนูเรียกทุกหน้า) เมนูไม่รอตัวเลขนี้ และถ้าอ่านไม่ได้จะไม่แสดงเลข
 
 ### REVIEW กลุ่มสินค้า
 
@@ -258,10 +258,30 @@ flowchart LR
 - ระหว่างอ่านโฟลเดอร์หรือนำเข้า หน้าเว็บไม่รับรูปใหม่และแก้รายการไม่ได้
 - ถ้าระบบไม่ตอบตอนตรวจรหัส รูปขึ้น "ตรวจรหัสไม่ได้" และกดตรวจอีกครั้งได้ ไม่นับเป็น "ไม่พบรหัส"
 
+### REVIEW รูปสินค้า
+
+หน้า `/admin/image-review` ให้สาขาอื่นที่ขายสินค้าเดียวกันใช้รูปที่อัปโหลดไว้ โดยไม่ต้องอัปโหลดซ้ำ
+
+```mermaid
+flowchart TD
+    A["GET /api/admin/image-reviews"] --> B["กลุ่มที่มีรูปอัปโหลดอย่างน้อย 1 รูป<br/>(กลุ่มตามชื่อ + กลุ่มตามกฎเดียวกัน)"]
+    B --> C["ติ๊กไว้ให้ทุกรายการที่ยังไม่มีรูป<br/>admin เลือกรูป และเอารายการออกได้"]
+    C --> D["POST /api/admin/image-reviews/confirm<br/>รหัสเจ้าของรูป + เลขรุ่นที่เห็น + รายการที่ติ๊ก"]
+    D --> E{"ไฟล์ยังอยู่ รูปยังเป็นรุ่นเดิม<br/>และทุกรายการอยู่กลุ่มเดียวกับรูป?"}
+    E -- ไม่ --> X["409 ไม่เปลี่ยนอะไรเลย"]
+    E -- ใช่ --> F["บันทึกว่าใช้รูปของรายการไหน ในคำสั่งเดียว"]
+    F --> G["ลบไฟล์เดิมของรายการที่เปลี่ยนมาใช้รูปร่วม"]
+    R["อัปโหลดรูปใหม่ให้เจ้าของรูป"] --> S["รายการที่ใช้รูปเดิมกลับไปรอ REVIEW"]
+    S --> A
+```
+
+- ล็อกของเจ้าของรูปใช้ร่วมกับการอัปโหลด รูปจึงไม่เปลี่ยนระหว่างยืนยัน; ลบไฟล์เดิมทีละรายการใต้ล็อกของรายการนั้น และลบเฉพาะเมื่อยังใช้รูปร่วมอยู่
+- กดยืนยันซ้ำได้ผลเดิม; ถ้าระบบล้มหลังบันทึกแต่ก่อนลบไฟล์ เหลือแค่ไฟล์ที่ไม่มีใครใช้ ซึ่งการอัปโหลดครั้งถัดไปของรายการนั้นเก็บกวาดให้
+
 การแสดงรูปบนเว็บ:
 
-- ถ้ามีรูปจาก feed ใช้รูปนั้น ไม่มีจึงใช้รูปที่อัปโหลด
-- รูปที่อัปโหลดเสิร์ฟผ่าน `/product-images/{itemId}?v=N` ของ Next.js ซึ่งดึงจาก `GET /api/product-images/{itemId}` เลขรุ่น `v` เปลี่ยนเมื่ออัปโหลดใหม่ จึง cache ได้นาน
+- ถ้ามีรูปจาก feed ใช้รูปนั้น ไม่มีจึงใช้รูปที่อัปโหลด (ของรายการนั้นเอง หรือของรายการที่ใช้รูปร่วม)
+- รูปที่อัปโหลดเสิร์ฟผ่าน `/product-images/{itemId}?v=N` ของ Next.js ซึ่งดึงจาก `GET /api/product-images/{itemId}` (รหัสของเจ้าของรูป) เลขรุ่น `v` เปลี่ยนเมื่ออัปโหลดใหม่ จึง cache ได้นาน
 
 ## 9. สถานะสินค้าและเงื่อนไขขึ้นเว็บ
 
@@ -309,7 +329,7 @@ stateDiagram-v2
 |---|---|---|---|
 | `/` | `/api/categories`, `/api/product-types` | `KeywordService`, `ProductQueryService` | view `public_product`, `search_keyword`, `shop_category` |
 | `/types/{code}` | `/api/product-types/{code}` | `ProductQueryService` | view `public_product` |
-| ทุกหน้า admin (จำนวนในเมนู) | `/api/admin/review-counts` | `ItemReviewService` | `marketplace_product`, `product_type` |
+| ทุกหน้า admin (จำนวนในเมนู) | `/api/admin/review-counts` | `ItemReviewService`, `ImageReviewService` | `marketplace_product`, `product_type`, `product_image` + โฟลเดอร์รูป |
 | `/admin` | `/api/admin/feed`, `/api/admin/review-counts`, `/api/admin/products/status-counts`, `/api/admin/product-types/status-counts`, `/api/admin/missing-images`, `/api/admin/imports/latest`, `/api/admin/keywords` | `FeedJobs`, `ItemReviewService`, `AdminProductService`, `ProductImageService`, `ImportService`, `KeywordService` | `feed_file`, `feed_sync_run`, `marketplace_product`, `product_type`, `product_image`, `import_batch`, `search_keyword` |
 | `/admin/feed` | `/api/admin/feed/**` | `FeedJobs` | `feed_file`, `feed_sync_run`, `marketplace_product` |
 | `/admin/item-review` | `/api/admin/item-reviews/**` | `ItemReviewService` | `marketplace_product`, `product_type`, `product_image` |
@@ -318,4 +338,5 @@ stateDiagram-v2
 | `/admin/rule-groups` | `/api/admin/rule-groups/**` | `RuleGroupReviewService` | `product_type`, `marketplace_product` |
 | `/admin/import` | `/api/admin/imports/**`, `/api/admin/keywords` | `ImportService`, `KeywordService` | `import_batch`, `product_type`, `marketplace_product`, `search_keyword` |
 | `/admin/images` | `/api/admin/product-images/**` | `ProductImageService` | `product_image` + โฟลเดอร์รูป |
+| `/admin/image-review` | `/api/admin/image-reviews/**` | `ImageReviewService`, `ProductImageService` | `product_image`, `marketplace_product`, `product_type` + โฟลเดอร์รูป |
 | `/admin/image-export` | `/api/admin/missing-images` | `ProductImageService` | `marketplace_product`, `product_image` |
