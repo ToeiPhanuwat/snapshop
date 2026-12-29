@@ -170,7 +170,8 @@ public class ProductImageService {
 				Files.deleteIfExists(part);
 			}
 		} catch (IOException e) {
-			throw new ImageStorageException("บันทึกรูปไม่สำเร็จ: ตรวจว่าโฟลเดอร์รูปมีอยู่และ backend เขียนได้ (" + dir + ")", e);
+			throw new ImageStorageException("บันทึกรูปไม่สำเร็จ: โฟลเดอร์รูป (" + dir
+					+ ") ถูกลบหรือ backend เขียนไม่ได้ รีสตาร์ต backend แล้วลองใหม่", e);
 		}
 	}
 

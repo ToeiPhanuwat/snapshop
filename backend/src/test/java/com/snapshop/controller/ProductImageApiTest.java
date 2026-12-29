@@ -132,7 +132,7 @@ class ProductImageApiTest {
 
 		upload(1, TestImages.JPEG)
 				.andExpect(status().isInternalServerError())
-				.andExpect(jsonPath("$.detail", org.hamcrest.Matchers.startsWith("บันทึกรูปไม่สำเร็จ")));
+				.andExpect(jsonPath("$.detail", endsWith("รีสตาร์ต backend แล้วลองใหม่")));
 
 		assertThat(jdbc.sql("SELECT count(*) FROM product_image").query(Long.class).single()).isZero();
 	}

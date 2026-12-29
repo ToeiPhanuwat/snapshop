@@ -132,7 +132,7 @@ class AdminImageReviewApiTest {
 	}
 
 	@Test
-	void theGroupWithMostItemsWithoutAPictureComesFirst() throws Exception {
+	void theLargestGroupComesFirstAndKeepsItsPlaceOnceItemsHaveThePicture() throws Exception {
 		upload(11, TestImages.PNG);
 		upload(1, TestImages.PNG);
 
@@ -140,7 +140,7 @@ class AdminImageReviewApiTest {
 
 		confirm(1, 1, 2, 3, 4).andExpect(status().isNoContent());
 
-		reviews().andExpect(jsonPath("$[*].typeName", contains(NO2, NO1)));
+		reviews().andExpect(jsonPath("$[*].typeName", contains(NO1, NO2)));
 	}
 
 	@Test

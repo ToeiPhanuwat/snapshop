@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * The sample file every run imports: ten name groups, one price written as "1.0พัน", one item without a pair,
@@ -40,6 +41,38 @@ export function compareLink(page: Page, name: string) {
 /** The offer cards of a comparison page. Only they have a button with exactly this name, so none match elsewhere. */
 export function offerCards(page: Page) {
   return page.getByRole("article").filter({ has: page.getByRole("link", { name: "ไปที่ร้านค้า", exact: true }) });
+}
+
+/** An entry of the admin's menu. */
+export function menuEntry(page: Page, name: string | RegExp) {
+  return page.getByRole("navigation", { name: "เมนูผู้ดูแล" }).getByRole("link", { name });
+}
+
+/** Adds a search keyword on the import page, which then has it chosen for the next file. */
+export async function addKeyword(page: Page, code: string, name: string) {
+  await page.getByText("เพิ่มคำค้นใหม่").click();
+  await page.getByLabel(/^รหัส/).fill(code);
+  await page.getByLabel(/^ชื่อที่แสดง/).fill(name);
+  await page.getByRole("button", { name: "เพิ่มคำค้น", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "คำค้นของไฟล์นี้" })).toHaveValue(code.toUpperCase());
+}
+
+/** The item id is 900000000200 + id; the group is the one the file puts the item in. */
+export type SampleItem = [id: number, name: string, price: number, group: string];
+
+/** Imports a file with these items for the keyword chosen on the import page. */
+export async function importItems(page: Page, ...items: SampleItem[]) {
+  const [header] = readFileSync(sampleFile, "utf8").split(/\r?\n/);
+  const groups = [...new Set(items.map(([, , , group]) => group))];
+  const rows = items.map(([id, name, price, group]) => {
+    const itemId = 900000000200 + id;
+    const label = `E${groups.indexOf(group) + 1}`;
+    return `${itemId},,${name},${price},1,E2E Shop ${id},5%,฿1.00,https://shopee.co.th/product/700000001/${itemId},https://s.shopee.co.th/e2e${200 + id},${label},${group},,`;
+  });
+  const buffer = Buffer.from([header, ...rows, ""].join("\n"));
+  await page.getByLabel(/ไฟล์ CSV/).setInputFiles({ name: "items.csv", mimeType: "text/csv", buffer });
+  await page.getByRole("button", { name: "นำเข้าไฟล์นี้" }).click();
+  await expect(page.getByText("นำเข้าสำเร็จ")).toBeVisible();
 }
 
 /** Drops files from the computer on an element the way a person does: the browser itself acts on the drop. */

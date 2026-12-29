@@ -29,7 +29,10 @@ public class ImageReviewService {
 		this.images = images;
 	}
 
-	/** Every group with an uploaded picture, also those where no item is without one; most work first. */
+	/**
+	 * Every group with an uploaded picture, also those where no item is without one. The largest comes first, so a
+	 * group keeps its place once some of its items have the picture.
+	 */
 	public List<ImageReviewResponse> groups() {
 		List<UploadedPictureRow> pictures = images.uploaded();
 		Map<ImageGroupKey, List<UploadedPictureRow>> picturesOf = pictures.stream()
@@ -40,7 +43,7 @@ public class ImageReviewService {
 				.filter(item -> picturesOf.containsKey(item.group()))
 				.collect(Collectors.groupingBy(ImageReviewItemRow::group)).entrySet().stream()
 				.map(group -> review(group.getValue(), picturesOf.get(group.getKey()), urls))
-				.sorted(Comparator.comparing(ImageReviewResponse::missingCount).reversed()
+				.sorted(Comparator.comparing((ImageReviewResponse group) -> group.items().size()).reversed()
 						.thenComparing(ImageReviewResponse::typeName)
 						.thenComparing(ImageReviewResponse::ruleTypeName, Comparator.nullsLast(Comparator.naturalOrder())))
 				.toList();
