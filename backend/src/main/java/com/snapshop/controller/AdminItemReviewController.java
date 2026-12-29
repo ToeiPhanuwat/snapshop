@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Review of the group chosen for single items (REVIEW กลุ่มสินค้า), and what waits on both review pages. */
+/** Review of the group chosen for single items (REVIEW กลุ่มสินค้า), and what waits on every review page. */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminItemReviewController {

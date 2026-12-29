@@ -39,14 +39,16 @@ public class ItemReviewService {
 	private final ImportLockRepository lock;
 	private final GroupCatalogs catalogs;
 	private final AdminProductService decisions;
+	private final ImageReviewService imageReviews;
 
 	ItemReviewService(MarketplaceProductRepository products, ProductTypeRepository types, ImportLockRepository lock,
-			GroupCatalogs catalogs, AdminProductService decisions) {
+			GroupCatalogs catalogs, AdminProductService decisions, ImageReviewService imageReviews) {
 		this.products = products;
 		this.types = types;
 		this.lock = lock;
 		this.catalogs = catalogs;
 		this.decisions = decisions;
+		this.imageReviews = imageReviews;
 	}
 
 	@Transactional(readOnly = true)
@@ -77,7 +79,7 @@ public class ItemReviewService {
 				products.countByActiveFlagAndStatusAndRuleTypeIdIsNull(ActiveFlag.Y, ProductStatus.REVIEW),
 				waiting.size(),
 				products.countByActiveFlagAndStatusAndRuleTypeIdIsNotNull(ActiveFlag.Y, ProductStatus.REVIEW),
-				mergeable.size());
+				mergeable.size(), imageReviews.waitingCount());
 	}
 
 	/**

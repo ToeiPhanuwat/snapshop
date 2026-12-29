@@ -4,11 +4,13 @@ import com.snapshop.config.ProductImageProperties;
 import com.snapshop.dto.response.MissingImagesResponse;
 import com.snapshop.dto.response.ProductImageTargetResponse;
 import com.snapshop.enums.ImageFormat;
+import com.snapshop.exception.BusinessRuleException;
 import com.snapshop.exception.ImageStorageException;
 import com.snapshop.exception.InvalidRequestException;
 import com.snapshop.exception.NotFoundException;
 import com.snapshop.repository.ProductImageRepository;
 import com.snapshop.repository.ProductImageTargetRow;
+import com.snapshop.repository.UploadedPictureRow;
 import com.snapshop.service.importing.ProductName;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,10 +20,14 @@ import java.nio.file.StandardCopyOption;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 
 /**
- * Pictures an admin uploads, one per item, named by the item id. The file goes to disk first and only then is it
+ * Pictures an admin uploads, named by the id of the item they are uploaded for. Other items can use the same file
+ * once an admin confirms it ({@link ImageReviewService}). The file goes to disk first and only then is it
  * recorded, so a crash halfway leaves the old picture in use and uploading again finishes the job.
  * <p>
  * Uploading and reading the same item take one lock, so two uploads in different formats cannot leave the record
@@ -66,8 +72,9 @@ public class ProductImageService {
 	}
 
 	/**
-	 * Puts the picture in place for the item, replacing the one it had. Files of the item in any other format are
-	 * removed afterwards, including ones left by an upload that crashed before its clean-up.
+	 * Puts the picture in place for the item, replacing the one it had; items that used that one are left without.
+	 * Files of the item in any other format are removed afterwards, including ones left by an upload that crashed
+	 * before its clean-up.
 	 */
 	public ProductImageTargetResponse upload(long itemId, byte[] bytes) {
 		ImageFormat format = checkedFormat(bytes);
@@ -84,7 +91,32 @@ public class ProductImageService {
 		return images.findTarget(itemId).map(ProductImageService::response).orElseThrow();
 	}
 
-	/** The item's uploaded picture; empty when it has none, or its file is gone from the folder. */
+	/** The pictures that were uploaded and whose file is still in the folder, by item id. */
+	public List<UploadedPictureRow> uploaded() {
+		Set<Path> files = files();
+		return images.findUploaded().stream().filter(p -> files.contains(fileOf(p.itemId(), p.format()))).toList();
+	}
+
+	/**
+	 * Lets the items use the picture uploaded for another one of their name group and rule group. Their own files are
+	 * removed afterwards, each under its own lock: holding two locks at once could block two requests on each other.
+	 *
+	 * @param version the version of the picture the admin confirmed
+	 */
+	public void share(long pictureItemId, int version, Collection<Long> itemIds) {
+		Set<Long> ids = Set.copyOf(itemIds);
+		synchronized (lockFor(pictureItemId)) {
+			if (images.findFormat(pictureItemId).filter(f -> Files.exists(fileOf(pictureItemId, f))).isEmpty()) {
+				throw new BusinessRuleException("ไม่พบไฟล์ของรูปนี้ อัปโหลดใหม่ที่หน้านำเข้ารูปสินค้า");
+			}
+			if (!images.share(pictureItemId, version, ids)) {
+				throw new BusinessRuleException("รูปหรือกลุ่มของสินค้าเปลี่ยนไปแล้ว รีเฟรชหน้าแล้วตรวจใหม่");
+			}
+		}
+		ids.forEach(this::deleteUnusedFiles);
+	}
+
+	/** The item's own uploaded picture; empty when it has none, or its file is gone from the folder. */
 	public Optional<StoredImage> find(long itemId) {
 		synchronized (lockFor(itemId)) {
 			return images.findFormat(itemId).flatMap(format -> read(fileOf(itemId, format))
@@ -92,9 +124,19 @@ public class ProductImageService {
 		}
 	}
 
+	private void deleteUnusedFiles(long itemId) {
+		synchronized (lockFor(itemId)) {
+			if (images.findFormat(itemId).isEmpty()) {
+				for (ImageFormat format : ImageFormat.values()) {
+					deleteIfPresent(fileOf(itemId, format));
+				}
+			}
+		}
+	}
+
 	private static ProductImageTargetResponse response(ProductImageTargetRow t) {
 		return new ProductImageTargetResponse(t.itemId(), new ProductName(t.namePrefix(), t.nameCore()).raw(),
-				t.shopName(), t.typeName(), t.feedImageUrl(), t.uploadedImageUrl());
+				t.shopName(), t.typeName(), t.feedImageUrl(), t.uploadedImageUrl(), t.sharedCount());
 	}
 
 	private static ImageFormat checkedFormat(byte[] bytes) {
@@ -129,6 +171,16 @@ public class ProductImageService {
 			}
 		} catch (IOException e) {
 			throw new ImageStorageException("บันทึกรูปไม่สำเร็จ: ตรวจว่าโฟลเดอร์รูปมีอยู่และ backend เขียนได้ (" + dir + ")", e);
+		}
+	}
+
+	private Set<Path> files() {
+		try (Stream<Path> files = Files.list(dir)) {
+			return files.collect(Collectors.toSet());
+		} catch (NoSuchFileException e) {
+			return Set.of();
+		} catch (IOException e) {
+			throw new ImageStorageException("อ่านโฟลเดอร์รูปไม่สำเร็จ: " + dir, e);
 		}
 	}
 
